@@ -1,0 +1,21 @@
+{
+  "name": "zogo",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "description": "ZOGO monorepo root",
+  "scripts": {
+    "check:isolation": "node scripts/check_frontend_isolation.mjs",
+    "dev:cloud": "pnpm --filter @zogo/cloud-web dev",
+    "dev:home": "pnpm --filter @zogo/home-web dev",
+    "lint": "eslint .",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
+    "eslint": "10.15.0",
+    "globals": "16.5.0"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "fixture_version": "seeded-repo-v1",
+  "as_of": "2026-11-23T04:05:38Z",
+  "expected_findings": [
+    {"rule_id":"DEP-01","locator_key":"pypi:flask@2.2.0","finding_type":"vulnerable_dependency"},
+    {"rule_id":"DEP-01","locator_key":"npm:lodash@4.17.20","finding_type":"vulnerable_dependency"},
+    {"rule_id":"SEC-01","locator_key":"config/.env.example#L1","finding_type":"exposed_secret"},
+    {"rule_id":"WF-01","locator_key":".github/workflows/build.yml","finding_type":"risky_workflow"},
+    {"rule_id":"WF-02","locator_key":".github/workflows/build.yml","finding_type":"risky_workflow"},
+    {"rule_id":"CODE-01","locator_key":"CODE-01","finding_type":"code_weakness"},
+    {"rule_id":"WF-03","locator_key":".github/workflows/publish.yml","finding_type":"risky_workflow"},
+    {"rule_id":"SEC-02","locator_key":"config/.env.example#L1","finding_type":"exposed_secret"},
+    {"rule_id":"SEC-03","locator_key":"keys/deploy.pem","finding_type":"exposed_secret"},
+    {"rule_id":"SEC-04","locator_key":"config/slack.txt","finding_type":"exposed_secret"},
+    {"rule_id":"SEC-05","locator_key":"config/application.env#L1","finding_type":"exposed_secret"},
+    {"rule_id":"CODE-01","locator_key":"src/app.py","finding_type":"code_weakness"}
+  ],
+  "expected_paths": [
+    {"edge_rule_ids":["AP-01","AP-02","AP-04"],"nodes":["external_trigger","workflow","identity","repository"]},
+    {"edge_rule_ids":["AP-05","AP-06"],"nodes":["public_repository","leaked_credential","external_system"]},
+    {"edge_rule_ids":["AP-03","AP-04"],"nodes":["workflow","secret_reference","repository"]}
+  ],
+  "decoys": ["pull_request workflow without secrets","pinned action","AWS documentation example key","placeholder value","scan record for package version not in lockfile","dev-only unpinned requirement","unsupported lockfile format"],
+  "expected_limitations": ["runtime_telemetry_not_collected","scan_commit_mismatch","exploit_status_unknown"],
+  "reviewer": "ZOGO maintainer",
+  "scores": {}
+}

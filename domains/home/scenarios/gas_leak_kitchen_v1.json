@@ -1,0 +1,12 @@
+{
+  "scenario_id": "gas_leak_kitchen_v1",
+  "scenario_version": 1,
+  "household_template": {"name": "Demo Household", "timezone": "UTC", "region_code": "US", "zone_id": "kitchen"},
+  "steps": [
+    {"t_offset_seconds": 0, "sensor_ref": "gas", "sensor_type": "gas_lel", "value": 10, "unit": "pct_lel"},
+    {"t_offset_seconds": 10, "sensor_ref": "gas", "sensor_type": "gas_lel", "value": 11, "unit": "pct_lel"},
+    {"t_offset_seconds": 20, "sensor_ref": "gas", "sensor_type": "gas_lel", "value": 22, "unit": "pct_lel"},
+    {"t_offset_seconds": 30, "sensor_ref": "gas", "sensor_type": "gas_lel", "value": 24, "unit": "pct_lel"},
+    {"t_offset_seconds": 0, "sensor_ref": "gas_flow", "sensor_type": "gas_flow", "value": 20, "unit": "l_per_min"}
+  ]
+}

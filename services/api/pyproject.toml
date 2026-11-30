@@ -1,0 +1,32 @@
+[project]
+name = "zogo-api"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "pydantic",
+    "pydantic-settings",
+    "uvicorn>=0.54.0",
+    "zogo-observability",
+    "zogo-platform-core",
+]
+
+[tool.uv.sources]
+zogo-platform-core = { workspace = true }
+zogo-observability = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["zogo_api"]
+
+# The Composition_Root lives beside the package at the path the boundary checks expect.
+[tool.hatch.build.targets.wheel.force-include]
+"app_modules.py" = "app_modules.py"

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate after spec task",
+      "description": "Run the fast test suite after a spec task completes; adjust command when workspace scripts are established.",
+      "trigger": "PostTaskExecution",
+      "action": {
+        "type": "command",
+        "command": "python scripts/validate_workspace.py --fast"
+      },
+      "timeout": 180,
+      "enabled": true
+    }
+  ]
+}

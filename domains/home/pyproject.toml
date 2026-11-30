@@ -1,0 +1,26 @@
+[project]
+name = "zogo-home"
+version = "0.0.0"
+requires-python = ">=3.12"
+dependencies = [
+    "zogo-platform-core",
+]
+
+[project.entry-points."zogo.apps"]
+home = "zogo_home.manifest:get_app_definition"
+
+[tool.uv.sources]
+zogo-platform-core = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["zogo_home"]
+
+# A wheel carries the manifest and env template inside the package; a source checkout keeps them
+# beside it. platform_core.registry.definition_from_package finds either.
+[tool.hatch.build.targets.wheel.force-include]
+"manifest.yaml" = "zogo_home/manifest.yaml"
+"env.example" = "zogo_home/env.example"

@@ -1,0 +1,1 @@
+"""Domain-neutral platform core."""

@@ -1,0 +1,26 @@
+{
+  "c1_agent": {
+    "passed": true
+  },
+  "c2_tool": {
+    "passed": true
+  },
+  "c3_hooks": {
+    "passed": true
+  },
+  "c4_custom_model": {
+    "passed": true
+  },
+  "c5_agent_limits": {
+    "passed": true
+  },
+  "c6_cancel": {
+    "passed": true
+  },
+  "c7_tool_executor": {
+    "passed": true
+  },
+  "c8_structured_output": {
+    "passed": true
+  }
+}

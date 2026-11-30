@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "core": [
+    "packages/",
+    "services/api/",
+    "workers/",
+    "migrations/",
+    "domains/cloud/",
+    "domains/home/",
+    "apps/cloud-web/",
+    "apps/home-web/",
+    "scripts/",
+    ".github/",
+    "pyproject.toml",
+    "package.json",
+    "pnpm-workspace.yaml",
+    ".env.example",
+    "docs/ACCEPTANCE-MATRIX.md",
+    ".kiro/specs/"
+  ],
+  "allowed": [
+    "domains/{slug}/",
+    "apps/{slug}-web/",
+    "tests/unit/{app_id}/",
+    "tests/integration/{app_id}/",
+    "tests/contract/{app_id}/",
+    "tests/e2e/{app_id}/",
+    "docs/reuse/{slug}.md",
+    "docs/deployment/{app_id}.md",
+    "docs/deployment/env/{app_id}.*",
+    "docs/demo/{app_id}-*",
+    "docs/evidence/reuse-proof.json",
+    "docs/evidence/acceptance/",
+    "docs/evidence/artifacts/",
+    "docs/guides/",
+    "docs/reference/",
+    "domains/_template/"
+  ],
+  "core_carve_outs": [
+    ".kiro/specs/{slug}/"
+  ],
+  "neutral": [
+    "README.md",
+    "TASKS.md",
+    "docs/evidence/",
+    "docs/hosting-matrix.md",
+    "docs/compatibility.md",
+    "docs/ci-action-pins.md",
+    "docs/DEPLOYMENT.md",
+    "docs/runbooks/",
+    "docs/security/",
+    "docs/claims/",
+    "docs/demo/cloud-*",
+    "docs/demo/home-*",
+    "docs/deployment/cloud.md",
+    "docs/deployment/home.md",
+    ".kiro/specs/*/tasks.md"
+  ]
+}

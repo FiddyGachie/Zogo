@@ -1,0 +1,15 @@
+# ZOGO Cloud App_Manifest (Requirement 8.10). Read by zogo_cloud.manifest through its entry point.
+manifest_version: 1
+app_id: cloud
+display_name: ZOGO Cloud
+description: Software and infrastructure reliability, security risk analysis and controlled recovery.
+modules:
+  - cloud_routes
+  - cloud_tools
+  - cloud_mission_types
+  - cloud_agents
+  - cloud_verifiers
+  - cloud_policies
+# Capabilities are added by the cloud-security spec together with the Mission_Types that need them.
+required_permissions: []
+storage_prefix: cloud/

@@ -1,0 +1,14 @@
+{
+  "profiles": [
+    {
+      "profile_id": "fake",
+      "provider_id": "fake",
+      "model_id_env": "ZOGO_FAKE_MODEL_ID",
+      "max_output_tokens": 4096,
+      "temperature": 0,
+      "required_features": [],
+      "price_in_micro_usd_per_1k_tokens": 0,
+      "price_out_micro_usd_per_1k_tokens": 0
+    }
+  ]
+}

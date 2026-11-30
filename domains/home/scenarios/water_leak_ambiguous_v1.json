@@ -1,0 +1,10 @@
+{
+  "scenario_id": "water_leak_ambiguous_v1",
+  "scenario_version": 1,
+  "household_template": {"name": "Demo Household", "timezone": "UTC", "region_code": "US", "zone_id": "basement"},
+  "steps": [
+    {"t_offset_seconds": 0, "sensor_ref": "leak", "sensor_type": "water_leak", "value": 1, "unit": "bool"},
+    {"t_offset_seconds": 10, "sensor_ref": "leak", "sensor_type": "water_leak", "value": 1, "unit": "bool"},
+    {"t_offset_seconds": 0, "sensor_ref": "valve", "sensor_type": "valve_position", "value": 0, "unit": "bool"}
+  ]
+}

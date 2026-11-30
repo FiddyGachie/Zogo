@@ -1,0 +1,16 @@
+manifest_version: 1
+app_id: status_desk
+display_name: Status Desk
+description: A third ZOGO app for component status and approved notices.
+modules:
+  - status_desk_routes
+  - status_desk_tools
+  - status_desk_mission_types
+  - status_desk_agents
+  - status_desk_verifiers
+  - status_desk_policies
+required_permissions:
+  - status_desk.components.read
+  - status_desk.notice.publish
+  - status_desk.notice.read
+storage_prefix: status_desk/

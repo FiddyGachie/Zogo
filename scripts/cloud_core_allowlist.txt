@@ -1,0 +1,2 @@
+# Cloud schema migration is the only permitted Cloud-specific infrastructure file.
+migrations/versions/cloud_security_0001.py

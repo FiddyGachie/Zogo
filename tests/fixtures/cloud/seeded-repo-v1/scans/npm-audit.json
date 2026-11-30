@@ -1,0 +1,1 @@
+{"auditReportVersion":2,"vulnerabilities":{"lodash":{"name":"lodash","severity":"high","range":"<4.17.21","via":[{"name":"lodash"}],"effects":[],"fixAvailable":{"name":"lodash","version":"4.17.21","isSemVerMajor":false}}}}

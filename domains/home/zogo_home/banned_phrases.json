@@ -1,0 +1,13 @@
+[
+  "(really|physically|actually) (closed|shut)",
+  "prevent(ed|s)? (a |the )?(flood|fire|explosion|damage|injury)",
+  "keep(s|ing)? (you|your (family|home|household)) safe",
+  "protect(ed|s)? (your|the) (home|family|household)",
+  "guarantee(s|d)?",
+  "stopped the (leak|fire)",
+  "replac(e|es|ing) (a |your )?(smoke|gas|fire|co) (alarm|detector)",
+  "emergency services (have been|were|are being) (called|notified|contacted)",
+  "(no|zero) risk",
+  "100 ?%",
+  "(fully|completely) safe"
+]

@@ -1,0 +1,14 @@
+# Run with: uv run pre-commit run --all-files
+# Install the git hook once ZOGO has its own repository root (not before):
+#   uv run pre-commit install
+# The hook runs the same scanner and rules (.secret-scanner.json) as the CI Scan_Job (R15.6).
+# Real env files are excluded here and also refused inside the scanner; values are never printed.
+repos:
+  - repo: local
+    hooks:
+      - id: zogo-secret-scan
+        name: secret scan (detect-secrets rules in .secret-scanner.json)
+        entry: uv run python scripts/secret_scan.py
+        language: system
+        pass_filenames: true
+        exclude: '(^|/)\.env(\.(?!example$).*)?$|(^|/)(node_modules|\.venv|\.git)/'

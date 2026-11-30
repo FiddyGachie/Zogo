@@ -1,0 +1,13 @@
+{
+  "scenario_id": "water_leak_basement_v1",
+  "scenario_version": 1,
+  "household_template": {"name": "Demo Household", "timezone": "UTC", "region_code": "US", "zone_id": "basement"},
+  "steps": [
+    {"t_offset_seconds": 0, "sensor_ref": "leak", "sensor_type": "water_leak", "value": 1, "unit": "bool"},
+    {"t_offset_seconds": 0, "sensor_ref": "flow", "sensor_type": "flow_rate", "value": 7, "unit": "l_per_min"},
+    {"t_offset_seconds": 0, "sensor_ref": "valve", "sensor_type": "valve_position", "value": 0, "unit": "bool"},
+    {"t_offset_seconds": 10, "sensor_ref": "leak", "sensor_type": "water_leak", "value": 1, "unit": "bool"},
+    {"t_offset_seconds": 30, "sensor_ref": "flow", "sensor_type": "flow_rate", "value": 8, "unit": "l_per_min"},
+    {"t_offset_seconds": 60, "sensor_ref": "flow", "sensor_type": "flow_rate", "value": 9, "unit": "l_per_min"}
+  ]
+}

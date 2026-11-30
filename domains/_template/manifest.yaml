@@ -1,0 +1,13 @@
+manifest_version: 1
+app_id: {{app_id}}
+display_name: {{app_title}}
+description: Scaffolded ZOGO third-party application.
+modules:
+  - {{app_id}}_routes
+  - {{app_id}}_tools
+  - {{app_id}}_mission_types
+  - {{app_id}}_agents
+  - {{app_id}}_verifiers
+  - {{app_id}}_policies
+required_permissions: []
+storage_prefix: {{app_id}}/

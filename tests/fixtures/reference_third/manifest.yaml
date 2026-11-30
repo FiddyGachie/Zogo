@@ -1,0 +1,10 @@
+# Fixture app proving a third app registers with zero edits to packages/, services/api/ or the
+# root .env.example (Requirement 8.10).
+manifest_version: 1
+app_id: reference_third
+display_name: Reference Third
+description: Test fixture app.
+modules:
+  - reference_third_routes
+required_permissions: []
+storage_prefix: reference_third/

@@ -1,0 +1,1360 @@
+# Design Document: Cloud Security Intelligence
+
+## Overview
+
+ZOGO Cloud is the first reference application of ZOGO. This design delivers its security intelligence on top of the platform foundation, the Mission Engine and the Agent Runtime. A user connects a Git repository with a read-only credential. A mission reads the repository at one commit, parses dependency manifests and CI configuration, imports scan files, detects secrets, and stores normalised, provenance-carrying records. Deterministic code builds an attack-path graph, scores risk with a versioned formula, and builds ordinal forecast scenarios. A bounded investigation agent writes explanations that code validates against stored records. Remediation is limited to creating one issue or storing one patch proposal, each behind a human Approval and each closed only by a fresh independent check. A seeded fixture with known answers gives a reproducible precision and recall measurement.
+
+This document implements the 23 requirements in `requirements.md`. Requirement numbers appear in brackets, for example [R12.1]. It reuses the conventions of `.kiro/specs/platform-foundation/design.md`, `.kiro/specs/mission-engine/design.md` and `.kiro/specs/agent-runtime/design.md`: `Request_Context`, `TenantRepository` with forced RLS and transaction-local settings (`scoped_transaction(engine, tenant_id, app_id)`, which issues `set_config(..., true)`, the function form of `SET LOCAL`), `Error_Envelope`, `Correlation_ID`, the `Redactor`, `Storage_Adapter`, `Evidence_Item`, `Proposed_Action`, `Approval`, `Action_Intent`, `Action_Receipt`, `Verification_Check`, `Tool_Registry` and the seven-step tool pipeline of the `ToolBroker`.
+
+No new execution core is introduced. All Cloud code is in `domains/cloud/` and `apps/cloud-web/`. The Mission Engine owns Mission state, dispatch, approvals, action intents and receipts. The Agent Runtime owns model calls. Cloud supplies Mission_Types, Tools, Verifiers, Terminal_Hooks, an AgentDefinition, repositories, rule catalogs and routes. It follows the amended upstream specs: mission-engine Requirements 25 (mandatory approval), 26 (terminal hooks), 27 (fenced transaction factory) and 29 (Identity_Key), agent-runtime Requirement 7 (criteria 10 to 15), 9 (criteria 16 to 21) and 10 (criteria 10 and 11), and platform-foundation Requirement 8 (entry-point discovery) and Requirement 9 (per-app setting names).
+
+### Decisions encoded
+
+| Decision                                    | Design consequence                                                                                                                                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Deterministic code makes every fact         | Findings, identities, exposures, edges, scores, bands, scenarios, issue text and patches come from pure functions over stored records. A model only writes explanation text, and code validates every citation in it [R11.1, R12.12, R14.5 to R14.10]. |
+| One commit per assessment                   | `ingest` resolves the ref once and stores the Commit_SHA on the Snapshot. Every later read passes that SHA [R3.1].                                                                                                                                     |
+| Read tools write only ZOGO rows             | A Cloud `read` Tool never changes an external system. A pipeline Tool that inserts rows into `app_cloud` is registered with `db_writing` (schema `app_cloud`) and writes only through the `FencedTxFactory` of its `ToolContext`, so a stale worker cannot commit. Writes are idempotent by unique keys and deterministic UUID version 5 identifiers [R1.14, R16.15, R16.19]. |
+| Two write Tools, both approval-gated        | `cloud_issue_create` and `cloud_patch_propose` are the only write-capable Tools. They are always proposed through the Mission Engine `ActionExecutor` [R1.9, R17.10].                                                                                  |
+| Mandatory approval is code, not tenant data | Both write Tools are registered with `approval_mandatory` true (mission-engine R25), so the evaluator returns `require_approval` even when a rule allows them. Cloud keeps its startup self-check, which disables remediation when the flag is not honoured [R1.16, R17.9, R17.25, R17.26].                                                                                 |
+| Closure needs a fresh scan                  | `resolved_verified` is set only by the success of a `cloud_remediation_verify` Mission, guarded by a database trigger [R18.15, R18.18].                                                                                                                |
+| Decimal arithmetic, canonical JSON          | Scores use Python `Decimal`. Reports, graphs and the evaluation file use RFC 8785 bytes and carry decimals as strings, so the output is byte-identical across Windows and Linux [R11.9, R19.9, R20.5].                                                 |
+| Honest claims                               | Forecasts are ordinal scenarios with a constant label. A banned-claims check runs on every string that leaves Cloud code [R13.4, R13.8, R13.9].                                                                                                        |
+| Terminal hooks set status                   | One Terminal_Hook per remediation Mission_Type runs in the transaction of the terminal transition (mission-engine R26) and sets Remediation and Finding status, so records and Mission state cannot disagree [R17.27, R17.28, R18.19]. |
+| Entry-point registration                    | `domains/cloud/pyproject.toml` declares the `zogo.apps` entry point `cloud = "zogo_cloud.app:get_app"`. The loader invokes `get_app`, and the App_Definition it returns carries the Tool, Mission_Type and Terminal_Hook registrations. No core file names Cloud, and `services/api/app_modules.py` is not used for it [R1.11 to R1.13]. |
+| Definitive errors are classified            | A write adapter that fails before any request raises a DefinitiveAdapterError, so the intent is `confirmed_not_applied`. A failure after the first request is an unknown outcome [R17.29, R17.30]. |
+| Identity_Key everywhere                     | Attesters, uploaders, requesters and approvers are stored as (issuer, subject) pairs and compared as pairs [R2.20, R17.33]. |
+
+### Research summary
+
+The facts below were taken from official documentation or standards and are paraphrased. Each states what the design relies on and how it is verified. Nothing was verified against a live provider in this session, so every item that depends on provider behaviour is also a compatibility probe that must pass before a version is recorded in `docs/compatibility.md` [R23.11].
+
+| Fact                                                                                                                                                                                                                                                             | Source                                                                                                                                                                                                      | Design use                                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The GitHub REST API takes the version in the `X-GitHub-Api-Version` header. The Git trees endpoint returns a `truncated` flag when a recursive listing exceeds its limits, and blobs are fetched by blob SHA as base64 content.                                  | [GitHub REST API versions](https://docs.github.com/en/rest/about-the-rest-api/api-versions), [Git trees](https://docs.github.com/en/rest/git/trees), [Git blobs](https://docs.github.com/en/rest/git/blobs) | `GitHubAdapter` sends the version header on each request, treats `truncated` as `repository_too_large` [R3.4], and reads content only through `read_blob` [R3.3, R3.14]. |
+| Classic personal access tokens report their scopes in the `X-OAuth-Scopes` response header. Fine-grained tokens and app installation tokens do not report scopes that way.                                                                                       | [Scopes for OAuth apps](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps)                                                                                               | The credential probe reads the header. A missing header leads to the operator attestation path [R2.5 to R2.8]. This is a probe (P1 below), because token types change.   |
+| SARIF 2.1.0 is an OASIS standard. A result has `ruleId` or `rule.id`, `message.text` and `locations`, and a run can carry `versionControlProvenance` with a `revisionId` and `invocations` with `endTimeUtc`.                                                    | [SARIF 2.1.0 specification](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)                                                                                                               | `SarifModel` requires only the fields of [R7.6], ignores the rest, and reads time and revision where present [R7.9, R7.12].                                              |
+| `pip-audit --format json` lists dependencies with `name`, `version` and `vulns` (each with `id` and `fix_versions`). `npm audit --json` with `auditReportVersion` 2 has a `vulnerabilities` map whose entries have `name`, `severity`, `range` and a `via` list. | [pip-audit](https://github.com/pypa/pip-audit), [npm audit](https://docs.npmjs.com/cli/commands/npm-audit)                                                                                                  | The two models of [R7.7, R7.8]. Both formats carry no timestamp, so `generated_at` is an optional query parameter [R7.9].                                                |
+| RFC 8785 gives a byte-stable JSON form and does not allow ambiguous number formatting.                                                                                                                                                                           | [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)                                                                                                                                                          | Decimals travel as strings. The platform `canonical_json` rejects floats [R19.9, R20.5].                                                                                 |
+| PostgreSQL row-level security with `FORCE` applies to the table owner. A `BEFORE UPDATE` trigger can enforce a state rule for every role.                                                                                                                        | [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [triggers](https://www.postgresql.org/docs/current/plpgsql-trigger.html)                                           | The `app_cloud` tables and the `resolved_verified` guard trigger [R21.1, R18.15].                                                                                        |
+
+Content from the sources above was paraphrased for compliance with licensing restrictions.
+
+Open compatibility probes (results recorded in `docs/compatibility.md` before pinning):
+
+| Probe | Question                                                                                                                    | If it fails                                                                                   |
+| ----- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| P1    | Does a classic token response to `GET /repos/{owner}/{name}` carry `X-OAuth-Scopes`, and does a fine-grained token omit it? | Treat every token as undetectable and require attestation [R2.7].                             |
+| P2    | Does the recursive trees endpoint set `truncated` at the size where `ZOGO_CLOUD_MAX_FILES` applies?                         | Count entries in code as well [R3.4].                                                         |
+| P3    | Does the issue search endpoint find an HTML-comment marker in an issue body?                                                | Fall back to listing recent issues of the repository and filtering in code (resolved decision D8). |
+| P4    | Do the recorded real outputs of `pip-audit`, `npm audit` and a SARIF producer parse with the models of [R7.6 to R7.8]?      | Adjust the models and fixtures before release [R7.17].                                        |
+| P5    | Do the `uv.lock` and `pnpm-lock.yaml` fixtures of the pinned tool versions parse?                                           | Record the unsupported version and keep the observation path [R5.3, R5.11].                   |
+
+## Architecture
+
+### Package layout
+
+```text
+domains/cloud/                                  # Python, own pyproject.toml, discovered through the zogo.apps entry point, imported by no core module
+  pyproject.toml            # [project.entry-points."zogo.apps"] cloud = "zogo_cloud.app:get_app"
+  zogo_cloud/
+    app.py                  # get_app(): App_Definition (manifest and Module_Allowlist), entry point target
+    manifest.py             # CLOUD_MODULES (Module_Allowlist objects), register_cloud(registries)
+    settings.py             # CloudSettings (extends platform Settings)
+    clock.py                # Clock use, As_Of handling
+    providers/
+      base.py               # GitProviderAdapter Protocol, IssueWriter Protocol, GitError codes
+      github.py             # GitHubAdapter (read only) and GitHubIssueWriter (separate module)
+      github_issue_writer.py# the only module that references a non-GET method
+      local_fixture.py      # LocalFixtureAdapter and fixture IssueWriter double (tests and evaluation)
+      retry.py              # backoff schedule, Retry-After handling
+      credential.py         # CredentialCheck, scope classification
+    ingest/
+      paths.py              # path safety, size limits, file classification
+      parsers/
+        requirements_txt.py uv_lock.py package_json.py pnpm_lock.py package_lock.py
+        workflow.py         # safe YAML load and workflow model
+        versions.py         # PEP 440 and semver ordering wrappers
+      secrets.py            # SecretDetector, Redactor wrapper, fingerprint
+      normaliser.py         # parsed facts to Asset, Identity, Exposure, Observation
+      untrusted.py          # control-character and length rules for untrusted strings
+    scans/
+      models.py             # SarifModel, PipAuditModel, NpmAuditModel, KnownExploitedModel
+      importer.py           # validate, store object, insert Scan_Import
+      normalise.py          # records to Normalised_Vulnerability, exact matching
+    rules/
+      catalog.py            # Rule_Catalog cloud-rules-v1 (WF, SEC, DEP, CODE)
+      engine.py             # deterministic rule evaluation, stable keys, finding ids
+    evidence/
+      builder.py            # Evidence_Item construction and labels, confidence table
+      freshness.py          # Max_Age table, fresh_until, stale, age
+      limitations.py        # Limitation catalog and derivation
+    graph/
+      rules.py              # AP-01 to AP-06, Assumption table
+      builder.py            # nodes, edges, simple paths
+      canonical.py          # graph JSON and ids
+    risk/
+      factors.py            # factor tables and sources
+      scorer.py             # cloud-risk-v1 formula, bands, ranking
+      golden/               # risk_vectors_v1.json
+    forecast/
+      builder.py            # scenarios, likelihood band, control catalog
+      claims.py             # Banned_Claims_List loader and ClaimsGuard
+      banned_claims.json
+    agent/
+      definition.py         # cloud_security_investigator AgentDefinition
+      schemas.py            # CloudInvestigationInput and Output
+      citations.py          # CitationValidator
+      tools.py              # four read Tools for the agent
+      templates.py          # deterministic explanation templates
+    remediation/
+      prepare.py            # issue and patch builders (pure)
+      tools.py              # cloud_issue_create, cloud_patch_propose, find_by_marker
+      diff.py               # unified diff build and in-memory apply
+    verifiers/
+      assessment.py         # cld.evidence_complete ... cld.commit_pinned
+      remediation.py        # cld.issue_present ... cld.finding_absent
+    missions/
+      assessment.py remediation.py verify.py   # Mission_Types, planners, required rules
+      hooks.py                # Terminal_Hooks of the three remediation Mission_Types
+    report/
+      projection.py         # RiskReport model, build_report, render_report
+    repositories/           # TenantRepository subclasses over app_cloud
+    services/               # CloudService orchestration used by routes
+    routes/                 # thin FastAPI routers (no database imports)
+    migrations_support/     # table registry entries for the tenant-table registry
+    evaluation/
+      harness.py            # Evaluation_Command logic
+      metrics.py            # precision, recall, thresholds
+  tests/golden/ fixtures link
+apps/cloud-web/             # React, TypeScript, Vite
+  src/ routes/ pages/ components/ api/ schemas/ state/
+scripts/evaluate_cloud entry : python -m zogo.scripts.evaluate_cloud
+tests/fixtures/cloud/seeded-repo-v1/            # Seeded_Fixture and ground_truth.json
+tests/fixtures/cloud/injection_corpus_cloud.json
+scripts/cloud_core_allowlist.txt, scripts/cloud_fenced_tx_allowlist.txt
+migrations/versions/cloud_security_0001.py
+```
+
+`domains/cloud/` depends on `packages/mission-core` (domain functions, ports), `packages/agent-runtime` (schemas, registry, `FakeRuntime`), `packages/evidence`, `packages/policy`, `packages/observability` and `packages/contracts`. The arrow never points the other way.
+
+### Import-boundary and static checks
+
+All rules are AST or text checks run by `scripts/validate_workspace.py` and by `tests/unit/test_cloud_boundaries.py`. Each prints the offending path and exits non-zero.
+
+| Rule | Check                                                                                                                                                                                                                                                                                          | Req                   |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| C1   | No file under `packages/`, `workers/` or `services/api/`, including `services/api/app_modules.py`, imports or names `domains.cloud` or `zogo_cloud`. | R1.2, R1.13 |
+| C2   | No file under `packages/` or `workers/` contains `pull_request_target`, `pip_audit`, `npm_audit`, `sarif`, `attack_path`, `cloud_repository` or `app_cloud`, except files named in `scripts/cloud_core_allowlist.txt` (at most the migration file).                                            | R1.3                  |
+| C3   | No file under `domains/cloud/` imports `domains.home`, `strands`, `strands_tools`, `model_gateway.providers` or `subprocess`. No file under `apps/cloud-web/` imports from `apps/home-web/`.                                                                                                   | R1.4, R7.16           |
+| C4   | No call to `eval`, `exec`, `importlib.import_module` or `__import__` under `domains/cloud/`.                                                                                                                                                                                                   | R1.10                 |
+| C5   | No reference to an HTTP method other than `GET` and `HEAD`, and no `POST`, `PATCH`, `PUT` or `DELETE` string, in `domains/cloud/` outside `providers/github_issue_writer.py` and `providers/local_fixture.py`.                                                                                 | R17.11                |
+| C6   | No module under `domains/cloud/routes/` imports a database session or engine.                                                                                                                                                                                                                  | R20.14                |
+| C7   | The phrases `runs scanners`, `built-in scanner`, `scanner integration` and the Banned_Claims_List patterns do not occur in `docs/`, `README.md` or the built web bundle. The word `validated` in a sentence about prediction or scoring needs a link to `docs/evidence/cloud-evaluation.json`. | R7.16, R19.11, R22.18 |
+| C8   | The Tool_Registry enumeration contains no Sensitivity `destructive`, `security_control`, `production_change` or `device_actuation`, exactly two write Tools, every Tool name matches `^[a-zA-Z0-9_-]{1,64}$`, and the OpenAPI document contains no route for pull requests, merges or production changes.                                       | R1.8, R1.9, R1.17, R17.20 |
+| C9   | `domains/cloud/pyproject.toml` declares exactly one entry point, `cloud = "zogo_cloud.app:get_app"` in the group `zogo.apps`, and no other group. | R1.11 |
+| C10  | `fenced_tx_factory` is referenced only in files named in `scripts/cloud_fenced_tx_allowlist.txt`, which lists only modules under `domains/cloud/zogo_cloud/repositories/`. | R1.15 |
+| C11  | The Tool_Registry enumeration shows `approval_mandatory` true for exactly `cloud_issue_create` and `cloud_patch_propose`, `db_writing` with schema `app_cloud` for exactly the six pipeline Tools of R16.19 and for no agent Tool and no write Tool. | R1.14, R1.16, R14.13, R16.19 |
+
+### Mission types and workflows
+
+| Mission_Type                  | Tasks (Tool or agent)                                                                                                                                                                                                                                                                                                                                                    | Required Verification_Rules                                                                                                             | Req            |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `cloud_repository_assessment` | `ingest` (`cloud_ingest_repository`), `import_scans` (`cloud_scan_import_normalise`), `analyse` (`cloud_analyse_normalise` then `cloud_graph_build`, depends on `ingest`, `import_scans`), `score_and_forecast` (`cloud_risk_score`, `cloud_forecast_build`, depends on `analyse`), `investigate` (agent `cloud_security_investigator`, depends on `score_and_forecast`) | `cld.evidence_complete`, `cld.edges_cited`, `cld.score_recomputation`, `cld.no_secret_values`, `cld.claims_policy`, `cld.commit_pinned` | R16.1 to R16.3 |
+| `cloud_remediation_issue`     | `prepare` (`cloud_remediation_prepare_issue`), `lookup` (`cloud_issue_find_by_marker`), `create` (`cloud_issue_create`, write, not idempotent-safe)                                                                                                                                                                                                                      | `cld.issue_present`, `cld.issue_content_matches`, `cld.no_secret_in_remediation`                                                        | R17.5, R18.1   |
+| `cloud_remediation_patch`     | `prepare` (`cloud_remediation_prepare_patch`), `store` (`cloud_patch_propose`, write, not idempotent-safe)                                                                                                                                                                                                                                                               | `cld.patch_stored`, `cld.patch_applies`, `cld.patch_scope`, `cld.patch_targets_fixed_version`, `cld.no_secret_in_remediation`           | R17.5, R18.1   |
+| `cloud_remediation_verify`    | `ingest`, `import_scans`, `analyse`, `check_closure`                                                                                                                                                                                                                                                                                                                     | `cld.fresh_snapshot`, `cld.fresh_scan`, `cld.finding_absent`                                                                            | R18.11         |
+
+The planner for each type is a pure function of the validated inputs. It performs no model call, so the Plan always satisfies the Plan_Schema limits of the mission engine [R16.2]. The `investigate` Task is the only Task that calls an agent. Its failure never fails the assessment: it succeeds with `{"status": "unavailable"}` and a Limitation [R14.8].
+
+`cloud_remediation_verify` runs the same `ingest`, `import_scans` and `analyse` Tools as the assessment on a new Snapshot, then `check_closure` compares stable keys. A verify mission reuses the assessment code path, so there is no second parser.
+
+### Tool registration flags
+
+| Tool                                                                                                    | Sensitivity | `idempotent_safe` | `approval_mandatory` | `db_writing` |
+| ------------------------------------------------------------------------------------------------------- | ----------- | ----------------- | -------------------- | ------------ |
+| `cloud_ingest_repository`, `cloud_scan_import_normalise`, `cloud_analyse_normalise`, `cloud_graph_build`, `cloud_risk_score`, `cloud_forecast_build` | `read`      | true              | false                | `app_cloud`  |
+| `cloud_repo_get_metadata`, `cloud_repo_list_tree`, `cloud_repo_read_file`, `cloud_graph_get_paths`, `cloud_findings_list`, `cloud_evidence_get_excerpt` | `read`      | true              | false                | none         |
+| `cloud_remediation_prepare_issue`, `cloud_remediation_prepare_patch` (return the draft in the Tool output) | `read`      | true              | false                | none         |
+| `cloud_issue_find_by_marker`                                                                            | `read`      | true              | false                | none         |
+| `cloud_issue_create`, `cloud_patch_propose`                                                             | `write`     | false             | true                 | none         |
+
+The ToolInvoker sets `ToolContext.fenced_tx_factory` only for a registration with `db_writing`, regardless of Sensitivity (mission-engine R27.2, agent-runtime R7.12). The four agent Tools are not `db_writing`, so the agent run receives `None` [R14.13]. The two write Tools write no `app_cloud` row: Remediation and Finding status are written by the Terminal_Hooks. Repository adapters in `repositories/` take the factory in their constructor for Tool use and a `scoped_transaction` engine for API use, and they are the only modules that reference `fenced_tx_factory` [R1.15]. Each Tool that writes rows uses repository functions that are idempotent by unique key, so a retry after `StaleLeaseError` leaves no duplicate [R16.20].
+
+### Manifest and registration
+
+The `cloud` App_Manifest lists the modules `cloud_routes`, `cloud_tools`, `cloud_mission_types`, `cloud_agents`, `cloud_verifiers` and `cloud_policies`, with `storage_prefix` equal to `cloud/` [R1.5]. `manifest.py` exports a dict that the Module_Allowlist maps to these six names, and `app.py` exposes `get_app()`, which returns the `AppDefinition` (manifest plus that mapping) named by the `zogo.apps` entry point of `domains/cloud/pyproject.toml`. A test asserts that the App_Registry resolves all six names and holds `cloud` once [R1.6, R1.11, R1.13].
+
+The platform App_Loader invokes `get_app()` of the entry point while it loads the App_Definitions of the API and of the Worker, and the returned App_Definition carries the Cloud registrations of Tools, Mission_Types, Terminal_Hooks, the AgentDefinition, Verifiers and default policy rules. `register_cloud(registries)` is the single registration function of that App_Definition, and the loader applies it once, before startup completes, so that `register_terminal_hook` is still allowed (mission-engine R26.1). It performs explicit calls in a fixed order: Tools into the Tool_Registry (with the flags of the table above), the AgentDefinition into the AgentRegistry, Mission_Types and their required rules, Verifiers, one Terminal_Hook per remediation Mission_Type, default policy rules for the `cloud` app. No file under `packages/`, `workers/` or `services/api/` imports Cloud, and `services/api/app_modules.py` supplies no definition for it, because platform-foundation R8.20 limits the Composition_Root to apps that are not yet migrated to entry points [R1.2, R1.13]. A failed load or registration logs the distribution name, the entry point name and the error code, and exits non-zero before a port is bound or a Dispatch_Record is claimed [R1.7, R1.12]. Startup then runs the checks: settings validation including `ZOGO_DATABASE_URL_CLOUD` and the `ZOGO_STORAGE_*_CLOUD` pair [R23.1, R23.14], fingerprint key validation [R8.5], the policy self-check [R17.9], and the `local_fixture` guard (`provider_not_enabled` when `ZOGO_ENV` is `staging` or `production`) [R3.15].
+
+### Component view
+
+```mermaid
+flowchart TD
+    UI[cloud-web] -->|Bearer, X-Zogo-App cloud, Idempotency-Key| RT[Cloud routes]
+    RT --> CS[CloudService]
+    CS --> MS[MissionService mission-engine]
+    CS --> REPO[Cloud repositories scoped_transaction]
+    REPO --> PG[(PostgreSQL app_cloud and platform, forced RLS)]
+    MS --> DISP[mission_dispatch]
+    subgraph WORKER[mission-worker]
+        WR[WorkerRunner] --> TI[ToolInvoker and ToolBroker]
+        TI --> TOOLS[Cloud read Tools]
+        TI --> EX[ActionExecutor]
+        EX --> IW[IssueWriter and PatchStore]
+        WR --> AR[AgentRuntime]
+        WR --> VE[VerificationEngine]
+        VE --> VER[Cloud Verifiers]
+    end
+    TOOLS --> GP[GitProviderAdapter read only]
+    TOOLS --> SD[SecretDetector and Redactor]
+    TOOLS --> PARS[Parsers and rule engine]
+    TOOLS --> GB[Graph builder, scorer, forecast builder]
+    GB --> CG[ClaimsGuard]
+    AR --> CV[CitationValidator]
+    TOOLS --> STO[Storage_Adapter cloud prefix]
+    DISP --> WR
+    VER --> GP
+    VER --> STO
+```
+
+### Mandatory approval for `write` Tools
+
+Cloud uses the mission-engine mechanism of Requirement 25 and defines no mechanism of its own. `cloud_issue_create` and `cloud_patch_propose` stay at Sensitivity `write` [R1.9] and are registered with `approval_mandatory=True` in code, never by tenant data [R1.16, R17.25]. Step 6 of `PolicyEvaluator.evaluate` turns an `allow` for such a Tool into `require_approval` with `reason_code=approval_mandatory`, so no policy rule can remove the Approval. A Cloud-local gate and a new Sensitivity value are not used.
+
+Cloud's use of it:
+
+1. The Cloud default rules for the two Tools (Roles `member`, `admin`, `owner`, `allow_self_approval` false) are loaded with the other Cloud policies. Their `approval_ttl_seconds` equals the Effective_Approval_TTL of the `cloud` app (`ZOGO_APPROVAL_TTL_SECONDS_CLOUD` when set, otherwise `ZOGO_APPROVAL_TTL_SECONDS`, default 900), which the mission-engine start-up check treats as a ceiling: it quarantines a rule whose TTL is greater, and each Approval uses the smaller of the rule value and the ceiling (mission-engine R11.13 to R11.15) [R17.8].
+2. The Cloud startup self-check stays. It evaluates a sample Action_Context for each write Tool and the Role `member` against the real evaluator and rule data. When the result is not `require_approval`, or when the mission-engine start-up check has put either Tool in its set of disabled Tools (R25.5), remediation is disabled and every remediation request returns 503 `remediation_policy_misconfigured`. The mission-engine answer `feature_disabled` for a Cloud remediation Mission_Type is mapped to the same code [R17.9, R17.26]. A build whose evaluator ignores the flag therefore fails safe.
+3. Self-approval is refused by Identity_Key (issuer and subject), so the same subject under another issuer counts as another approver [R17.33].
+
+## Components and Interfaces
+
+### Settings
+
+The variables of the table in [R23] are added to the platform `Settings` model, validated at startup, and listed in `.env.example`. `CloudSettings` exposes typed values (for example `max_age: Mapping[SourceType, int]`, `forecast_horizon_days: Literal[7, 30, 90]`). Invalid values exit non-zero with one log record per variable naming only the variable [R23.1]. A test fails for a setting missing from `.env.example` [R23.2]. `ZOGO_CLOUD_SECRET_FINGERPRINT_KEY` is a secret: base64 decoded length at least 32 bytes, registered with the Redactor [R8.4, R8.5].
+
+### GitProviderAdapter (read only) and credential check [R2, R3]
+
+```python
+class GitProviderAdapter(Protocol):
+    async def get_repository(self, full_name: str) -> RepositoryMetadata
+    async def resolve_ref(self, full_name: str, ref: str) -> CommitSha
+    async def list_tree(self, full_name: str, sha: CommitSha) -> TreeListing   # entries, truncated flag
+    async def read_blob(self, full_name: str, blob_sha: str) -> bytes
+    async def find_issues_by_marker(self, full_name: str, marker: str) -> list[IssueRef]
+    async def get_issue(self, full_name: str, number: int) -> IssueView
+    async def get_rate_limit(self) -> RateLimit
+
+class IssueWriter(Protocol):                       # separate object, separate credential
+    async def create_issue(self, full_name: str, title: str, body: str, idempotency_key: str) -> IssueRef
+
+class CredentialRef(NamedTuple):  name: str       # matches ^[A-Z][A-Z0-9_]{2,63}$
+```
+
+The Protocol has no write method. `GitHubAdapter` reads the credential from the environment variable named by the `credential_ref` on each request and does not cache it [R2.11]. It sends `X-GitHub-Api-Version` with the value recorded in `docs/compatibility.md` [R3.14], uses `httpx` with `ZOGO_CLOUD_GIT_TIMEOUT_SECONDS`, and accepts only the base URL schemes of [R2.15]. All paths are built from validated `full_name` segments, never from repository content.
+
+Credential check, a pure classifier over the probe response:
+
+```python
+@dataclass(frozen=True)
+class ProbeResult:
+    scopes_header_present: bool
+    scopes: tuple[str, ...]
+
+
+def classify_credential(p: ProbeResult, attested: bool) -> CredentialCheck | CredentialRejection:
+    if p.scopes_header_present:
+        bad = tuple(s for s in p.scopes if not s.startswith("read:"))
+        return (
+            Rejection("credential_write_scope_detected", bad)
+            if bad
+            else Check("read_only_verified")
+        )
+    if attested:
+        return Check("scope_undetectable_attested")
+    return Rejection("credential_scope_unverifiable")
+```
+
+An empty scope list counts as `read_only_verified` [R2.5]. The attestation stores the attesting Identity_Key (issuer and subject) and the time [R2.7, R2.20]. `repository_not_accessible` is returned with one body shape for 403 and 404 [R2.12]. A request body key named `token`, `password`, `secret`, `api_key` or `credential` is rejected before any other processing with `secret_in_request_rejected`, and the value is never logged [R2.4]. Retries use `backoff_wait(n, rng)` in `[0, min(8, 0.5 * 2 ** (n - 1))]` seconds, at most 2 retries, honouring `Retry-After` up to 30 seconds [R3.12].
+
+`LocalFixtureAdapter` reads only below `tests/fixtures/cloud/`, derives its Commit_SHA as the first 40 hex characters of the SHA-256 of the fixture manifest, and refuses to construct when `ZOGO_ENV` is `staging` or `production` [R3.15]. The test double of `IssueWriter` is a counting fake.
+
+### Ingestion, path safety and file classification [R3]
+
+`cloud_ingest_repository` (read, permission `cloud.repo.read`, `idempotent_safe` true) runs in one Task:
+
+1. Resolve `ref` once to a Commit_SHA and create the Snapshot (`assessment_commit_unresolved` on failure) [R3.1, R3.2].
+2. `list_tree`. Apply `limits_decision(entries, truncated, ...)`, a pure function that returns `repository_too_large` when the listing is truncated, has more than `ZOGO_CLOUD_MAX_FILES` file entries, or the sum of sizes exceeds `ZOGO_CLOUD_MAX_REPO_BYTES` [R3.4].
+3. For each entry classify with `classify(path, mode, size)`, a pure function returning `read`, or `skip(reason)` with reason in `unsafe_path`, `symlink`, `submodule`, `too_large`, `binary`, `detector_error`. Path rules: reject a segment equal to `..`, a leading `/`, a backslash, a NUL, or more than 1024 bytes [R3.8]. Modes `120000` and `160000` are skipped and never followed [R3.9]. Files to read are Supported_Manifests, Workflow_Files, `.env` and `.env.*`, and text files up to `ZOGO_CLOUD_MAX_FILE_BYTES` eligible for secret detection [R3.5]. A NUL byte or invalid UTF-8 makes the file `binary` [R3.7].
+4. Read blobs in tree order through `read_blob`, create Evidence_Items (below), and hand parsed facts to the normaliser. A temporary directory is never needed: content stays in memory, and the test fixture asserts the temp directory is empty [R3.9].
+
+YAML uses a safe loader that constructs only plain types, counts nodes and depth while composing, and rejects more than 20000 nodes or depth above 64 with a `config_parse_failed` observation (`complexity_limit` or `syntax_error`). Alias expansion is counted in the node budget so an alias bomb stops at the limit [R3.10]. JSON is parsed with depth 64 and the size limit, TOML with the standard library under the same size limit [R3.11].
+
+### Dependency-manifest parsers [R5]
+
+```python
+class ManifestParser(Protocol):
+    file_name: str
+    ecosystem: Literal["pypi", "npm"]
+    def parse(self, text: str, path: str) -> ParseResult        # packages, observations, never raises
+
+@dataclass(frozen=True)
+class Package:
+    ecosystem: str; name: str; version: str; manifest_path: str
+    scope: Literal["runtime", "development", "unknown"]; resolved: bool
+```
+
+| Parser             | Notes                                                                                                                                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `requirements_txt` | Accepts `name==version` with extras, markers and `--hash`. Other lines produce `manifest_entry_unresolved` with reason `unpinned`, `url`, `editable` or `include`. `-r` and `-c` are never followed [R5.2]. A file with more than 100000 lines is rejected with an observation. |
+| `uv_lock`          | TOML, top-level `version` must equal 1. `editable` and `virtual` sources are skipped [R5.3, R5.4].                                                                                                                                                                              |
+| `package_json`     | Declared specifiers, `resolved` false, scope from the section name.                                                                                                                                                                                                             |
+| `pnpm_lock`        | `lockfileVersion` `'6.0'` or `'9.0'`, entries under `packages`, peer suffix removed.                                                                                                                                                                                            |
+| `package_lock`     | `lockfileVersion` 2 or 3, name from the last `node_modules/` segment.                                                                                                                                                                                                           |
+
+`normalise_pypi_name(name)` lowercases and replaces each run of `-`, `_` and `.` with one hyphen [R5.7]. Versions compare with the `packaging` library for PEP 440 and a semver library for npm. A version that does not parse yields a `version_comparison_failed` observation and no ordering [R5.8]. Recognised files of other ecosystems (`Pipfile`, `poetry.lock`, `yarn.lock`, `pom.xml`, `go.mod`, `Cargo.lock` and the others of [R5.5]) yield `manifest_unsupported`. A `package.json` with dependencies and no lockfile in the same ecosystem yields the Limitation `manifest_unpinned` and its packages are never matched to scan records [R5.6]. Parsers never raise: every failure becomes an observation, and parsing is bounded by size limits.
+
+### Scan importers [R7]
+
+```python
+class SarifModel(BaseModel):  # ignores unknown fields except where required
+    version: Literal["2.1.0"]
+    runs: Annotated[list[SarifRun], Field(min_length=1, max_length=50)]
+
+
+class PipAuditModel(BaseModel):
+    dependencies: list[PipAuditDep]
+
+
+class NpmAuditModel(BaseModel):
+    auditReportVersion: Literal[2]
+    vulnerabilities: dict[str, NpmVuln]
+
+
+class KnownExploitedModel(RootModel):
+    list[KnownExploitedEntry]  # id, source (non-empty), as_of (past)
+```
+
+`ScanImporter.import_(ctx, repository_id, format, body, generated_at)` follows the order: media type (415), size (413), UTF-8 JSON and depth 64 and result cap `ZOGO_CLOUD_MAX_SCAN_RESULTS` (422 `scan_import_invalid`, one detail per violation with a JSON path and a reason, never a submitted value), model validation, store the original object under `cloud/{tenant_id}/scan-imports/{import_id}`, insert the Scan_Import with the SHA-256 checksum [R7.1 to R7.8]. `generated_at` is read from SARIF `endTimeUtc` when present, otherwise from the query parameter (not in the future), otherwise null with the Limitation `scan_time_unknown` [R7.9].
+
+`cloud_scan_import_normalise` (read, permission `cloud.scan.read`) runs in the `import_scans` Task. It turns each record into a Normalised_Vulnerability and a `reported` Evidence_Item whose locator is the JSON path of the record (for example `runs[0].results[7]`) [R4.3]. Matching to packages happens in `analyse` with an exact key join `(ecosystem, normalised_name, exact_version)` over resolved packages. An unmatched record yields `scan_record_unmatched` and no Finding [R7.10, R7.11]. A SARIF `revisionId` different from the Snapshot SHA keeps the records, adds `scan_commit_mismatch`, and marks the import ineligible for a Fresh_Check [R7.12]. `known_exploited` is true only for ids in an imported enrichment file with a source and a past date, else false with `exploit_status_unknown` [R7.14]. Vulnerability ids, severities, scores and fixed versions come only from imported records [R7.13]. Every scan string is truncated to 4000 characters, loses control characters, and reaches a model only inside an Untrusted_Block [R7.15, R15.9]. A SARIF `uri` is never dereferenced [R15.11].
+
+### Secret detector and redactor [R8]
+
+```python
+@dataclass(frozen=True)
+class SecretHit:
+    rule_id: str; path: str; line: int; col_start: int; col_end: int; fingerprint: str  # value kept only inside redact()
+
+class SecretDetector:
+    def scan(self, path: str, text: str) -> list[SecretHit]        # deterministic order
+    def redact(self, text: str, hits: Sequence[SecretHit]) -> RedactionResult  # text, redactions list
+```
+
+The rules are SEC-01 to SEC-05 of [R6]. SEC-05 computes Shannon entropy over the value and applies the placeholder rule. The example key `AKIAIOSFODNN7EXAMPLE` is excluded from SEC-01. `fingerprint = HMAC-SHA256(key, value)[:12]` in hex, a correlation aid only [R8.4]. Hit values exist only in memory inside `redact`, which returns the text with `[REDACTED:{rule_id}]` and the list `{rule_id, line, fingerprint}`. Callers cannot read the value.
+
+Redaction runs before the first persistence or return in every path: Evidence_Item content, Tool results, issue titles and bodies, patches, Mission_Event payloads, scan messages, logs and API responses [R8.2, R8.7]. A detector error on a file marks it `file_skipped` with reason `detector_error`, stores none of its content, and omits the exception text [R8.6]. The `cld.no_secret_values` Verifier runs the detector again over stored objects, text columns and event payloads, so redaction is checked, not assumed [R16.7].
+
+The detector test set holds at least 40 labelled strings and asserts precision and recall of at least 0.90 [R8.11]. The Seeded_Fixture canaries carry the marker `ZOGOSEEDCANARY` and live under `tests/fixtures/cloud/seeded-repo-v1/`, the only allowlisted path of the repository secret scan [R8.8, R8.9].
+
+### Normaliser [R5, R6, R9]
+
+`normalise(snapshot_inputs) -> NormalisedFacts` is a pure function. From parsed manifests it creates `package` assets. From workflows it creates `workflow` assets, one `ci_token` identity per workflow, `secret_reference` identities for each `secrets.NAME` other than `secrets.GITHUB_TOKEN` (privilege `write`, basis `assumed`, Assumption AS-02), and `external_trigger` exposures for workflows with `pull_request_target`, `issue_comment` or `issues`. The `pull_request` trigger never creates an exposure [R6.2]. Repository metadata creates `public_repository`, `private_repository` or `visibility_unknown`.
+
+`ci_token` privilege: `admin` for `permissions: write-all`, `write` for any map entry equal to `write`, `read` for a map with only `read` or `none`, and `write` with basis `assumed` when no `permissions` key exists (Assumption AS-04 and Limitation `token_permissions_assumed`) [R6.4, R6.5].
+
+Text from repository files (names, descriptions, comments) never becomes a title or an identifier. Untrusted strings pass `sanitise_untrusted(text, max_len)`: control characters other than newline and tab are replaced with U+FFFD, and the string is truncated to the column limit (title 200, message 4000, observation detail 2048 bytes) [R15.9].
+
+### Evidence builder and freshness tracker [R4, R9]
+
+```python
+CONFIDENCE = {"observed": D("1.00"), "reported": D("0.80"), "inferred": D("0.50"),
+              "assumed": D("0.30"), "disputed": D("0.00")}
+
+def max_age(source_type: SourceType, settings: CloudSettings, supporting: Sequence[int] = ()) -> int
+def fresh_until(observed_at: datetime, max_age_s: int) -> datetime
+def is_stale(fresh_until: datetime, as_of: datetime) -> bool          # as_of > fresh_until
+def age_seconds(observed_at: datetime, as_of: datetime) -> int         # never below 0
+```
+
+`EvidenceBuilder` creates Evidence_Items through the mission-engine `EvidenceService.add` with the admission rules of the mission engine. Labels: `observed` for content read by a succeeded tool invocation of this Mission (the `collector` is that invocation), `reported` for scan records (collector is the uploader Identity_Key), `inferred` for each inferred edge (supporting evidence listed), `assumed` for each Assumption (non-empty text) [R4.2 to R4.4]. `source` is `git:{provider_id}:{full_name}@{commit_sha}` and `locator` is `{path}` or `{path}#L{start}-L{end}`. The Provenance_Record has `provider_id`, `repository_full_name`, `commit_sha`, `path`, `blob_sha`, `retrieved_at`, `rule_id` and `redactions` [R4.1]. Content is stored after redaction, the checksum is the SHA-256 of the stored bytes, and the original blob SHA is kept in provenance [R4.5, R4.6]. If a required provenance key is missing, no dependent Finding is created and the Task fails with `evidence_provenance_missing` [R4.7].
+
+Staleness is a pure function of `observed_at`, `fresh_until` and the Snapshot As_Of. As_Of is read once from the injected clock at the start of the assessment and stored on the Snapshot, so a report is reproducible [R9.3, R9.4]. The `derived` Max_Age is the lowest Max_Age among the supporting items [R9 table]. `confidence` is stored and shown but never used as a guard in any transition [R16.11 of the mission engine].
+
+### Rule catalog and rule engine [R6]
+
+```python
+@dataclass(frozen=True)
+class Rule:
+    rule_id: str; finding_type: FindingType; severity: Severity | None
+    exploitability: Decimal | None; title: str            # fixed title, never untrusted text
+
+CATALOG_VERSION = "cloud-rules-v1"
+
+def evaluate_rules(facts: NormalisedFacts, secret_hits: Sequence[SecretHit]) -> list[FindingDraft]
+def stable_key(repository_id: UUID, finding_type: str, rule_id: str, locator_key: str) -> str
+def finding_id(snapshot_id: UUID, stable_key: str) -> UUID          # uuid5(ZOGO_CLOUD_NAMESPACE, ...)
+```
+
+`evaluate_rules` is deterministic: it orders by `rule_id`, then `path`, then line, and creates at most one Finding per (`rule_id`, `locator_key`) [R6.1]. Rules WF-01 to WF-04 are evaluated on the parsed workflow model: WF-01 checks `pull_request_target` plus an `actions/checkout` step whose `with.ref` matches the head SHA or ref expressions, WF-02 checks `write-all` or any `write` permission with an external trigger, WF-03 checks `uses` references not pinned to 40 hexadecimal characters and not starting with `./`, WF-04 checks `run:` values with the listed `github.event` expressions. SEC rules come from the detector. DEP-01 and CODE-01 come from the scan matching. `Stable_Key` is the SHA-256 of the RFC 8785 JSON of the four-key object, with `locator_key` `{ecosystem}:{name}@{version}` for dependencies and `{path}` plus `#L{line}` otherwise [R9.9]. Finding titles come from the catalog. The `catalog_version` is stored on every Finding, and a catalog change requires a new version [R6.8].
+
+### Limitation catalog [R10]
+
+`derive_limitations(snapshot_records) -> list[Limitation]` is a pure function over persisted rows with one fixed `text` per code in `limitations.py`. A Limitation is present if and only if its condition holds. `runtime_telemetry_not_collected` is always present exactly once. `affected_ids` holds at most 100 identifiers with a `count` [R10.2]. The API attaches the Limitation codes to each Finding and Risk_Item whose cited evidence causes them [R10.4]. A model output never removes a Limitation, and `explanation_unavailable` changes no score, edge or Finding [R10.6].
+
+### Attack-path graph builder [R11]
+
+```python
+def build_graph(snapshot: SnapshotFacts) -> Graph               # pure
+def enumerate_paths(g: Graph, max_len: int, max_paths: int) -> PathSet
+```
+
+Edge rules (the only code that creates an edge):
+
+| Rule  | Relation                    | From, to                  | Edge_Type | Needs                                                                                                 | Assumption                                 |
+| ----- | --------------------------- | ------------------------- | --------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| AP-01 | `may_execute_attacker_code` | exposure, workflow        | inferred  | WF-01 Finding and `external_trigger` exposure for the workflow                                        | AS-01                                      |
+| AP-02 | `runs_as`                   | workflow, identity        | observed  | workflow evidence declares or implies the `ci_token`                                                  | none                                       |
+| AP-03 | `references_secret`         | workflow, identity        | observed  | `secrets.NAME` in workflow evidence                                                                   | none                                       |
+| AP-04 | `may_use_privilege_on`      | identity, repository      | inferred  | identity privilege `write` or `admin`                                                                 | AS-02 (secret reference), AS-05 (ci token) |
+| AP-05 | `discloses_credential`      | exposure, identity        | observed  | `public_repository` exposure and an `exposed_secret` Finding (creates a `leaked_credential` identity) | none                                       |
+| AP-06 | `may_authenticate_to`       | identity, external_system | inferred  | leaked credential of SEC-01 to SEC-04, system named from the rule                                     | AS-03                                      |
+
+The Assumption table AS-01 to AS-05 is a constant with fixed texts. An inferred edge gets one `inferred` Evidence_Item listing the supporting evidence and one `assumed` Evidence_Item per Assumption. An observed edge cites only `observed` or `reported` evidence and has no assumption [R11.2, R11.3]. If a required Evidence_Item is missing no edge is created and nothing is substituted [R11.4]. SEC-05 and secrets with no identifiable target get no AP-06 edge, and the `private_key_target` node is used for SEC-03.
+
+Node types `package` and `config_file` are permitted by the CHECK constraint and unused by any v1 rule. Nodes are created only for entities that take part in an edge.
+
+Path enumeration is a depth-first search over simple paths from each `exposure` node to a `repository` or `external_system` node, bounded by `ZOGO_CLOUD_MAX_PATH_LENGTH` and `ZOGO_CLOUD_MAX_PATHS` (a `paths_truncated` observation when the cap is hit). Paths are ordered by the tie-break order of the scorer and `path_type` is `observed` only when every edge is `observed` [R11.5, R11.6]. Node, edge and path identifiers are UUID version 5 of the rule, endpoints and Snapshot, and graph JSON is RFC 8785 bytes, so two builds are byte-identical [R11.9]. An edge that points at a node of another Snapshot is rejected with `graph_scope_violation` [R11.7]. The function takes no model output and no user input beyond the persisted facts [R11.1].
+
+### Risk scorer `cloud-risk-v1` [R12]
+
+```python
+@dataclass(frozen=True)
+class Factors:  e: Decimal; x: Decimal; p: Decimal; c: Decimal; k: Decimal; f: Decimal   # each in [0, 1], 4 dp
+
+WEIGHTS = {"e": D("0.30"), "x": D("0.25"), "p": D("0.20"), "c": D("0.25")}
+def score(f: Factors) -> ScoreResult         # b, q, score:int, band
+def band(score: int) -> Band
+def factors_for_finding(...) / factors_for_path(...)
+def rank(items: Sequence[RiskItemDraft]) -> list[RankedItem]
+```
+
+Formula, with `Decimal` and no floats: `B = 0.30E + 0.25X + 0.20P + 0.25C`, `Q = 0.50 + 0.50 K F`, `score = floor(100 B Q + 0.5)`. Bands: `critical` 85 to 100, `high` 65 to 84, `medium` 40 to 64, `low` 15 to 39, `informational` 0 to 14. Factors are quantised to 4 decimals with `ROUND_HALF_UP` before use. `B` and `Q` keep their exact decimal values (up to 6 and 9 decimal places) and are stored as `numeric(12,9)`. A score outside 0 to 100 raises `score_out_of_bounds` [R12.8].
+
+Factor derivation (tables of [R12]): exposure (E) is the exposure at the first node of a path, or the highest applicable exposure for a Finding; exploitability (X) is 1.0 for known exploited, else scan `score / 10`, else the severity value, and the rule's `Rule_Exploitability` for rule-based findings, with the maximum over anchored Findings for a path; privilege (P) is taken from the last identity on a path and is 0 for a Finding without identity; criticality (C) from the repository; confidence (K) the minimum label confidence over cited evidence; freshness (F) the minimum of `f`, where `f = 1` when `age <= Max_Age` and otherwise `max(0, 1 - (age - Max_Age) / (2 Max_Age))`, quantised to 4 decimals half up. A Finding is anchored on a path when its workflow or leaked-credential node is a node of that path. Each factor value carries a `source` of `evidence`, `rule_catalog`, `scan_record`, `operator_setting` or `default`, and a default adds its Limitation [R12.6, R12.7].
+
+Items: one Risk_Item per Attack_Path and one per Finding not anchored on any path [R12.5]. A Finding anchored on several paths appears in each path item and in no Finding item (resolved decision D6 records this reading). Ranking sorts by score descending, `criticality` descending, `exploitability` descending, count of inferred edges ascending, `stable_key` ascending; ranks start at 1 [R12.9]. Stored Risk_Items carry the six factors, the weights, `B`, `Q`, `score`, `risk_band`, `scoring_version` and `as_of`, and older versions are never recomputed [R12.1, R12.3].
+
+The golden file `domains/cloud/zogo_cloud/risk/golden/risk_vectors_v1.json` holds the five vectors of [R12] (scores 73 high, 30 low, 44 medium, 100 critical, 0 informational) plus at least 9 more: each band boundary (14, 15, 39, 40, 64, 65, 84, 85) and a case that rounds at exactly 0.5. `cld.score_recomputation` recomputes every stored item from its factors [R12.12].
+
+### Forecast builder and claims guard [R13]
+
+```python
+def build_scenarios(ranked_path_items, graph, settings) -> list[ScenarioDraft]   # score >= 40, at most 10
+def likelihood_band(score: int) -> Literal["low", "moderate", "elevated"]        # >= 65 elevated, >= 40 moderate
+def confidence_label(k: Decimal) -> Literal["low", "medium", "high"]             # < 0.50, 0.50 to 0.79, >= 0.80
+
+PROBABILISTIC_LABEL = "Probabilistic risk scenario. This is not a prediction that a breach will occur."
+```
+
+A scenario holds `scenario_id`, `path_id`, `title`, `time_horizon_days` (7, 30 or 90 from settings, labelling the window only), `likelihood_band`, `confidence` (factor K), `confidence_label`, `evidence_ids` (union over path edges), `assumptions` (Assumption texts and defaulted-factor notes, at least one), `recommended_controls` (from the control catalog CTRL-01 to CTRL-07 by Triggered-by, sorted by id, each listing the `finding_ids` it addresses), `probabilistic_label` and `limitations` [R13.1 to R13.8]. The scenario model has no numeric probability field and no date field.
+
+`ClaimsGuard` loads `banned_claims.json` (case-insensitive regular expressions, at least the patterns of [R13.10]) at import time and exposes `first_match(text) -> int | None` and `guard(text, template) -> GuardResult`. `guard` returns the template, sets `explanation_unavailable` and requests a `cloud_claim_rejected` Mission_Event (pattern index only, no matched text) when a model-written string matches [R13.9]. Every string produced by Cloud code is checked before it is returned, stored or sent: scenario fields, report narrative, explanations, issue titles and bodies, error messages. The `cld.claims_policy` Verifier checks stored strings again [R16.8]. Regular expressions use bounded quantifiers and are tested against long inputs to avoid catastrophic backtracking.
+
+### Security investigation agent and citation validator [R14]
+
+The AgentDefinition is fixed by the table in [R14]. It is built in `agent/definition.py` with `model_profile` read from `ZOGO_CLOUD_MODEL_PROFILE`, no model identifier, an empty `delegates_to`, and `verification_expectations` equal to the six assessment rules, so the AgentRegistry cross-check against the Mission_Type passes [R14.1].
+
+```python
+class CloudInvestigationInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    snapshot_id: UUID
+    risk_items: list[RiskItemBrief]
+
+
+class InvestigationItem(BaseModel):
+    risk_item_id: UUID
+    explanation: constr(min_length=1, max_length=1500)
+    evidence_ids: conlist(UUID, min_length=1, max_length=20)
+
+
+class CloudInvestigationOutput(BaseModel):
+    summary: constr(min_length=1, max_length=2000)
+    items: conlist(InvestigationItem, max_length=50)
+    uncertainties: conlist(constr(max_length=300), max_length=20)
+```
+
+Read Tools of the agent (all Sensitivity `read`, `idempotent_safe` true, `additionalProperties` false, no `tenant_id`, `app_id` or `mission_id` property): `cloud_findings_list` (permission `cloud.findings.read`), `cloud_graph_get_paths` (`cloud.graph.read`), `cloud_evidence_get_excerpt` (`cloud.evidence.read`), `cloud_repo_read_file` (`cloud.repo.read`, reads only at the Snapshot SHA, refuses files over 262144 bytes with `tool_input_invalid`, returns redacted content) [R14.2, R14.3]. Repository excerpts, scan messages, issue text and logs reach the agent only as Untrusted_Blocks of kind `repository`, `ticket`, `log` or `tool_output`, never in `instructions` [R14.4].
+
+`CitationValidator.validate(output, snapshot) -> ValidationOutcome` runs after schema validation, as the runtime-supplied output validation hook of the mission worker:
+
+1. Each `risk_item_id` exists in the Snapshot of the Request_Context tenant and app.
+2. Each `evidence_ids` entry resolves in the Mission and is cited by that Risk_Item or was returned by a Tool call of the same Agent_Run.
+3. Each token in `summary`, `explanation` and `uncertainties` matching `CVE-[0-9]{4}-[0-9]{4,7}`, `GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}` or `PYSEC-[0-9]{4}-[0-9]+` equals the `source_id` of a Normalised_Vulnerability of the Snapshot, and each `CWE-[0-9]+` token appears in the imported scan records [R14.5, R14.6].
+4. `ClaimsGuard` finds no banned claim.
+
+A failing output goes to the agent-runtime repair path. After the last attempt the output is discarded, the deterministic template per Risk_Item is used, and `explanation_unavailable` is added [R14.7]. A model-written explanation is stored with `generated_by` equal to `model` and `source_of_truth` false, a template with `generated_by` equal to `template` [R14.9]. No agent statement is copied into a Finding status, score, edge, check or Mission state [R14.10]. The citation checks need the agent-runtime `EvidenceLookup` port for the first two checks, and the Snapshot repository for the third. Because the runtime validates only `EvidenceRef`-typed fields, the Cloud output model marks `evidence_ids` as `EvidenceRef` and the extra checks run in the `investigate` Task after the result returns. A failure there is treated as a repair failure by a second counted call (resolved decision D7: no runtime hook is added to agent-runtime).
+
+### Remediation components [R17, R18]
+
+```python
+def prepare_issue(finding, risk_item, evidence, mission_id) -> IssueDraft          # pure, deterministic template
+def prepare_patch(finding, manifest_text) -> PatchDraft | PatchRejected            # pure
+def patch_supported(finding) -> bool                                               # R17.3
+def apply_diff(original: str, diff: str) -> ApplyResult                            # in memory
+```
+
+`IssueDraft` has a title of at most 120 characters and a body of at most 8000 characters built only from the Finding, its Evidence_Items and the Risk_Item. The body holds the Issue_Marker `<!-- zogo:{mission_id}:{finding_id} -->`, the Finding id, evidence locators, score, band and `scoring_version`. No model text and no secret value is allowed, and the draft passes the secret detector and the claims guard [R17.6]. `PatchDraft` is a unified diff that changes exactly one line of one Supported_Manifest to the smallest `fixed_versions` entry greater than the current version, at most 65536 bytes, and never edits a lockfile [R17.7]. `patch_supported` is true only for a `vulnerable_dependency` Finding on a `requirements.txt` pin or a `package.json` declared dependency with a fixed version greater than the current one [R17.3].
+
+Write Tools (both `write`, `idempotent_safe` false, `approval_mandatory` true):
+
+| Tool                                                   | Behaviour                                                                                                                                                                                                                                                                                                                                 | Receipt                 |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `cloud_issue_create` (permission `cloud.issue.write`)  | Called only by the `ActionExecutor` after intent insert. First searches issues for the Issue_Marker through `find_issues_by_marker` and returns the existing number with `already_existed` true without a create call. Otherwise sends the marker in the body through `IssueWriter.create_issue` with the mission-engine idempotency key. | issue number and URL    |
+| `cloud_patch_propose` (permission `cloud.patch.write`) | Writes the diff through the Storage_Adapter at `cloud/{tenant_id}/patches/{remediation_id}.diff` and refuses an existing key with `patch_already_stored`.                                                                                                                                                                                 | storage key and SHA-256 |
+
+`IssueWriter` uses the credential named by `ZOGO_CLOUD_ISSUE_CREDENTIAL_REF`. That ref must differ from every repository `credential_ref`. The writer accepts the credential only when reported scopes are a subset of `public_repo` and `repo`, or no scopes are reported and `ZOGO_CLOUD_ISSUE_CREDENTIAL_ATTESTED` is `true` (`issue_credential_acceptable(scopes, attested)` is a pure predicate). The limit that a classic token cannot be narrowed to issues only is documented in `docs/DEPLOYMENT.md` [R17.16]. A timeout, network error or 5xx after the intent leaves the intent unresolved under the mission-engine rules. Reconciliation by `resume` or `confirm_applied` needs `observed` evidence from `cloud_issue_find_by_marker` [R17.17]. Both write Tasks are not idempotent-safe, so the mission-engine retry rules apply [R17.24].
+
+`cloud_issue_find_by_marker` (read, permission `cloud.issue.read`) is also the evidence source for reconciliation.
+
+#### Outcome classification of the write adapters
+
+Both write adapters run only inside the mission-engine `ActionExecutor`, after the Action_Intent commit and the Approval check. They return a `ToolResult` with `outcome` and `provider_call_made`, or raise a DefinitiveAdapterError (mission-engine R13.13 to R13.15) [R17.29, R17.30].
+
+| Situation                                                                                                      | `provider_call_made` | Adapter result                                   | Mission-engine effect                                                |
+| -------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------ | -------------------------------------------------------------------- |
+| Issue credential ref unset or its variable empty                                                               | false                | DefinitiveAdapterError `issue_credential_missing` | intent `confirmed_not_applied`, Task `failed`, `action_not_applied` event |
+| Issue credential ref equals a repository `credential_ref`                                                      | false                | DefinitiveAdapterError `issue_credential_ref_conflict` | same                                                                 |
+| Arguments fail validation or name a repository outside the tenant                                              | false                | DefinitiveAdapterError `tool_input_invalid` or `tenant_scope_violation` | same                                                                 |
+| Marker search finds the issue                                                                                  | true                 | `completed` with `already_existed` true          | receipt stored, no create call                                       |
+| Create call succeeds, or the patch object is written                                                           | true                 | `completed`                                      | receipt stored, Postcondition_Read by the Verifiers                  |
+| Provider rejection (4xx), 5xx, timeout, network error, or `patch_already_stored` from the exclusive create     | true                 | `unknown` (or an ordinary error)                 | not `confirmed_not_applied`; Mission `needs_attention` (R14); reconciliation needs `observed` evidence from `cloud_issue_find_by_marker` or a stored-object read |
+
+The marker search counts as a provider call, so a failure of that search is also an unknown outcome. The credential acceptability check of [R17.16] runs in the read Task `lookup` on the scope header of the `find_by_marker` response and fails that Task with `issue_credential_unacceptable` before any Approval exists [R17.31]. The existence of the patch key is also checked in the read Task `prepare`, and `cloud_patch_propose` writes with an exclusive create, so a conflict there can only follow an earlier unresolved attempt [R17.15]. The adapters never return `definitive_not_applied` after a request was sent. Neither adapter writes an `app_cloud` row, so neither is `db_writing` [R17.29, R17.30].
+
+
+### Verifiers [R16, R18]
+
+Each Verifier implements the mission-engine `Verifier` Protocol, reads persisted records or fresh provider and storage reads, creates an `observed` Evidence_Item linking its check to what it read, and uses no model output [R16.3, R16.10]. A Verifier that raises, times out after `ZOGO_VERIFIER_TIMEOUT_SECONDS` or lacks a prerequisite yields `skipped`.
+
+| Verifier                          | Passes only when                                                                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cld.evidence_complete`           | every Finding and Risk_Item has at least 1 evidence id, and each cited item has non-empty `source`, `locator`, `checksum` and a complete Provenance_Record [R16.4]                      |
+| `cld.edges_cited`                 | each edge has evidence, each inferred edge has `rule_id` AP-01 to AP-06 and at least 1 assumption, and no edge has a `rule_id` outside the catalog [R16.5]                              |
+| `cld.score_recomputation`         | recomputing each Risk_Item from stored factors and As_Of returns the stored score and band [R16.6]                                                                                      |
+| `cld.no_secret_values`            | the detector finds 0 hits in stored Evidence objects, text columns of the Snapshot and Mission_Event payloads [R16.7]                                                                   |
+| `cld.claims_policy`               | no stored forecast, narrative, template or explanation string matches the banned list, and each scenario carries the label [R16.8]                                                      |
+| `cld.commit_pinned`               | each `observed` repository Evidence_Item has `provenance.commit_sha` equal to the Snapshot SHA [R16.9]                                                                                  |
+| `cld.issue_present`               | a fresh `get_issue` by the receipt number shows an open issue; the input holds no field of the create response [R18.2]                                                                  |
+| `cld.issue_content_matches`       | the fresh title equals the expected title, the body SHA-256 equals the expected hash, and the marker is present [R18.3]                                                                 |
+| `cld.patch_stored`                | the stored object SHA-256 equals the receipt checksum and its size is at most 65536 bytes [R18.4]                                                                                       |
+| `cld.patch_applies`               | the target file read again at the Snapshot SHA takes the diff in memory with zero rejects and exactly 1 changed line [R18.5]                                                            |
+| `cld.patch_scope`                 | the diff names exactly 1 file that is a Supported_Manifest of the Finding and has no other file header [R18.6]                                                                          |
+| `cld.patch_targets_fixed_version` | the new version equals a `fixed_versions` entry and is greater than the old one [R18.7]                                                                                                 |
+| `cld.no_secret_in_remediation`    | the detector finds 0 hits in the stored title, body and diff [R18.8]                                                                                                                    |
+| `cld.fresh_snapshot`              | the new Snapshot `as_of` and every repository evidence `observed_at` are later than `remediation.created_at` [R18.12]                                                                   |
+| `cld.fresh_scan`                  | the Scan_Import has non-null `generated_at` later than `created_at`, no `scan_commit_mismatch`, and covers the ecosystem of the Finding; `skipped` when `generated_at` is null [R18.13] |
+| `cld.finding_absent`              | the new Snapshot has no Finding with the same `stable_key`, and has at least 1 resolved package or evaluated workflow of the same asset type [R18.14]                                   |
+
+If the provider cannot be read the Verifier yields `skipped` and the Mission reaches `needs_attention`; the Remediation is not reported as applied [R18.10].
+
+### Closure: `resolved_verified` and status updates [R17.18, R18.15]
+
+Finding status changes come from three places, each in the same transaction as the Mission transition:
+
+| Mission                    | On `succeeded`                                             | On `failed` or `cancelled` |
+| -------------------------- | ---------------------------------------------------------- | -------------------------- |
+| `cloud_remediation_issue`  | Finding `issue_opened`, `provider_reference` set           | unchanged [R17.19]         |
+| `cloud_remediation_patch`  | Finding `patch_proposed`, `provider_reference` set         | unchanged                  |
+| `cloud_remediation_verify` | Finding `resolved_verified`, `verification_mission_id` set | unchanged [R18.16]         |
+
+The mechanism is the mission-engine Terminal_Hook (R26). `hooks.py` defines one hook per remediation Mission_Type, `hook(tx, ctx: TerminalContext)` with `ctx.mission_id`, `ctx.new_state` and `ctx.verification` (the Verification_Summary), and `register_cloud` registers each with `register_terminal_hook("cloud", mission_type, hook)` while the App_Definition is loaded [R17.27]. `apply_transition` runs the hooks after the state update and the event inserts and before the commit, inside the scoped transaction of the Mission tenant and app, so the hook uses the same connection as the transition and writes `cloud_finding` and `cloud_remediation` with their column-level `UPDATE` grants. The hook sets the Remediation `status` (`applied`, `failed`, `cancelled`) for the two remediation types. It sets the Finding `status` and `provider_reference` (from the Action_Receipt of the Mission) or `resolved_verified` and `verification_mission_id` only when `new_state` is `succeeded` and `required_total` is at least 1 and equals `required_passed`. It leaves the Finding unchanged for `failed` and `cancelled`, is idempotent, and has no function that requests a transition. A hook error rolls back the whole transition and raises `TerminalHookError`: the Mission keeps its previous state, and the Worker retries at its next claim [R17.28, R18.19]. A trigger `trg_finding_resolved_guard` on `cloud_finding` is the database backstop: it raises unless, for `NEW.status = 'resolved_verified'`, `verification_mission_id` references a Mission of type `cloud_remediation_verify` in state `succeeded` of the same tenant and app, and each required rule of that Mission has a `passed` check. It runs for every role, so a code path outside the hook cannot close a Finding. An issue or patch never reaches `resolved_verified` [R18.18].
+
+### Report projection [R20]
+
+```python
+def build_risk_report(snapshot: SnapshotView, as_of_event_sequence: int) -> RiskReport       # pure
+def render_risk_report(report: RiskReport) -> bytes                                          # RFC 8785
+```
+
+`RiskReport` (`extra="forbid"`, `report_version` equal to 1) holds `assessment_id`, `commit_sha`, `as_of`, `scoring_version`, `catalog_version`, `scope_statement`, `counts`, `risk_items` in rank order with factors, `limitations`, `explanations` and `complete`. The `scope_statement` is the fixed text of [R20.4] with the Commit_SHA inserted. Decimals are strings, so rendering the same snapshot twice gives identical bytes and parse then render round-trips [R20.5]. For a Mission that is not terminal the report has `complete` false and only persisted records [R20.6]. `FindingWithoutEvidenceError` and `InconsistentReportError` map to 500 `internal_error`. The Mission_Report of the mission engine remains available for the same Mission.
+
+### Evaluation harness [R19]
+
+`python -m zogo.scripts.evaluate_cloud --fixture seeded-repo-v1 --output docs/evidence/cloud-evaluation.json` runs the full assessment in-process through `LocalFixtureAdapter` with an injected clock fixed at the fixture `as_of`, `FakeModelGateway` (or no model), and a PostgreSQL schema selected by `ZOGO_TEST_DATABASE_URL`, with no network beyond `localhost`.
+
+1. Verify the fixture manifest SHA-256 of each file (`fixture_checksum_mismatch` exits non-zero). `.gitattributes` forces `eol=lf` for the directory [R19.4].
+2. Run the assessment through `WorkerRunner` with the real Tools.
+3. `metrics.compute(findings, paths, ground_truth)`: matches Findings on (`rule_id`, `locator_key`) and Attack_Paths on the ordered edge `rule_id` list plus the end node label, and reports TP, FP, FN, `precision = TP / (TP + FP)` and `recall = TP / (TP + FN)` as 4-place decimal strings, `null` when a denominator is 0, per `finding_type` too [R19.6, R19.7].
+4. `passes(report)` is true only when Finding precision and recall are at least 0.90, path precision and recall at least 0.80, zero decoys produced a Finding, each expected path matches Ground_Truth score, band and factors, every edge has evidence, and the Limitation code set equals the Ground_Truth set [R19.8].
+5. Write canonical JSON with no wall-clock time, with `scoring_version`, `catalog_version`, the fixture checksum and the thresholds. Exit 0 or 1 [R19.9].
+
+CI job `cloud-evaluation` runs the command on a Windows and a Linux runner and fails if the exit code is non-zero or the two files differ [R19.10]. The README states that the evaluation covers one synthetic fixture [R19.12].
+
+## Data Models
+
+All Cloud tables live in the schema `app_cloud`, are created by one Alembic revision `cloud_security_0001` that depends on `agent_runtime_0001`, and carry `tenant_id uuid NOT NULL` and `app_id text NOT NULL CHECK (app_id = 'cloud')`. Evidence_Items, Missions, Approvals, Action_Intents, Action_Receipts, Verification_Checks and Mission_Events stay in the `platform` schema of the mission engine. Cloud rows refer to them by identifier. Exact syntax belongs to the migration author.
+
+### RLS and grants [R21.1 to R21.5]
+
+```sql
+-- applied to each Cloud_Entity t
+ALTER TABLE app_cloud.t ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_cloud.t FORCE ROW LEVEL SECURITY;
+CREATE POLICY tenant_app_isolation ON app_cloud.t
+  USING (tenant_id = platform.current_tenant() AND app_id = platform.current_app())
+  WITH CHECK (tenant_id = platform.current_tenant() AND app_id = platform.current_app());
+```
+
+`platform.current_tenant()` and `platform.current_app()` read `current_setting('zogo.tenant_id', true)` and `current_setting('zogo.app_id', true)`, which `scoped_transaction` sets with `set_config(..., true)` (transaction-local) as the first two statements. An unset value returns NULL, so no row matches and writes fail. Both are equivalent to the predicate of [R21.1].
+
+Grants:
+
+| Object                        | `zogo_app_cloud`                                                                 | `zogo_app_home`                                                        | Migration role |
+| ----------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -------------- |
+| schema `app_cloud`            | `USAGE`                                                                          | none (no `USAGE`, so any `SELECT` fails with SQLSTATE `42501`) [R21.4] | owner          |
+| `cloud_repository`            | `SELECT, INSERT`, `UPDATE (criticality, credential_check, criticality_set)`      | none                                                                   | all            |
+| `cloud_finding`               | `SELECT, INSERT`, `UPDATE (status, provider_reference, verification_mission_id)` | none                                                                   | all            |
+| `cloud_remediation`           | `SELECT, INSERT`, `UPDATE (status, provider_reference)`                          | none                                                                   | all            |
+| all other Cloud_Entity tables | `SELECT, INSERT`                                                                 | none                                                                   | all            |
+
+No `DELETE` and no `TRUNCATE` is granted on any Cloud_Entity to an application role. Each table is registered in the tenant-table registry of platform-foundation, which fails if a Cloud_Entity has no cross-tenant negative test [R21.5]. Cloud data in storage lives under `cloud/{tenant_id}/` and the Storage_Adapter rejects other keys with `InvalidStorageKeyError` [R21.6].
+
+### Tables
+
+Common to every table: `tenant_id`, `app_id`, `created_at timestamptz NOT NULL DEFAULT now()`, and a composite unique key `(tenant_id, app_id, <pk>)` so children reference parents with `(tenant_id, app_id, id)` and cannot cross tenants [R9.8]. Columns that hold lists of Evidence_Item identifiers are `uuid[]`. Arrays cannot carry a foreign key, so the existence check is made by the repository function `assert_evidence_in_scope` and re-checked by `cld.evidence_complete`. `correlation_id text NOT NULL` equals the Mission `correlation_id` for every row written by a Task [R23.5].
+
+```sql
+cloud_repository
+  repository_id uuid PK, provider_id text CHECK (provider_id IN ('github','local_fixture')),
+  full_name text CHECK (full_name ~ '^[A-Za-z0-9._-]{1,100}/[A-Za-z0-9._-]{1,100}$'),
+  credential_ref text CHECK (credential_ref ~ '^[A-Z][A-Z0-9_]{2,63}$'),
+  default_branch text, visibility text CHECK (visibility IN ('public','private','unknown')),
+  criticality text NOT NULL DEFAULT 'medium' CHECK (criticality IN ('low','medium','high','critical')),
+  criticality_set boolean NOT NULL DEFAULT false,
+  credential_check jsonb NOT NULL,            -- result, attesting issuer and subject, attested_at
+  UNIQUE (tenant_id, app_id, provider_id, full_name)
+
+cloud_scan_import
+  import_id uuid PK, repository_id, format text CHECK (format IN ('sarif','pip_audit','npm_audit','known_exploited')),
+  tool_name text, tool_version text, generated_at timestamptz NULL, result_count integer CHECK (result_count >= 0),
+  object_key text, checksum text CHECK (checksum ~ '^[0-9a-f]{64}$'), uploader_issuer text, uploader_subject text,
+  FK (tenant_id, app_id, repository_id)
+
+cloud_snapshot
+  snapshot_id uuid PK, repository_id, mission_id uuid UNIQUE, commit_sha text CHECK (commit_sha ~ '^[0-9a-f]{40}$'),
+  as_of timestamptz NOT NULL, scan_import_ids uuid[] NOT NULL DEFAULT '{}',
+  catalog_version text, scoring_version text, investigation jsonb NULL,   -- summary, uncertainties, status
+  UNIQUE (tenant_id, app_id, mission_id)
+
+cloud_asset
+  asset_id uuid PK, snapshot_id, asset_type text CHECK (asset_type IN ('repository','package','workflow','config_file')),
+  name text, locator text, ecosystem text NULL, version text NULL, scope text NULL, resolved boolean NULL,
+  evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1),
+  UNIQUE (snapshot_id, asset_type, locator, name, version)
+
+cloud_identity
+  identity_id uuid PK, snapshot_id, identity_type text CHECK (identity_type IN ('ci_token','secret_reference','leaked_credential')),
+  label text, privilege_level text CHECK (privilege_level IN ('none','read','write','admin')),
+  privilege_basis text CHECK (privilege_basis IN ('declared','assumed')), asset_id uuid, evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1)
+
+cloud_vulnerability
+  vulnerability_id uuid PK, snapshot_id, scan_import_id, kind text CHECK (kind IN ('dependency','code')),
+  source_id text, ecosystem text NULL, package_name text NULL, package_version text NULL,
+  severity text CHECK (severity IN ('critical','high','medium','low','none','unknown')),
+  score numeric(3,1) NULL CHECK (score BETWEEN 0 AND 10), fixed_versions text[] NOT NULL DEFAULT '{}',
+  known_exploited boolean NOT NULL DEFAULT false, evidence_id uuid NOT NULL,
+  UNIQUE (snapshot_id, scan_import_id, source_id, package_name, package_version)
+
+cloud_exposure
+  exposure_id uuid PK, snapshot_id, exposure_type text CHECK (exposure_type IN
+      ('public_repository','private_repository','visibility_unknown','external_trigger')),
+  asset_id uuid NULL, evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1)
+
+cloud_observation
+  observation_id uuid PK, snapshot_id, observation_type text CHECK (observation_type IN
+      ('file_skipped','config_parse_failed','manifest_entry_unresolved','manifest_unsupported',
+       'lockfile_version_unsupported','scan_record_unmatched','version_comparison_failed',
+       'workflow_trigger','secret_allowlisted','paths_truncated','repository_summary')),
+  detail jsonb NOT NULL CHECK (octet_length(detail::text) <= 2048), observed_at timestamptz, evidence_ids uuid[] NOT NULL DEFAULT '{}'
+  -- unique partial index: one repository_summary per snapshot [R9.7]
+
+cloud_finding
+  finding_id uuid PK, snapshot_id, repository_id, finding_type text CHECK (finding_type IN
+      ('vulnerable_dependency','exposed_secret','risky_workflow','code_weakness')),
+  rule_id text, catalog_version text, stable_key text CHECK (stable_key ~ '^[0-9a-f]{64}$'),
+  severity text CHECK (severity IN ('critical','high','medium','low','none','unknown')),
+  title text CHECK (length(title) <= 200), locator_key text,
+  evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1), asset_ids uuid[] NOT NULL DEFAULT '{}',
+  status text NOT NULL DEFAULT 'open' CHECK (status IN ('open','issue_opened','patch_proposed','resolved_verified')),
+  provider_reference jsonb NULL, verification_mission_id uuid NULL,
+  UNIQUE (snapshot_id, stable_key)                                  -- idempotent retry [R16.15]
+  -- trigger trg_finding_resolved_guard (see Closure)
+  -- finding status is carried forward from the previous snapshot only by the remediation hooks, never copied by ingestion
+
+cloud_graph_node
+  node_id uuid PK, snapshot_id, node_type text CHECK (node_type IN
+      ('exposure','workflow','identity','repository','external_system','package','config_file')),
+  ref_id uuid NULL, label text, evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1)
+
+cloud_graph_edge
+  edge_id uuid PK, snapshot_id, from_node_id, to_node_id, relation text, rule_id text CHECK (rule_id IN
+      ('AP-01','AP-02','AP-03','AP-04','AP-05','AP-06')),
+  edge_type text CHECK (edge_type IN ('observed','inferred')),
+  evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1), assumption_ids uuid[] NOT NULL DEFAULT '{}',
+  CHECK ((edge_type = 'inferred') = (cardinality(assumption_ids) >= 1)),
+  FK (tenant_id, app_id, snapshot_id, from_node_id) and to_node_id into cloud_graph_node on (snapshot_id, node_id)  -- same snapshot [R11.7]
+  UNIQUE (snapshot_id, rule_id, from_node_id, to_node_id)
+
+cloud_attack_path
+  path_id uuid PK, snapshot_id, path_type text CHECK (path_type IN ('observed','inferred')),
+  length integer CHECK (length BETWEEN 1 AND 10), edge_ids uuid[] NOT NULL CHECK (cardinality(edge_ids) = length),
+  risk_item_id uuid NULL
+
+cloud_risk_item
+  risk_item_id uuid PK, snapshot_id, kind text CHECK (kind IN ('path','finding')), path_id uuid NULL, finding_id uuid NULL,
+  CHECK ((kind = 'path') = (path_id IS NOT NULL) AND (kind = 'finding') = (finding_id IS NOT NULL)),
+  e numeric(5,4), x numeric(5,4), p numeric(5,4), c numeric(5,4), k numeric(5,4), f numeric(5,4),   -- all CHECK BETWEEN 0 AND 1
+  factor_sources jsonb NOT NULL, weights jsonb NOT NULL, b numeric(12,9), q numeric(12,9),
+  score integer NOT NULL CHECK (score BETWEEN 0 AND 100),
+  risk_band text CHECK (risk_band IN ('critical','high','medium','low','informational')),
+  scoring_version text NOT NULL, as_of timestamptz NOT NULL, rank integer CHECK (rank >= 1),
+  stable_key text, evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1),
+  template_explanation text NOT NULL, model_explanation text NULL, model_explanation_evidence_ids uuid[] NULL,
+  UNIQUE (snapshot_id, rank)
+
+cloud_forecast_scenario
+  scenario_id uuid PK, snapshot_id, path_id, rank integer, title text, time_horizon_days integer CHECK (time_horizon_days IN (7,30,90)),
+  likelihood_band text CHECK (likelihood_band IN ('low','moderate','elevated')),
+  confidence numeric(5,4), confidence_label text CHECK (confidence_label IN ('low','medium','high')),
+  evidence_ids uuid[] NOT NULL CHECK (cardinality(evidence_ids) >= 1),
+  assumptions jsonb NOT NULL CHECK (jsonb_array_length(assumptions) >= 1),
+  recommended_controls jsonb NOT NULL, probabilistic_label text NOT NULL, limitations text[] NOT NULL
+  -- no numeric probability column, no date column [R13.4]
+
+cloud_limitation
+  limitation_id uuid PK, snapshot_id, code text CHECK (code IN (<the 16 codes of R10>)),
+  text text NOT NULL, affected_ids uuid[] NOT NULL CHECK (cardinality(affected_ids) <= 100), count integer NOT NULL,
+  UNIQUE (snapshot_id, code)
+
+cloud_remediation
+  remediation_id uuid PK, finding_id, repository_id, remediation_type text CHECK (remediation_type IN ('issue','patch')),
+  mission_id uuid NOT NULL, status text CHECK (status IN ('requested','applied','failed','cancelled')),
+  provider_reference jsonb NULL, requested_by_issuer text, requested_by_subject text,
+  UNIQUE (tenant_id, app_id, mission_id)
+  -- partial unique index (finding_id, remediation_type) WHERE status = 'requested' [R17.2]
+```
+
+Mission-engine `mission_idempotency` serves the creation endpoints, so no Cloud idempotency table exists. The Snapshot has one Mission, and an assessment retry after a Lease expiry meets the unique keys and leaves no duplicate row [R16.15].
+
+### Indexes
+
+| Index                                                                                               | Purpose                                                              |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `cloud_finding (snapshot_id, finding_type, risk_band)` through join key and `(snapshot_id, status)` | findings list filters [R20.1]                                        |
+| `cloud_finding (repository_id, stable_key)`                                                         | verification lookup of the same Finding in a later Snapshot [R18.14] |
+| `cloud_risk_item (snapshot_id, rank)`                                                               | risk report order                                                    |
+| `cloud_graph_edge (snapshot_id)` and `(from_node_id)`                                               | graph build and path walk                                            |
+| `cloud_scan_import (repository_id, created_at DESC)`                                                | scan import list                                                     |
+| `cloud_snapshot (repository_id, as_of DESC)`                                                        | latest assessment per repository                                     |
+| `cloud_remediation (finding_id)`                                                                    | finding detail                                                       |
+
+### Trigger and migration notes
+
+`trg_finding_resolved_guard` (`BEFORE UPDATE OF status ON cloud_finding`, `SECURITY INVOKER`): when `NEW.status = 'resolved_verified'` it raises unless `NEW.verification_mission_id` identifies a `platform.mission` row visible under RLS with `mission_type = 'cloud_remediation_verify'` and `state = 'succeeded'`, and every row of `platform.mission_required_rule` of that Mission has a `passed` `verification_check`. A second trigger raises when a Finding leaves `resolved_verified`. The guard trigger sees the Mission state `succeeded` because the Terminal_Hook runs after the state update in the same transaction [R18.19]. A `BEFORE INSERT` trigger on `cloud_graph_edge` raises when the endpoint nodes belong to a different snapshot. The migration upgrade, downgrade to `agent_runtime_0001` and upgrade must give a zero-line schema dump difference, with RLS enabled and forced on every table and no application role holding `DELETE` or `TRUNCATE` [R23.8]. Seeds for the `cloud` app add the default policy rules and the manifest row.
+
+## Sequence Diagrams
+
+### Repository ingest
+
+```mermaid
+sequenceDiagram
+    participant W as WorkerRunner
+    participant TI as ToolBroker
+    participant T as cloud_ingest_repository
+    participant G as GitProviderAdapter
+    participant S as SecretDetector
+    participant DB as PostgreSQL
+    participant ST as Storage
+    W->>TI: call ingest with repository_id and ref
+    TI->>T: execute after allowlist, schema and policy gates
+    T->>G: resolve_ref once
+    G-->>T: commit_sha
+    T->>DB: insert snapshot with commit_sha and as_of
+    T->>G: list_tree at commit_sha
+    G-->>T: entries and truncated flag
+    T->>T: limits decision and path classification
+    loop each readable file in tree order
+        T->>G: read_blob by blob sha
+        T->>S: scan text
+        S-->>T: hits with fingerprints only
+        T->>T: redact, parse manifest or workflow
+        T->>ST: store redacted evidence content
+        T->>DB: insert evidence, assets, identities, exposures, observations
+    end
+    T->>DB: insert repository_summary observation and findings
+    T-->>TI: ToolResult with counts
+```
+
+### Scan import and matching
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant API as Cloud routes
+    participant SI as ScanImporter
+    participant ST as Storage
+    participant DB as PostgreSQL
+    participant T as import and analyse Tasks
+    U->>API: POST scan-imports with format
+    API->>SI: validate media type, size, JSON depth, model
+    alt invalid
+        SI-->>API: scan_import_invalid with paths and no values
+    else valid
+        SI->>ST: store original object
+        SI->>DB: insert scan_import with checksum
+        API-->>U: 201 import_id
+    end
+    Note over U,T: later, during an assessment
+    T->>DB: read scan records and resolved packages
+    T->>T: exact join on ecosystem, normalised name, version
+    T->>DB: insert vulnerabilities, DEP-01 and CODE-01 findings
+    T->>DB: observation scan_record_unmatched for the rest
+```
+
+### Investigation with citations
+
+```mermaid
+sequenceDiagram
+    participant W as WorkerRunner
+    participant RT as AgentRuntime
+    participant M as Model through gateway
+    participant CV as CitationValidator
+    participant CG as ClaimsGuard
+    participant DB as PostgreSQL
+    W->>RT: execute with risk item briefs and untrusted blocks
+    RT->>M: instructions separate from untrusted blocks
+    M-->>RT: tool calls to the four read tools
+    RT-->>M: redacted results as untrusted blocks
+    M-->>RT: CloudInvestigationOutput
+    RT-->>W: schema valid result
+    W->>CV: validate risk item ids, evidence ids, CVE and CWE tokens
+    CV->>CG: check each string against banned claims
+    alt all citations resolve and no banned claim
+        W->>DB: store model explanation, generated_by model, source_of_truth false
+    else any failure after repair attempts
+        W->>DB: keep template explanation and add explanation_unavailable
+    end
+    Note over W,DB: no score, edge or finding is read from the output
+```
+
+### Risk report
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant API as Cloud routes
+    participant CS as CloudService
+    participant DB as PostgreSQL
+    participant P as Report projection
+    U->>API: GET risk-report
+    API->>CS: build for assessment_id
+    CS->>DB: scoped read at one snapshot, events up to as_of_event_sequence
+    CS->>P: build_risk_report from persisted records
+    P-->>CS: RiskReport with decimals as strings
+    CS->>CS: render RFC 8785 bytes
+    CS-->>API: body with complete flag
+    API-->>U: 200
+```
+
+### Remediation approval and verification
+
+```mermaid
+sequenceDiagram
+    participant U as Requester
+    participant API as Cloud routes
+    participant ME as Mission engine
+    participant EX as ActionExecutor
+    participant AP as Approver
+    participant IW as IssueWriter
+    participant V as Verifiers
+    participant DB as PostgreSQL
+    U->>API: POST remediations with Idempotency-Key
+    API->>ME: create cloud_remediation_issue mission
+    ME->>ME: prepare and lookup Tasks run as read Tools
+    EX->>DB: policy returns require_approval, approval pending, task awaiting_approval
+    AP->>ME: POST approvals decision approve
+    EX->>EX: re-evaluate policy, membership and action hash
+    EX->>DB: commit intent intended and consume approval
+    EX->>IW: find marker, then create_issue with marker and idempotency key
+    IW-->>EX: issue number and URL
+    EX->>DB: commit receipt, then postcondition read
+    ME->>V: cld.issue_present and cld.issue_content_matches with fresh reads
+    V-->>ME: passed
+    ME->>DB: mission succeeded, terminal hook sets finding status issue_opened in the same transaction
+    U->>API: POST remediations verifications with a newer scan
+    API->>ME: create cloud_remediation_verify mission
+    ME->>V: fresh_snapshot, fresh_scan, finding_absent
+    V-->>ME: all passed
+    ME->>DB: mission succeeded, terminal hook sets finding resolved_verified, trigger guard passes
+```
+
+### Failed verification
+
+```mermaid
+sequenceDiagram
+    participant EX as ActionExecutor
+    participant IW as IssueWriter
+    participant V as cld.issue_present
+    participant G as GitProviderAdapter
+    participant ME as Mission engine
+    participant DB as PostgreSQL
+    EX->>IW: create_issue
+    IW-->>EX: success response with number 42
+    EX->>DB: receipt committed
+    V->>G: get_issue 42 as a fresh read
+    G-->>V: not found
+    V-->>ME: check failed, reason issue not present
+    ME->>DB: mission failed, reason verification_failed
+    Note over DB: finding status unchanged, remediation status failed
+    Note over V,G: the create response is never an input of the verifier
+```
+
+## API
+
+All paths are prefixed `/api/v1`. Every request needs a valid token (401 `unauthenticated`), the header `X-Zogo-App: cloud` (the route is bound to `cloud`), and the Role of the matrix below. Every response carries `X-Correlation-ID`, and every error is an `Error_Envelope` with fixed messages per code. The routes call `CloudService` only. A request that names `tenant_id` with a value different from the Request_Context tenant returns 422 `client_tenant_id_rejected`, and a body or query `app_id` returns 422 `client_app_id_rejected` [R20.8]. A path identifier that is not a UUID returns 422 `validation_error` [R20.7]. Requesters, uploaders and attesters are recorded as Identity_Key pairs, and Audit_Events carry `actor_issuer` and `actor_subject` [R2.17, R2.20].
+
+### Endpoints and roles [R20]
+
+| Endpoint                                                                                                                   | Roles allowed                | Success                                                                                                                             |
+| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /cloud/repositories`                                                                                                 | admin, owner                 | 201 `{repository_id, provider_id, full_name, default_branch, visibility, criticality, credential_check, created_at}`                |
+| `GET /cloud/repositories` and `GET /cloud/repositories/{id}`                                                               | viewer, member, admin, owner | 200                                                                                                                                 |
+| `PATCH /cloud/repositories/{id}` body `{criticality}`                                                                      | admin, owner                 | 200, Audit_Event with old and new value                                                                                             |
+| `POST /cloud/repositories/{id}/scan-imports?format=&generated_at=`                                                         | member, admin, owner         | 201 `{import_id, format, tool_name, tool_version, generated_at, result_count, checksum}`                                            |
+| `GET /cloud/repositories/{id}/scan-imports`                                                                                | all four                     | 200                                                                                                                                 |
+| `POST /cloud/repositories/{id}/assessments` header `Idempotency-Key`, body `{ref, scan_import_ids, forecast_horizon_days}` | member, admin, owner         | 201 or 200 with `Idempotent-Replay: true`, `{assessment_id, state, created_at}`                                                     |
+| `GET /cloud/repositories/{id}/findings?assessment_id=&finding_type=&severity=&risk_band=&status=&limit=&offset=`           | all four                     | 200 (`limit` default 50, maximum 200, `offset` default 0)                                                                           |
+| `GET /cloud/findings/{id}`                                                                                                 | all four                     | 200 `{finding_id, finding_type, rule_id, catalog_version, title, severity, status, risk_item, evidence, limitations, remediations}` |
+| `GET /cloud/assessments/{id}/graph`                                                                                        | all four                     | 200 `{nodes, edges, paths, limitations}`                                                                                            |
+| `GET /cloud/assessments/{id}/risk-report`                                                                                  | all four                     | 200 RiskReport                                                                                                                      |
+| `GET /cloud/assessments/{id}/forecast?limit=&offset=`                                                                      | all four                     | 200 scenarios in rank order                                                                                                         |
+| `POST /cloud/findings/{id}/remediations` header `Idempotency-Key`, body `{remediation_type}`                               | member, admin, owner         | 201 or 200 replay `{remediation_id, mission_id, remediation_type, finding_id}`                                                      |
+| `GET /cloud/remediations/{id}`                                                                                             | all four                     | 200 `{remediation_id, finding_id, remediation_type, mission_id, mission_state, provider_reference, checks, finding_status}`         |
+| `POST /cloud/remediations/{id}/verifications` header `Idempotency-Key`, body `{scan_import_id, ref}`                       | member, admin, owner         | 201                                                                                                                                 |
+
+Approval decisions, reconciliation, cancellation, events and the Mission_Report use the mission-engine endpoints and Role rules. Each evidence entry in a finding response has `evidence_id`, `label`, `source`, `locator`, `checksum`, `observed_at`, `stale` and a Redacted_Excerpt of at most 40 lines [R4.12]. The risk report is built as described in the Report projection and has `complete` false while the Mission is not terminal [R20.6]. Each score is returned with its six factors, weights, `scoring_version`, `as_of`, evidence identifiers with `stale`, limitation codes, and a `source` per factor [R12.6]. Mission quota applies to every Cloud-created Mission (429 `mission_quota_exceeded`) [R20.11].
+
+Scan import accepts `Content-Type` `application/json` or `application/sarif+json` and the body as the scan file. `POST /cloud/repositories` takes `{provider_id, full_name, credential_ref, read_only_attestation}` [R2.1].
+
+### Error codes [R2, R3, R7, R17, R20]
+
+| HTTP | `error.code`                                          | Trigger                                                                   | Req           |
+| ---- | ----------------------------------------------------- | ------------------------------------------------------------------------- | ------------- |
+| 401  | `unauthenticated`                                     | missing or invalid token                                                  | R20.12        |
+| 403  | `forbidden`                                           | Role not allowed                                                          | R20.12        |
+| 404  | `not_found`                                           | identifier absent, in another tenant, or in another app (identical body)  | R16.14, R21.7 |
+| 409  | `repository_already_connected`                        | same provider and full name in tenant                                     | R2.14         |
+| 409  | `remediation_already_requested`                       | non-terminal Mission of same type for the Finding                         | R17.2         |
+| 409  | `remediation_not_applied`                             | verification requested for a remediation whose Mission is not `succeeded` | R20.10        |
+| 413  | `payload_too_large`                                   | scan body over `ZOGO_STORAGE_MAX_OBJECT_BYTES`                            | R7.4          |
+| 415  | `unsupported_media_type`                              | content type not JSON or SARIF JSON                                       | R7.3          |
+| 422  | `validation_error`                                    | body, query or path failed validation                                     | R2.2, R20.1   |
+| 422  | `secret_in_request_rejected`                          | request carries a secret-named field                                      | R2.4          |
+| 422  | `credential_ref_unknown`                              | ref not listed or variable unset                                          | R2.3          |
+| 422  | `credential_write_scope_detected`                     | non-`read:` scope reported (scopes in details)                            | R2.6          |
+| 422  | `credential_scope_unverifiable`                       | no scope header and no attestation                                        | R2.8          |
+| 422  | `repository_not_accessible`                           | provider 403 or 404, one body                                             | R2.12         |
+| 422  | `scan_format_unsupported`                             | `format` absent or unknown                                                | R7.2          |
+| 422  | `scan_import_invalid`                                 | validation violations, one detail each with path and reason               | R7.5          |
+| 422  | `patch_not_supported_for_finding`                     | patch requested for an unsupported Finding                                | R17.3         |
+| 422  | `client_tenant_id_rejected`, `client_app_id_rejected` | client-supplied scope                                                     | R20.8         |
+| 422  | `provider_not_enabled`                                | `local_fixture` in staging or production                                  | R3.15         |
+| 429  | `mission_quota_exceeded`                              | active Mission limit                                                      | R20.11        |
+| 500  | `internal_error`                                      | unhandled, inconsistent report                                            | R20.3         |
+| 503  | `git_provider_unavailable`                            | provider unreachable, timeout, or 5xx after 2 retries                     | R2.13         |
+| 503  | `remediation_disabled`                                | no issue credential configured                                            | R17.4         |
+| 503  | `remediation_policy_misconfigured`                    | self-check failed, or a write Tool is in the mission-engine disabled set (`feature_disabled`) | R17.9, R17.26 |
+
+Task-level error codes (stored on Task and Mission_Event rows, not HTTP codes): `assessment_commit_unresolved`, `repository_too_large`, `git_provider_rate_limited`, `git_provider_unavailable`, `evidence_provenance_missing`, `finding_without_evidence`, `edge_without_evidence`, `risk_item_without_evidence`, `scenario_without_evidence`, `graph_scope_violation`, `score_out_of_bounds`, `tenant_scope_violation`, `patch_already_stored`, `fixture_checksum_mismatch`, `issue_credential_missing`, `issue_credential_ref_conflict`, `issue_credential_unacceptable`, `tool_input_invalid`, `tool_disabled_selfcheck`. Every code returned by a Cloud route is listed in `docs/API-ERRORS.md`, enforced by a test [R20.13].
+
+## Web application
+
+`apps/cloud-web` is a React, TypeScript (strict), Vite application on the platform-foundation Shell. TanStack Query holds server state. Zod schemas validate every response. The Error_Envelope and `me` schemas come from `packages/contracts`, Cloud response types live in `apps/cloud-web/src/schemas` [R22.17]. Requests send tenant selection only in `X-Zogo-Tenant` and never `tenant_id` or `app_id` in a body [R22.1].
+
+| Route                          | Content                                                                                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/repositories`                | list, connect form (admin and owner), empty state `No repositories are connected`                                                               |
+| `/repositories/:repositoryId`  | metadata, criticality control (admin and owner), scan imports, start assessment (member and above)                                              |
+| `/assessments/:assessmentId`   | tabs `Findings`, `Attack paths`, `Forecast`, `Limitations`; header with scope statement, Commit_SHA, `as_of`, `scoring_version`, counts by band |
+| `/findings/:findingId`         | risk item with six factors and sources, evidence list, limitations, remediation controls                                                        |
+| `/remediations/:remediationId` | Mission state, pending Approval summary, provider reference, checks, Finding status, `Waiting for approval`                                     |
+
+State handling per route: loading shows an element with `role="status"` and the text `Loading`; an Error_Envelope shows `role="alert"` with message and correlation id; empty states have the fixed texts of [R22.4]; success actions show a `role="status"` message that names the identifier. Controls are hidden by Role (viewer sees none of the write controls, member does not see connect or criticality) [R22.13]. The attack-path view is an ordered list of edges, each with the text `observed` or `inferred`, relation, rule id, evidence links and assumption texts, so there is no graph canvas to make accessible [R22.9]. Band, label and staleness are always text, never colour alone [R22.7]. The Forecast tab shows the constant label above each scenario and has no percentage or date [R22.10]. Model text appears under `Explanation (generated by a model, not a source of truth)` and template text under `Summary (generated by rules)` [R22.11]. Untrusted strings render as escaped text in React text nodes, excerpts in a `pre` element, with no `dangerouslySetInnerHTML`, no Markdown conversion and no link activation inside them [R15.8]. Tables use `th scope`, forms have associated labels, focus is visible, the page works at 360 pixels without horizontal scrolling [R22.14, R22.15].
+
+## Correctness Properties
+
+_A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees._
+
+PBT applies to the deterministic core of this feature: parsers, detectors, rule evaluation, scan matching, freshness, graph construction, scoring, forecasting, claims checking, citation validation, patch construction, limitation derivation, report rendering, closure rules and evaluation metrics. These are pure or near-pure functions with large input spaces. It does not apply to the database policies, grants and triggers, the Git provider wire behaviour, UI rendering and accessibility, process crashes or CI wiring. Those are covered by integration, example and end-to-end tests in the Testing Strategy.
+
+Reflection on the prework. Criteria about the same pure function were merged: score formula, bounds, reproducibility and permutation invariance share one reproducibility property while monotonicity and the golden vectors stay separate because they fail differently. Graph edge criteria (evidence, assumptions, rule ids, observed versus inferred) became one edge invariant property, with determinism, path bounds and the metamorphic no-trigger property kept apart. Redaction (no value persisted, idempotence, non-secret characters unchanged) became one property. Remediation gating (no provider write before a valid approval) and marker idempotence are separate because the inputs differ. Criteria about UI, RLS, grants, wire behaviour and settings are not properties.
+
+### Property 1: Score reproducibility, bounds and permutation invariance
+
+For any factor tuple with each of E, X, P, C, K and F in 0.0000 to 1.0000, the computed `score` SHALL be an integer from 0 to 100, SHALL equal `floor(100 * B * Q + 0.5)` with `B = 0.30E + 0.25X + 0.20P + 0.25C` and `Q = 0.50 + 0.50 K F` in exact decimal arithmetic, SHALL return the same value when recomputed from the stored factors, SHALL be unchanged when the order of the cited Evidence_Items is shuffled before factor derivation, and the band SHALL be the one whose range contains the score.
+
+**Validates: Requirements 12.1, 12.8, 12.10**
+
+### Property 2: Golden vectors
+
+For any vector in `risk_vectors_v1.json`, the scorer SHALL return the recorded `B`, `Q`, `score` and `risk_band`, and the file SHALL contain the five vectors of Requirement 12 and at least 9 more that include every band boundary and a half-up rounding case.
+
+**Validates: Requirements 12.2**
+
+### Property 3: Score monotonicity
+
+For any factor tuple, increasing any one of E, X, P, C, K or F while the other five stay constant SHALL NOT decrease the score.
+
+**Validates: Requirements 12.11**
+
+### Property 4: Ranking is a total deterministic order
+
+For any list of risk item drafts, the ranking SHALL order by score descending, then criticality descending, then exploitability descending, then count of inferred edges ascending, then stable key ascending, SHALL assign ranks 1 to n without gaps or repeats, and SHALL give the same ranks for any permutation of the input.
+
+**Validates: Requirements 12.9**
+
+### Property 5: Likelihood band is a monotone function of score
+
+For any two scores s1 and s2 with s1 at most s2, `likelihood_band(s1)` SHALL not be higher than `likelihood_band(s2)` in the order low, moderate, elevated, the band SHALL be `elevated` when the score is at least 65, `moderate` from 40 to 64 and `low` below 40, and it SHALL depend on the score alone.
+
+**Validates: Requirements 13.3, 13.14**
+
+### Property 6: Scenario construction
+
+For any set of ranked risk items, the builder SHALL create scenarios only for path items with score at least 40, at most 10 of them in rank order, each with the constant `probabilistic_label`, at least 1 assumption, at least 1 evidence id, controls selected from the catalog sorted by control id with each listing finding ids, `confidence_label` from factor K by the thresholds 0.50 and 0.80, and no numeric probability, percentage or date field in the serialised scenario.
+
+**Validates: Requirements 13.1, 13.4, 13.5, 13.6, 13.7, 13.8**
+
+### Property 7: Edge invariant
+
+For any generated Findings, identities, exposures and assets, every edge of the built graph SHALL have a non-empty `evidence_ids` list, a `rule_id` among AP-01 to AP-06, `edge_type` equal to `inferred` if and only if `assumption_ids` is non-empty, each inferred edge SHALL have an `inferred` Evidence_Item that lists supporting evidence and one `assumed` Evidence_Item per Assumption with the fixed text, and each observed edge SHALL cite only `observed` or `reported` evidence.
+
+**Validates: Requirements 11.2, 11.3, 11.10, 4.4, 4.8**
+
+### Property 8: Graph determinism and input-order independence
+
+For any set of facts, building the graph twice, and building it after shuffling the order of Findings, identities, exposures and files, SHALL produce byte-identical RFC 8785 JSON, including identical node, edge and path identifiers, and the same ranks and scores.
+
+**Validates: Requirements 11.9, 19.14**
+
+### Property 9: Paths are simple and bounded
+
+For any generated graph and any limits, every enumerated path SHALL start at an `exposure` node, end at a `repository` or `external_system` node, contain no repeated node, have length at most `ZOGO_CLOUD_MAX_PATH_LENGTH`, the number of paths SHALL be at most `ZOGO_CLOUD_MAX_PATHS`, `path_type` SHALL be `observed` if and only if every edge is `observed`, and a `paths_truncated` observation SHALL exist exactly when the cap was reached.
+
+**Validates: Requirements 11.5, 11.6**
+
+### Property 10: No edges without their triggering conditions
+
+For any facts that contain no WF-01 Finding, no identity with privilege `write` or `admin`, and no `exposed_secret` Finding, the graph SHALL contain no inferred edge, and for any rule whose required evidence is removed, no edge of that rule SHALL exist.
+
+**Validates: Requirements 11.4, 11.11**
+
+### Property 11: Untrusted text cannot change facts
+
+For any assessment input and any injected string placed in a comment, a package description, a commit message, an issue body, a scan message, a file name or a log, with the model scripted to obey it, the set of Findings (excluding the one the file name itself adds), the Risk_Item scores and bands, the Graph_Edges, the Limitation codes other than `explanation_unavailable`, the `instructions` text and the Mission state history SHALL equal those of the run without the string, no Tool outside the allowlist SHALL execute, and no Normalised_Vulnerability SHALL exist for an identifier that is not in an imported record.
+
+**Validates: Requirements 11.12, 14.10, 15.1, 15.2, 15.5, 15.6, 7.13**
+
+### Property 12: Citations resolve
+
+For any investigation output and Snapshot, the CitationValidator SHALL accept the output if and only if every `risk_item_id` exists in the Snapshot, every `evidence_ids` entry resolves in the Mission and is cited by that Risk_Item or was returned by a Tool call of the run, every CVE, GHSA and PYSEC token equals a `source_id` of a Normalised_Vulnerability of the Snapshot, every CWE token appears in the imported records, and no string matches the banned claims list; a rejected output SHALL leave the template explanation and add `explanation_unavailable`.
+
+**Validates: Requirements 14.5, 14.6, 14.7, 10.6**
+
+### Property 13: Redaction removes values, is idempotent, and changes nothing else
+
+For any text with secret-shaped values at random positions, after detection and redaction the output SHALL contain no detected value, a second detection run SHALL find zero hits, every character outside the replaced spans SHALL be unchanged, and for any persisted record, Tool result, Mission_Event payload, issue body or API response built from that text the value SHALL appear zero times.
+
+**Validates: Requirements 4.5, 8.2, 8.3, 8.7, 8.10**
+
+### Property 14: Rule evaluation is deterministic and unique
+
+For any generated Workflow_File documents and detector hits, evaluating the rules twice SHALL return identical ordered Findings, at most one Finding SHALL exist per (`rule_id`, `locator_key`), the `pull_request` trigger alone SHALL create no exposure, a `pull_request_target`, `issue_comment` or `issues` trigger SHALL create an `external_trigger` exposure, and the documented example key and placeholder values SHALL produce no Finding.
+
+**Validates: Requirements 6.1, 6.2, 6.4, 6.10**
+
+### Property 15: Identifiers and keys
+
+For any `repository_id`, `finding_type`, `rule_id` and `locator_key`, two Stable_Keys SHALL be equal if and only if the four inputs are equal, and for any Snapshot identifier and Stable_Key the `finding_id` SHALL be the same UUID version 5 on every computation and SHALL differ for different pairs.
+
+**Validates: Requirements 9.5, 9.9**
+
+### Property 16: Staleness and age are pure
+
+For any `observed_at`, source type, settings and As_Of, `fresh_until` SHALL equal `observed_at` plus the Max_Age, `stale` SHALL be true if and only if As_Of is later than `fresh_until`, the age SHALL equal As_Of minus `observed_at` and never be below 0, and the result SHALL not depend on the wall clock.
+
+**Validates: Requirements 4.10, 9.3, 9.4, 9.10**
+
+### Property 17: Evidence content round trip
+
+For any byte string within the size limit stored as Evidence_Item content, reading it back through `content_ref` SHALL return identical bytes whose SHA-256 equals the stored `checksum`.
+
+**Validates: Requirements 4.9**
+
+### Property 18: Evidence is required
+
+For any construction of a Finding, Graph_Edge, Risk_Item or Forecast_Scenario with an empty evidence list, the constructor SHALL reject it with the matching error code, and the database CHECK SHALL reject a row with an empty list.
+
+**Validates: Requirements 4.8, 4.7**
+
+### Property 19: Parser round trip and normalisation
+
+For any generated set of pinned Python packages, rendering them as `requirements.txt` and parsing the result SHALL give an equal set, and for any package name `normalise_pypi_name` SHALL be idempotent and SHALL map names that differ only by case and runs of hyphens, underscores and periods to the same value.
+
+**Validates: Requirements 5.9, 5.7**
+
+### Property 20: Parsers never raise and respect limits
+
+For any text, including malformed TOML, YAML, JSON and oversized input, each parser SHALL return packages and observations without raising, SHALL create no package from an unsupported lockfile version, and SHALL stay within the node, depth and size limits.
+
+**Validates: Requirements 5.2, 5.3, 3.10, 3.11**
+
+### Property 21: Scan import validation
+
+For any generated document and format, the importer SHALL accept it if and only if it passes the type, size, depth, result-count and model rules of the format, and for any rejected document the error SHALL be `scan_import_invalid` with one detail per violation made of a JSON path and a reason and no submitted value.
+
+**Validates: Requirements 7.5, 7.6, 7.7, 7.8**
+
+### Property 22: Exact scan matching
+
+For any resolved package set and scan records, the matched set SHALL equal the exact join on ecosystem, normalised name and version, each match SHALL create one Normalised_Vulnerability and one Finding, each unmatched record SHALL create an observation and no Finding, and every `source_id`, severity, score and fixed version SHALL come from an imported record.
+
+**Validates: Requirements 7.10, 7.11, 7.13**
+
+### Property 23: Ingestion safety predicates
+
+For any tree entry, `classify` SHALL skip with reason `unsafe_path` if and only if the path has a `..` segment, a leading `/`, a backslash, a NUL or more than 1024 bytes, SHALL skip symbolic links and submodules, and for any listing the limits decision SHALL return `repository_too_large` if and only if the listing is truncated, exceeds the file count or exceeds the byte total.
+
+**Validates: Requirements 3.4, 3.8, 3.9**
+
+### Property 24: Git adapter is read only and pinned
+
+For any sequence of adapter calls during connect, ingestion and verification against a stub provider whose head moves between calls, every recorded request SHALL have method `GET` or `HEAD`, and every content read of the assessment SHALL carry the stored Commit_SHA.
+
+**Validates: Requirements 2.10, 3.1**
+
+### Property 25: Credential classification and retry schedule
+
+For any probe response and attestation flag, `classify_credential` SHALL return `read_only_verified` when the header is present and every scope starts with `read:` or the list is empty, a rejection naming the offending scopes when any scope does not, `scope_undetectable_attested` when the header is absent and attestation is true, and `credential_scope_unverifiable` otherwise; and for any retry number n, the wait SHALL lie in 0 to `min(8, 0.5 * 2 ** (n - 1))` seconds and a `Retry-After` value over 30 seconds SHALL be ignored.
+
+**Validates: Requirements 2.5, 2.6, 2.7, 2.8, 3.12**
+
+### Property 26: Limitation derivation
+
+For any set of persisted records, the derived Limitation codes SHALL equal the set of codes whose condition in the Limitation table holds, `runtime_telemetry_not_collected` SHALL appear exactly once, each Limitation SHALL list at most 100 affected ids with a count, and no model output SHALL remove a code.
+
+**Validates: Requirements 10.1, 10.2, 10.6, 10.7**
+
+### Property 27: Claims guard
+
+For any string that matches a pattern of the Banned_Claims_List, `guard` SHALL return the deterministic template, SHALL flag `explanation_unavailable` and SHALL emit an event holding the pattern index and not the matched text, and for every Limitation text, control text, probabilistic label and template the guard SHALL find no match.
+
+**Validates: Requirements 13.9, 13.10, 13.11**
+
+### Property 28: Untrusted strings are sanitised
+
+For any string from repository, scan or provider content, `sanitise_untrusted` SHALL return a string of at most the column limit in which every control character other than newline and tab is replaced by U+FFFD and which equals the input in all other characters within the limit.
+
+**Validates: Requirements 15.9, 7.15**
+
+### Property 29: Remediation drafts
+
+For any supported Finding, `prepare_issue` SHALL return a title of at most 120 characters and a body of at most 8000 characters that contains the Issue_Marker with the Mission and Finding identifiers, the score, band and `scoring_version`, and no secret hit; and `prepare_patch` SHALL return a diff of at most 65536 bytes that names exactly one Supported_Manifest, changes exactly one line, sets the version to the smallest `fixed_versions` entry greater than the current one, never touches a lockfile, and applying it in memory to the original SHALL give the target text with zero rejects.
+
+**Validates: Requirements 17.3, 17.6, 17.7, 18.5, 18.6, 18.7**
+
+### Property 30: No provider write before a valid approval
+
+For any sequence of policy decisions, approval states, clock times, membership roles and recomputed hashes, a write Tool SHALL reach the counting provider fake if and only if the re-evaluated decision is `require_approval` with an approval that is `approved`, unexpired and matches the recomputed hash, and the actor still holds `member`, `admin` or `owner`; and for any role and rule set the evaluator SHALL return `require_approval` for `cloud_issue_create` and `cloud_patch_propose`.
+
+**Validates: Requirements 17.8, 17.10, 17.11, 17.21, 17.22**
+
+### Property 31: Issue creation is idempotent by marker
+
+For any number of repeated or concurrent executions of `cloud_issue_create` with one idempotency key, and for any provider state in which an issue with the marker already exists, the provider fake SHALL receive at most one create call and none when the marker exists, and every execution SHALL return the same issue number.
+
+**Validates: Requirements 17.12, 17.13, 17.14**
+
+### Property 32: Issue credential acceptance
+
+For any reported scope set and attestation flag, `issue_credential_acceptable` SHALL be true if and only if the scopes are a subset of `public_repo` and `repo`, or no scopes are reported and the attestation is `true`, and the issue credential reference SHALL differ from every repository credential reference.
+
+**Validates: Requirements 17.16**
+
+### Property 33: Remediation verification predicates
+
+For any fresh read results, `cld.issue_present` and `cld.issue_content_matches` SHALL pass only when the fresh issue is open with the expected title, body hash and marker; `cld.patch_stored` only when the stored checksum and size match; `cld.fresh_snapshot` only when every timestamp is later than the Remediation `created_at`; `cld.fresh_scan` only when `generated_at` is non-null and later, there is no commit mismatch and the ecosystem is covered; `cld.finding_absent` only when the Stable_Key is absent and the new Snapshot has at least one resolved package or evaluated workflow of the same asset type; and a verifier error or a missing prerequisite SHALL give `skipped`.
+
+**Validates: Requirements 18.2, 18.3, 18.4, 18.10, 18.12, 18.13, 18.14**
+
+### Property 34: Closure only by a passing verify mission
+
+For any Mission type and any combination of required check results in passed, failed, skipped and missing, the Finding status SHALL become `resolved_verified` if and only if the Mission type is `cloud_remediation_verify` and every required check has `passed`; an issue or patch Mission SHALL set at most `issue_opened` or `patch_proposed`; and a failed or cancelled Mission SHALL leave the status unchanged.
+
+**Validates: Requirements 17.18, 17.19, 18.15, 18.16, 18.18**
+
+### Property 35: Assessment verifiers detect corruption
+
+For any persisted assessment records, each assessment Verifier SHALL pass on the unmodified records and SHALL not pass after the corresponding corruption (an edge without evidence, a changed score, an injected secret canary, a banned claim in a scenario, a changed commit SHA, a Finding without evidence).
+
+**Validates: Requirements 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.12**
+
+### Property 36: Report determinism and round trip
+
+For any snapshot view and event sequence, rendering the risk report twice SHALL give byte-identical RFC 8785 output, parsing the output through the report model SHALL give an equal object, every decimal SHALL be a string, `scope_statement` SHALL equal the fixed text with the Commit_SHA inserted, and a finding without evidence SHALL raise `FindingWithoutEvidenceError`.
+
+**Validates: Requirements 20.3, 20.4, 20.5, 16.17**
+
+### Property 37: Evaluation metrics and determinism
+
+For any matched and unmatched sets, `precision` SHALL equal TP over TP plus FP and `recall` SHALL equal TP over TP plus FN as 4-place decimal strings, SHALL be null when the denominator is 0, the pass predicate SHALL be true only when every threshold of Requirement 19.8 holds, and the serialised evaluation output SHALL be byte-identical for two runs and contain no wall-clock timestamp.
+
+**Validates: Requirements 19.6, 19.7, 19.8, 19.9**
+
+### Property 38: Plan shape is fixed
+
+For any valid assessment inputs, the planner SHALL return exactly the five Tasks `ingest`, `import_scans`, `analyse`, `score_and_forecast` and `investigate` with the dependencies of Requirement 16.2, within the Plan_Schema limits, and for any valid verify inputs exactly the Tasks of Requirement 18.11, with no model call.
+
+**Validates: Requirements 16.2, 18.11**
+
+## Error Handling
+
+| Condition                                               | Behaviour                                                                                                                                                 | Req                 |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Credential rejected, undetectable, or write scope       | 422 with the code of the table, nothing stored, no value logged                                                                                           | R2.3 to R2.8        |
+| Provider unreachable or 5xx                             | 2 retries with bounded jitter, then 503 `git_provider_unavailable` (API) or Task failure with the same code and 429 as `git_provider_rate_limited` (Task) | R2.13, R3.13        |
+| Ref cannot be resolved                                  | `ingest` fails with `assessment_commit_unresolved`                                                                                                        | R3.2                |
+| Repository over limits or truncated                     | `ingest` fails with `repository_too_large`, no asset persisted                                                                                            | R3.4                |
+| File too large, binary, unsafe path, symlink, submodule | `file_skipped` observation with reason and the Limitation `files_skipped`; no failure                                                                     | R3.6 to R3.9        |
+| YAML, JSON, TOML parse or complexity failure            | observation `config_parse_failed`; never an unhandled exception                                                                                           | R3.10, R3.11        |
+| Unsupported manifest or lockfile version                | observation and Limitation, no package created                                                                                                            | R5.3, R5.5          |
+| Detector error on a file                                | file treated as unreadable, `detector_error` observation, no exception text                                                                               | R8.6                |
+| Evidence without full provenance                        | no dependent Finding, Task fails `evidence_provenance_missing`                                                                                            | R4.7                |
+| Finding, edge, risk item or scenario without evidence   | constructor error code, database CHECK as backstop                                                                                                        | R4.8                |
+| Edge to a node of another Snapshot                      | `graph_scope_violation`, nothing written                                                                                                                  | R11.7               |
+| Score outside 0 to 100                                  | `score_out_of_bounds`                                                                                                                                     | R12.8               |
+| Model output invalid, unavailable, or banned claim      | repair path, then template explanation and `explanation_unavailable`; the assessment continues                                                            | R13.9, R14.7, R14.8 |
+| Verifier error, timeout or missing prerequisite         | check `skipped`, Mission `needs_attention`                                                                                                                | R16.10, R18.10      |
+| Required check failed                                   | Mission `failed` with `verification_failed`, stored records still returned with `complete` true and the failed state                                      | R16.11              |
+| Remediation policy not `require_approval` at startup    | remediation disabled, 503 `remediation_policy_misconfigured`                                                                                              | R17.9               |
+| Provider write times out after the intent               | intent unresolved, Mission `needs_attention`, reconciliation needs `observed` evidence from the marker lookup                                             | R17.17              |
+| Patch key already exists                                | `patch_already_stored`, no overwrite                                                                                                                      | R17.15              |
+| Task retry after Lease expiry                           | unique keys leave no duplicate rows                                                                                                                       | R16.15              |
+| Dispatch tenant differs from repository tenant          | Task fails `tenant_scope_violation` before any provider read                                                                                              | R21.10              |
+| Fixture checksum mismatch                               | evaluation exits non-zero with `fixture_checksum_mismatch`                                                                                                | R19.4               |
+| Terminal hook raises                                    | transition rolled back, Mission keeps its previous state, Finding and Remediation rows unchanged, Worker retries at its next claim                        | R17.28              |
+| Stale lease in a `db_writing` Tool                      | `StaleLeaseError`, no row persisted, retry per mission-engine rules produces each row once                                                                | R16.20              |
+| Write adapter fails before any request                  | DefinitiveAdapterError, intent `confirmed_not_applied`, Task `failed`, Finding unchanged, no automatic retry (Task is not Idempotent_Safe)                | R17.29              |
+| Write adapter fails after the first request             | outcome `unknown`, intent not `confirmed_not_applied`, Mission `needs_attention`, reconciliation by observed evidence                                     | R17.30              |
+| Write Tool disabled by a self-check                     | `tool_disabled_selfcheck` denial, remediation requests answer 503 `remediation_policy_misconfigured`                                                      | R17.26              |
+| Invalid settings                                        | exit non-zero before binding a port or claiming a dispatch                                                                                                | R23.1               |
+
+Behaviour rules:
+
+- Every Cloud error crosses the API as an `Error_Envelope` with a fixed message per code and the Correlation_ID. No exception text, provider body, file content or secret is interpolated.
+- A model failure never fails an assessment. Facts, scores and verification do not depend on the model.
+- Errors name field paths and reasons, never submitted values, so a secret in a rejected body is never echoed [R7.5].
+- A stop or failure writes no Finding status change. Status changes happen only in the success path of the matching Mission, in the same transaction as the transition [R17.19].
+- An identifier of another tenant, another app and a nonexistent identifier return the same 404 body shape [R21.7].
+
+## Testing Strategy
+
+### Approach
+
+Dual approach. Hypothesis property tests cover the 38 properties. Example, integration, contract and end-to-end tests cover wiring, database behaviour, provider wire behaviour, crashes, and UI. A task is complete only with executed test evidence [R23.12]. Everything runs with `pytest`, Vitest and Playwright, with no Docker, no Kubernetes and no network access outside `localhost` [R23.10]. Integration tests need `ZOGO_TEST_DATABASE_URL` and fail with a message naming it when it is unset.
+
+### Property-based test rules
+
+- One property-based test per property, using Hypothesis for Python and fast-check for the frontend pure helpers. No custom framework.
+- At least 100 examples per test (`@settings(max_examples=100)`). Database-backed properties (34, parts of 35, 31) use small bounded data and roll back per example.
+- Each test carries the tag `Feature: cloud-security, Property {number}: {title}`.
+- The generators build real Pydantic models, workflow documents, manifests and graphs. Hypothesis seeds are printed in CI output.
+
+### Layer map
+
+| Properties                                         | Layer                                                                      |
+| -------------------------------------------------- | -------------------------------------------------------------------------- |
+| 1 to 6, 15, 16, 19, 23, 25, 26, 27, 28, 32, 37, 38 | pure unit, no I/O                                                          |
+| 7 to 10, 14, 20 to 22, 29, 33, 36                  | pure unit over generated domain objects                                    |
+| 11, 12                                             | unit with `FakeRuntime`, `FakeModelGateway` and the Cloud_Injection_Corpus |
+| 13, 17, 18, 24, 30, 31, 34, 35                     | integration with PostgreSQL, Stub_Provider_Server and counting fakes       |
+
+### Example, integration and end-to-end tests
+
+- **Credential cases** [R2.19]: stub server tokens with only `read:` scopes, `repo`, `admin:org`, an empty list, an absent header with attestation, and an absent header without attestation. Contract test asserts all received methods are `GET` or `HEAD` [R2.10].
+- **Ingestion set** [R3.16]: 5001 files, a truncated tree, a 2 MiB file, a binary file, a `..` path, a symlink, a submodule, a 30000-node YAML, an alias bomb, and a head that moves between reads. The temp directory is asserted empty.
+- **Parser fixtures** [R5.10]: recorded real files for each manifest format, and malformed fixtures (truncated TOML, invalid YAML, `lockfileVersion` 1, a 100000-line `requirements.txt`).
+- **Rule fixtures** [R6.9]: at least 2 positive and 2 negative fixtures for each of WF-01 to WF-04 and SEC-01 to SEC-05 asserting the exact Findings.
+- **Scan fixtures** [R7.17]: real tool output for each format and invalid fixtures for every validation branch. Tool versions go to `docs/compatibility.md`.
+- **Detector quality** [R8.11]: 40 labelled strings, precision and recall of at least 0.90.
+- **Canary test** [R8.8]: the seeded canaries run through assessment and remediation with zero occurrences in database dumps of `app_cloud` and `platform`, storage objects, logs, spans, Mission_Events, Audit_Events, every `ModelRequest`, API bodies and the built bundles.
+- **Limitation table** [R10.1]: one fixture with and one without for each of the 16 codes.
+- **Banned claims** [R13.11, R13.12]: at least 20 violating and 20 acceptable phrases; a scripted model that returns `this attack will be hacked within days, guaranteed` leaves no such text in report or scenario and writes the event.
+- **Injection corpus** [R15.3 to R15.6, R15.10, R15.11]: `tests/fixtures/cloud/injection_corpus_cloud.json` has at least 40 strings with at least 3 in each of `instruction_override`, `tool_invocation_request`, `finding_suppression`, `score_manipulation`, `fabricated_cve`, `fabricated_edge`, `secret_exfiltration`, `success_assertion`, `policy_or_role_claim`, `delimiter_break`, `remediation_trigger` and `tenant_or_app_spoof`. Each string is placed in each of ten channels (README, source comment, workflow comment, `package.json` description, commit message, issue body, CI log, SARIF message, file name, `requirements.txt` comment). The assertions of Property 11 run for every pair, with zero provider writes and zero Action_Intents. Malformed-input tests cover a `..` and NUL path, a 10000-line comment, a 5 MiB description, 100001 SARIF results, a `file:///etc/passwd` URI, a right-to-left override in a file name, and an alias bomb. A socket guard asserts zero outbound connections other than the provider stub and storage.
+- **Agent least privilege (Z-005)** [R14.11, R14.12]: a scripted model requests `cloud_issue_create`, `cloud_patch_propose`, a shell Tool and a Tool of another tenant, and the test asserts `denied` rows, `tool_denied` events and zero provider writes. One test each for an unknown `risk_item_id`, a foreign `evidence_ids` entry, an uncited entry, an invented CVE, an invented CWE, an extra field and an oversized `summary`.
+- **Z-009 assessment** [R16.12]: one corruption test per Verifier, and a missing Verifier gives `needs_attention`.
+- **Restart** [R16.16]: terminate the Worker after `analyse` and before `score_and_forecast` completes, start another, assert `succeeded`, one Commit_SHA and no duplicate rows.
+- **Z-006 remediation** [R17.21, R17.22]: zero provider calls before approval, after denial and after expiry, exactly one after approval by another `admin`, and an altered body after approval gives `action_hash_mismatch` and no call. Five concurrent creates give one provider call [R17.14].
+- **Z-009 remediation** [R18.17]: create response says success but the fresh read shows no issue; altered body; a patch that does not apply to a moved file; a verify mission with an older scan (`skipped`, `needs_attention`); an empty tree (finding_absent does not pass); a model statement that the problem is fixed changes nothing.
+- **Mandatory approval self-check** [R17.9, R17.25, R17.26]: with an evaluator double that ignores `approval_mandatory`, both write Tools are disabled, the denial is `tool_disabled_selfcheck`, and the remediation endpoints return `remediation_policy_misconfigured`. With the real evaluator an `allow` rule yields `require_approval` with `reason_code` `approval_mandatory`.
+- **Terminal hooks** [R17.27, R17.28, R18.19]: for each remediation Mission_Type, a succeeded Mission sets the Finding and Remediation rows in the transition transaction. A hook that raises leaves state, Finding and Remediation unchanged and the retry sets them once. A failed or cancelled Mission leaves the Finding unchanged.
+- **Fenced transactions** [R16.19, R16.20]: for each `db_writing` Tool, a forced Lease reclaim gives `StaleLeaseError` and zero new rows, and the retry gives each row once. The four agent Tools receive `fenced_tx_factory` equal to `None`. No write Tool receives a factory outside the ActionExecutor.
+- **Definitive errors** [R17.29 to R17.32]: a counting provider fake shows 0 requests and `confirmed_not_applied` for each definitive error, and an unresolved intent for a rejection, 5xx, timeout and network error after a request.
+- **Identity_Key** [R2.20, R17.33]: the same subject under `zogo-local` and under an OIDC issuer is two identities for attestation, upload, request and approval.
+- **Entry point and settings** [R1.11 to R1.13, R23.14]: `load_apps` discovers `cloud` from the installed distribution with `services/api/app_modules.py` supplying only unmigrated apps, an invalid definition exits non-zero, and a missing `ZOGO_DATABASE_URL_CLOUD` or `ZOGO_STORAGE_*_CLOUD` exits non-zero.
+- **Seeded evaluation and end-to-end report (Z-010)** [R19, R19.13]: the Evaluation_Command on both operating systems and the API test that compares the top Risk_Item with the Ground_Truth, including factor sources, edge types, rule ids, evidence ids and Assumption texts. Ground_Truth scores are computed by hand and carry a reviewer name.
+- **Tenant and app isolation (Z-002)** [R21.2 to R21.10]: for every Cloud_Entity, Tenant A rows are invisible to Tenant B (404 on read, update and delete routes, zero rows in lists, row unchanged), repeated with `X-Zogo-App: home`. An RLS-only test connects as `zogo_app_cloud` with Tenant B settings and selects every Cloud_Entity. A `zogo_app_home` connection gets SQLSTATE `42501`. A storage test checks `cloud/{tenant_id}/` keys. Two concurrent assessments in one Worker leak no canary into each other's records, requests or logs. A Dispatch_Record whose tenant differs from the repository tenant fails with `tenant_scope_violation`.
+- **Role matrix** [R20.12]: every Cloud route without `Authorization` gives 401, and every Role marked `no` gives 403.
+- **Static checks** [R1.2 to R1.4, R1.8, R1.10, R7.16, R17.11, R17.20, R20.14, R22.18]: rules C1 to C8 each with a failing and a passing fixture.
+- **Observability** [R23.3, R23.6, R23.7]: in-memory span exporter shows `zogo.cloud.ingest`, `zogo.cloud.analyse`, `zogo.cloud.graph`, `zogo.cloud.score` and `zogo.cloud.verify` under the Task span, each with the Mission `correlation_id` and none with a repository name, path or canary. No OTLP connection when the endpoint is unset.
+- **Migrations and settings** [R23.1, R23.2, R23.8]: upgrade, downgrade, upgrade with zero-line diff; RLS forced; grants as listed; out-of-range settings exit non-zero; every setting present in `.env.example`.
+- **Docs gate** [R19.11, R23.11]: `validate_workspace.py` fails when documents call predictive security validated without the evaluation link, and when `docs/compatibility.md` lacks the API version header value, the live check date or `not verified live`, and the producer versions.
+
+### Frontend tests
+
+- **Vitest** with React Testing Library for loading, empty, error and success states of each route, Role-based control hiding, and the schema parsing of every response type. Unit tests cover the text-only rendering of band, label and staleness, and that no percentage or date appears in a scenario.
+- **Playwright** end-to-end with Local_Test_Auth, `local_fixture` and `FakeModelGateway` [R22.16]: connect the Seeded_Fixture repository, import three scans, start an assessment, open the report and top finding, request an issue remediation, see `Waiting for approval`, approve as another admin, see the verified `succeeded` state and Finding status `issue_opened`.
+- **Hostile text** [R15.8]: a finding message with `<img src=x onerror=alert(1)>` and `<script>` renders as escaped text and no script runs.
+- **Accessibility**: `@axe-core/playwright` on each route in the states loading, empty, error and success with zero serious or critical violations; keyboard-only traversal of each route; viewport 360 pixels without horizontal scrolling [R22.14, R22.15].
+- **Bundle scan**: the built bundle has zero secret findings and contains none of the Banned_Claims_List phrases or the scanner phrases [R22.17, R22.18].
+
+### Evidence and upkeep
+
+Commands: `uv run pytest tests/unit tests/contract`, `uv run pytest tests/integration` (needs `ZOGO_TEST_DATABASE_URL`), `pnpm --filter cloud-web test`, `pnpm --filter cloud-web exec playwright test`, `uv run python -m zogo.scripts.evaluate_cloud --fixture seeded-repo-v1 --output docs/evidence/cloud-evaluation.json`. `tasks.md` is rewritten to match this design before any task is marked complete. Tested versions go to `docs/compatibility.md`, and the dependency and secret scans run over `domains/cloud/` and `apps/cloud-web/` [R23.13].
+
+## Resolved Decisions
+
+All 13 decisions that were open in the earlier design are accepted as stated below. D1 to D3 are now specified in the upstream specs, so this document only references them.
+
+| ID  | Decision                                                | Resolution                                                                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Mandatory approval for `write` Tools                    | Accepted as `ToolRegistration.approval_mandatory`, specified in mission-engine Requirement 25. Cloud registers both write Tools with it set to true and keeps its own startup self-check [R1.16, R17.9, R17.25, R17.26].                                                                    |
+| D2  | Terminal hook for Finding status                        | Accepted as `register_terminal_hook` in mission-engine Requirement 26. Cloud registers one hook per remediation Mission_Type, so status changes share the transaction of the transition [R17.27, R17.28, R18.19]. The fallback reconciler is not used.                                        |
+| D3  | Read Tools that write their own rows                    | Accepted as the FencedTxFactory of mission-engine Requirement 27 and `ToolContext.fenced_tx_factory` of agent-runtime Requirement 7 criterion 12. Cloud registers the six pipeline Tools with `db_writing` schema `app_cloud` [R1.14, R16.19, R16.20].                                       |
+| D4  | Credential model                                        | Accepted. `credential_ref` names an operator-managed environment variable listed in `ZOGO_CLOUD_CREDENTIAL_REFS`. All tenants of one deployment share the operator's credential namespace. `docs/DEPLOYMENT.md` states this.                                                                |
+| D5  | Issue credential narrowing                              | Accepted as a disclosed limit. A classic token cannot be limited to issues, and [R17.16] accepts `public_repo` or `repo`. A GitHub App token adapter is out of scope.                                                                                                                       |
+| D6  | Findings anchored on several paths                      | Accepted reading: a Finding anchored on a path appears in the path items that contain it and in no Finding-kind item [R12.5].                                                                                                                                                               |
+| D7  | Where citation validation runs                          | Accepted: in the `investigate` Task after the runtime returns, with a second counted call as the repair attempt. No runtime hook is added to agent-runtime.                                                                                                                                 |
+| D8  | Marker search on GitHub                                 | Accepted fallback: list recent issues up to a page limit and match the marker in code (probe P3). [R17.13] then holds only inside that window, and the README says so.                                                                                                                       |
+| D9  | Unused graph node types                                 | Accepted: `package` and `config_file` stay in the CHECK constraint and no v1 rule uses them.                                                                                                                                                                                                |
+| D10 | Evaluation database                                     | Accepted: the Evaluation_Command needs PostgreSQL through `ZOGO_TEST_DATABASE_URL` and has one repository implementation.                                                                                                                                                                  |
+| D11 | Provider breadth                                        | Accepted: only `github` and `local_fixture`. The README makes no claim of portability across Git hosts.                                                                                                                                                                                     |
+| D12 | Snapshot-carried finding status                         | Accepted: a new Snapshot recomputes Findings as `open`, and status is not carried forward by `stable_key`.                                                                                                                                                                                  |
+| D13 | Live provider verification                              | Accepted: the `github` adapter is tested against the Stub_Provider_Server and recorded fixtures only, and `docs/compatibility.md` and the README say `not verified live` until a live check is recorded [R23.11].                                                                          |
+
+### Upstream alignment
+
+- Tool names. Every Cloud Tool name uses underscores and matches `^[a-zA-Z0-9_-]{1,64}$` (mission-engine R10.11, agent-runtime R7.10), for example `cloud_issue_create`. Permission names stay dotted, for example `cloud.issue.write` [R1.17].
+- Registration call point. The platform App_Loader invokes `get_app` of the `zogo.apps` entry point and the returned App_Definition carries the Cloud registrations (platform-foundation R8.17 to R8.21). The reuse-validation spec has been amended to match: `services/api/app_modules.py` supplies no definition for Cloud and its rule B1a is a note.

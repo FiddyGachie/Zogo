@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Validate ZOGO workspace after agent turn",
+      "description": "Check that required project/spec files exist and committed hook JSON remains valid.",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "python scripts/validate_workspace.py --fast"
+      },
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+"""Status Desk tool registrations."""

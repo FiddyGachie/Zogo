@@ -1,0 +1,183 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  reuse-guard:
+    name: Reuse boundary
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+      - name: Verify reuse boundary
+        run: uv run python scripts/check_reuse_boundary.py --app status_desk
+  fresh-clone-setup:
+    name: Fresh clone (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.13.5"
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: "24.18.0"
+      - uses: astral-sh/setup-uv@eac588ad8def6316056a12d4907a9d4d84ff7a3b
+        with:
+          version: "0.8.3"
+          python-version: "3.13.5"
+      - name: Install pnpm
+        run: npm install --global pnpm@10.33.0
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --all-groups
+      - name: Create local environment file (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item .env.example .env
+      - name: Create local environment file (Linux)
+        if: runner.os == 'Linux'
+        run: cp .env.example .env
+      - name: Validate workspace
+        run: uv run python scripts/validate_workspace.py --fast
+      - name: Run unit tests
+        run: uv run python -m pytest tests/unit
+      - name: Typecheck frontends and packages
+        run: pnpm -r run typecheck
+
+  quality:
+    name: Quality and integration tests
+    runs-on: ubuntu-latest
+    env:
+      ZOGO_ALLOW_DESTRUCTIVE_TESTS: "1"
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.13.5"
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: "24.18.0"
+      - uses: astral-sh/setup-uv@eac588ad8def6316056a12d4907a9d4d84ff7a3b
+        with:
+          version: "0.8.3"
+          python-version: "3.13.5"
+      - name: Install PostgreSQL on runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql
+          sudo systemctl start postgresql
+          admin_password="$(openssl rand -hex 32)"
+          platform_password="$(openssl rand -hex 32)"
+          sudo -u postgres psql --command "ALTER USER postgres PASSWORD '${admin_password}'; CREATE ROLE zogo_platform LOGIN PASSWORD '${platform_password}';"
+          sudo -u postgres createdb --owner=postgres zogo_test
+          {
+            echo "ZOGO_TEST_DATABASE_URL=postgresql+psycopg://zogo_platform:${platform_password}@127.0.0.1:5432/zogo_test"
+            echo "ZOGO_TEST_ADMIN_DATABASE_URL=postgresql+psycopg://postgres:${admin_password}@127.0.0.1:5432/zogo_test"
+          } >> "$GITHUB_ENV"
+      - name: Install pnpm
+        run: npm install --global pnpm@10.33.0
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --all-groups
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Run Python lint and type checks
+        run: |
+          uv run ruff check .
+          uv run mypy
+      - name: Run ESLint
+        run: pnpm lint
+      - name: Run PostgreSQL-backed and unit tests
+        run: uv run python -m pytest tests/unit tests/integration
+      - name: Run frontend type checks and tests
+        run: |
+          pnpm -r run typecheck
+          pnpm -r run test
+          pnpm test:e2e
+      - name: Verify frontend isolation
+        run: pnpm check:isolation -- cloud-web home-web
+      - name: Build both reference applications
+        run: |
+          pnpm --filter @zogo/cloud-web build
+          pnpm --filter @zogo/home-web build
+          pnpm --filter @zogo/status-desk-web build
+
+  scan:
+    name: Dependency and secret scans
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: "3.13.5"
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version: "24.18.0"
+      - uses: astral-sh/setup-uv@eac588ad8def6316056a12d4907a9d4d84ff7a3b
+        with:
+          version: "0.8.3"
+          python-version: "3.13.5"
+      - name: Install pnpm
+        run: npm install --global pnpm@10.33.0
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          uv sync --locked --all-groups
+      - name: Export Python lock for auditing
+        run: |
+          mkdir -p artifacts/reports
+          uv export --locked --format requirements.txt --all-groups --no-emit-workspace --no-hashes \
+            --output-file artifacts/reports/python-requirements.txt
+      - name: Audit locked dependencies
+        shell: bash
+        run: |
+          set +e
+          uv run pip-audit --requirement artifacts/reports/python-requirements.txt --format json \
+            > artifacts/reports/pip-audit.json
+          pnpm audit --json > artifacts/reports/pnpm-audit.json
+          set -e
+          uv run python scripts/check_vuln_allowlist.py \
+            --pip-audit artifacts/reports/pip-audit.json \
+            --pnpm-audit artifacts/reports/pnpm-audit.json
+      - name: Scan pull request or push diff
+        env:
+          BEFORE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            DIFF_BASE="$(git merge-base "$BEFORE_SHA" "$GITHUB_SHA")"
+            git diff --binary "$DIFF_BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/zogo-pr.diff"
+          else
+            git show --format= --binary "$GITHUB_SHA" > "$RUNNER_TEMP/zogo-pr.diff"
+          fi
+          uv run python scripts/secret_scan.py "$RUNNER_TEMP/zogo-pr.diff"
+      - name: Scan working tree
+        run: uv run python scripts/secret_scan.py
+      - name: Build frontends for bundle scan
+        run: |
+          pnpm --filter @zogo/cloud-web build
+          pnpm --filter @zogo/home-web build
+      - name: Scan frontend bundles
+        run: uv run python scripts/secret_scan.py apps/cloud-web/dist apps/home-web/dist
+      - name: Upload scan reports
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: dependency-scan-reports
+          path: artifacts/reports/
+          if-no-files-found: warn
+          retention-days: 30

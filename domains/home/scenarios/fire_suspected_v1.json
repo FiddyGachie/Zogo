@@ -1,0 +1,11 @@
+{
+  "scenario_id": "fire_suspected_v1",
+  "scenario_version": 1,
+  "household_template": {"name": "Demo Household", "timezone": "UTC", "region_code": "US", "zone_id": "living"},
+  "steps": [
+    {"t_offset_seconds": 0, "sensor_ref": "smoke", "sensor_type": "smoke_obscuration", "value": 5, "unit": "pct_per_m"},
+    {"t_offset_seconds": 10, "sensor_ref": "smoke", "sensor_type": "smoke_obscuration", "value": 6, "unit": "pct_per_m"},
+    {"t_offset_seconds": 0, "sensor_ref": "temperature", "sensor_type": "temperature", "value": 30, "unit": "celsius"},
+    {"t_offset_seconds": 30, "sensor_ref": "temperature", "sensor_type": "temperature", "value": 41, "unit": "celsius"}
+  ]
+}

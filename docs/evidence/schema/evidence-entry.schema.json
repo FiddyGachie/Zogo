@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "type": "object",
+  "required": ["acceptance_id", "runs"],
+  "properties": {
+    "acceptance_id": {"type": "string", "pattern": "^Z-[0-9]{3}$|^DOD-[0-9]{2}$"},
+    "runs": {"type": "array", "items": {"type": "object"}}
+  }
+}

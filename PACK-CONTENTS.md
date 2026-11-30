@@ -1,0 +1,55 @@
+# Pack contents
+
+Total files: 50
+
+## Files
+- `.gitignore`
+- `.kiro/README.md`
+- `.kiro/agents/architect.md`
+- `.kiro/agents/backend-engineer.md`
+- `.kiro/agents/frontend-engineer.md`
+- `.kiro/agents/security-reviewer.md`
+- `.kiro/agents/test-engineer.md`
+- `.kiro/hooks/mission-safety-reminder.json`
+- `.kiro/hooks/quality-on-stop.json`
+- `.kiro/hooks/spec-task-validation.json`
+- `.kiro/specs/agent-runtime/design.md`
+- `.kiro/specs/agent-runtime/requirements.md`
+- `.kiro/specs/agent-runtime/tasks.md`
+- `.kiro/specs/cloud-security/design.md`
+- `.kiro/specs/cloud-security/requirements.md`
+- `.kiro/specs/cloud-security/tasks.md`
+- `.kiro/specs/home-safety/design.md`
+- `.kiro/specs/home-safety/requirements.md`
+- `.kiro/specs/home-safety/tasks.md`
+- `.kiro/specs/mission-engine/design.md`
+- `.kiro/specs/mission-engine/requirements.md`
+- `.kiro/specs/mission-engine/tasks.md`
+- `.kiro/specs/platform-foundation/design.md`
+- `.kiro/specs/platform-foundation/requirements.md`
+- `.kiro/specs/platform-foundation/tasks.md`
+- `.kiro/specs/reuse-validation/design.md`
+- `.kiro/specs/reuse-validation/requirements.md`
+- `.kiro/specs/reuse-validation/tasks.md`
+- `.kiro/steering/agents-and-missions.md`
+- `.kiro/steering/cloud-security.md`
+- `.kiro/steering/home-safety.md`
+- `.kiro/steering/product.md`
+- `.kiro/steering/quality.md`
+- `.kiro/steering/security.md`
+- `.kiro/steering/structure.md`
+- `.kiro/steering/tech.md`
+- `CLAUDE.md`
+- `DESIGN.md`
+- `IDEA.md`
+- `Kiro-START-HERE.md`
+- `README.md`
+- `SPEC.md`
+- `TASKS.md`
+- `docs/ACCEPTANCE-MATRIX.md`
+- `docs/DEPLOYMENT.md`
+- `docs/DEVELOPMENT-WORKFLOW.md`
+- `docs/THREAT-MODEL.md`
+- `docs/hosting-matrix.md`
+- `scripts/validate_workspace.py`
+- `PACK-CONTENTS.md`

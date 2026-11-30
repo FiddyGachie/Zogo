@@ -1,0 +1,19 @@
+version: 1
+applications:
+  - appRoot: apps/home-web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - corepack enable
+            - pnpm install --frozen-lockfile --filter "@zogo/home-web..."
+        build:
+          commands:
+            - pnpm --filter @zogo/home-web build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - "**/*"
+      cache:
+        paths:
+          - node_modules/.pnpm-store/**/*

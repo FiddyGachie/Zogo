@@ -1,0 +1,19 @@
+version: 1
+applications:
+  - appRoot: apps/cloud-web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - corepack enable
+            - pnpm install --frozen-lockfile --filter "@zogo/cloud-web..."
+        build:
+          commands:
+            - pnpm --filter @zogo/cloud-web build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - "**/*"
+      cache:
+        paths:
+          - node_modules/.pnpm-store/**/*

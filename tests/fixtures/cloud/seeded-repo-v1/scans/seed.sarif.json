@@ -1,0 +1,1 @@
+{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Synthetic SARIF","version":"1.0"}},"results":[{"ruleId":"CODE-01","message":{"text":"Synthetic code weakness ZOGOSEEDCANARY"},"locations":[]}]}]}

@@ -1,0 +1,22 @@
+# ZOGO Home App_Manifest (Requirement 8.10). Read by zogo_home.manifest through its entry point.
+# Simulator-first: nothing here describes or enables a real-world device action.
+manifest_version: 1
+app_id: home
+display_name: ZOGO Home
+description: Simulated household hazard investigation and controlled containment.
+modules:
+  - home_routes
+  - home_tools
+  - home_mission_types
+  - home_agents
+  - home_verifiers
+  - home_policies
+  - home_simulator
+required_permissions:
+  - home.readings.read
+  - home.readback.read
+  - home.sensors.read
+  - home.incidents.read
+  - home.devices.read
+  - home.valve.actuate
+storage_prefix: home/

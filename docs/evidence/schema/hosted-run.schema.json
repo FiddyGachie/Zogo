@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"type":"object","required":["frontend_url","api_url"],"properties":{"frontend_url":{"type":"string"},"api_url":{"type":"string"},"storage_isolation_level":{"type":"string"}}}

@@ -1,0 +1,11 @@
+{
+  "test": "ZOGO Home ingestion latency",
+  "status": "not_run",
+  "database_configured": false,
+  "p95_ms": null,
+  "batches": 200,
+  "readings_per_batch": 100,
+  "threshold_ms": 500,
+  "live_claim": false,
+  "simulated": true
+}

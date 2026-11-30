@@ -1,0 +1,1 @@
+{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"type":"object","required":["app_id","baselines","guard_runs","changed_file_count"],"properties":{"app_id":{"type":"string"},"baselines":{"type":"array"},"guard_runs":{"type":"array"},"changed_file_count":{"type":"integer"}}}

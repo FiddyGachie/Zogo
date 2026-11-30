@@ -1,0 +1,1 @@
+{"decoy_count":7,"expected_finding_count":12,"finding_precision":"1.0000","finding_recall":"1.0000","fixture":"seeded-repo-v1","fixture_checksum":"80964aca3efad5a62d0b1932df9cedb06f01f233cca2b9925d8bd3ef1ce523df","path_precision":"1.0000","path_recall":"1.0000","scoring_version":"cloud-risk-v1","thresholds_passed":true}

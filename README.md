@@ -6,13 +6,16 @@ ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certifie
 systems, emergency services or human judgment.
 
 ## Reference applications
+
 - **ZOGO Cloud** — software/infrastructure reliability, security posture investigation, attack-path risk analysis, and controlled recovery.
 - **ZOGO Home** — household hazard detection, investigation, containment workflows, and verification using simulated devices first and real integrations later.
 
 ## Kiro is the development environment
+
 This repository is designed to be built through Kiro IDE using committed steering, feature specs, custom agents, and hooks. Kiro is the primary development workflow; the runtime applications are ordinary deployable software and do not depend on Kiro being installed.
 
 ## Read in this order
+
 1. `IDEA.md` — product and differentiation.
 2. `SPEC.md` — full product and system requirements.
 3. `DESIGN.md` — architecture and key contracts.
@@ -22,6 +25,7 @@ This repository is designed to be built through Kiro IDE using committed steerin
 7. `.kiro/specs/` — requirements, design and implementation tasks for each major workstream.
 
 ## Important implementation rules
+
 - Do not introduce Docker or require containers for local development or deployment.
 - Keep the initial architecture modular-monolith / small-service oriented, not microservice-heavy.
 - Build Cloud and Home as distinct applications with separate deployments and data boundaries.
@@ -33,6 +37,7 @@ This repository is designed to be built through Kiro IDE using committed steerin
 - Predictive security means risk forecasting and attack-path analysis, not claims about future breaches.
 
 ## Initial stack direction
+
 - Web: React + TypeScript + Vite.
 - API: Python + FastAPI + Pydantic.
 - Agents: Strands Agents SDK for Python.
@@ -106,6 +111,32 @@ Integration tests require a **disposable** PostgreSQL database configured by
 `ZOGO_TEST_DATABASE_URL` and `ZOGO_TEST_ADMIN_DATABASE_URL`. The migration integration test
 performs a downgrade and refuses to run unless `ZOGO_ALLOW_DESTRUCTIVE_TESTS=1` is set. See
 [docs/DATABASE.md](docs/DATABASE.md) before running them.
+
+## Run and check the app
+
+`scripts/start_and_check.py` boots the API, the mission worker and both Vite apps from a
+disposable local database, checks them over HTTP as the seeded users, prints a PASS/FAIL/SKIP
+report and stops every process it started (including on Ctrl+C or failure). It refuses to run
+unless `ZOGO_ENV` is `local` or `test`, forces `ZOGO_AUTH_MODE=local_test` for its children, and
+prints only variable names, never values.
+
+If PowerShell blocks the wrapper, run it as
+`powershell -ExecutionPolicy Bypass -File scripts\start_and_check.ps1 <flags>` or call the Python
+script directly with `uv run python scripts/start_and_check.py <flags>`.
+
+```powershell
+.\scripts\start_and_check.ps1                       # full run (needs the database variables in .env)
+.\scripts\start_and_check.ps1 --no-db               # tool and auth-envelope checks only
+.\scripts\start_and_check.ps1 --skip-frontend       # API and worker only
+.\scripts\start_and_check.ps1 --keep-running        # leave services up afterwards
+uv run python scripts/start_and_check.py --mission-type cloud=<registered_type>
+```
+
+Logs and the report are written to `build/start_and_check/` (`report.md`, `report.json`, `*.log`).
+The exit code is 0 only when no check failed, 1 on a failed check and 2 when a precondition
+(environment, tools, variable names, free ports) was not met. A SKIP means the behaviour was not
+exercised. Mission launch is skipped until a domain registers a mission type and you pass it with
+`--mission-type`. The approval check is skipped while no mission produces a pending approval.
 
 ## Limitations
 

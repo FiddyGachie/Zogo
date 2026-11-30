@@ -1,0 +1,25 @@
+name: Deploy reference applications
+
+on:
+  push:
+    branches: [release/*]
+
+permissions:
+  contents: read
+
+jobs:
+  cloud:
+    name: Deploy Cloud
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - name: Cloud deployment
+        run: echo "Deployment is operator-configured; no provider is selected"
+
+  home:
+    name: Deploy Home
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - name: Home deployment
+        run: echo "Deployment is operator-configured; no provider is selected"
