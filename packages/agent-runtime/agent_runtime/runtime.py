@@ -9,10 +9,11 @@ from model_gateway.interfaces import Usage
 
 from .schemas.request_result import AgentRequest, AgentResult
 
+__all__ = ["AgentRequest", "AgentResult", "AgentRuntime", "FakeRuntime"]
+
 
 class AgentRuntime(Protocol):
-    async def execute(self, request: AgentRequest) -> AgentResult:
-        ...
+    async def execute(self, request: AgentRequest) -> AgentResult: ...
 
 
 class FakeRuntime:

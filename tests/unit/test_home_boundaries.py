@@ -46,21 +46,24 @@ def test_home_precondition_scope() -> None:
         zone_id="basement",
         status="open",
     )
-    assert containment_precondition(
-        device,
-        incident,
-        SensorReading(
-            event_id=UUID(int=3),
-            sensor_id=UUID(int=4),
-            sensor_ref="valve",
-            sensor_type=SensorType.VALVE_POSITION,
-            observed_at=datetime(2025, 1, 1, tzinfo=UTC),
-            value=Decimal("0"),
-            unit="bool",
-            quality=Quality.GOOD,
-            source=ReadingSource.SIMULATOR,
-            simulated=True,
-            checksum="0" * 64,
-        ),
-        datetime(2025, 1, 1, tzinfo=UTC),
-    ) is None
+    assert (
+        containment_precondition(
+            device,
+            incident,
+            SensorReading(
+                event_id=UUID(int=3),
+                sensor_id=UUID(int=4),
+                sensor_ref="valve",
+                sensor_type=SensorType.VALVE_POSITION,
+                observed_at=datetime(2025, 1, 1, tzinfo=UTC),
+                value=Decimal("0"),
+                unit="bool",
+                quality=Quality.GOOD,
+                source=ReadingSource.SIMULATOR,
+                simulated=True,
+                checksum="0" * 64,
+            ),
+            datetime(2025, 1, 1, tzinfo=UTC),
+        )
+        is None
+    )

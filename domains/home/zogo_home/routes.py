@@ -29,16 +29,18 @@ from .simulator import SCENARIO_DIR, generate_stream, load_scenario
 
 WRITER_ROLES = {Role.ADMIN, Role.OWNER}
 MEMBER_ROLES = {Role.MEMBER, Role.ADMIN, Role.OWNER}
-SCENARIO_IDS = frozenset({
-    "water_leak_basement_v1",
-    "water_leak_ambiguous_v1",
-    "gas_leak_kitchen_v1",
-    "smoke_cooking_v1",
-    "fire_suspected_v1",
-    "stale_sensor_v1",
-    "duplicates_out_of_order_v1",
-    "injection_labels_v1",
-})
+SCENARIO_IDS = frozenset(
+    {
+        "water_leak_basement_v1",
+        "water_leak_ambiguous_v1",
+        "gas_leak_kitchen_v1",
+        "smoke_cooking_v1",
+        "fire_suspected_v1",
+        "stale_sensor_v1",
+        "duplicates_out_of_order_v1",
+        "injection_labels_v1",
+    }
+)
 
 
 def _home_state(request: Request, ctx: RequestContext, app_id: str) -> HomeState:
@@ -92,7 +94,8 @@ def _writer(ctx: RequestContext) -> None:
 def _household_as_of(state: HomeState, household_id: UUID) -> datetime:
     simulation = next(
         (
-            item for item in state.simulations.values()
+            item
+            for item in state.simulations.values()
             if item["household_id"] == str(household_id) and item["status"] == "running"
         ),
         None,
@@ -239,10 +242,7 @@ def build_router() -> APIRouter:
         )
         return {
             "sensor_id": sensor_id,
-            "readings": [
-                row.model_dump(mode="json")
-                for row in ordered[offset : offset + limit]
-            ],
+            "readings": [row.model_dump(mode="json") for row in ordered[offset : offset + limit]],
             "limit": limit,
             "offset": offset,
             "simulated": True,
@@ -280,8 +280,7 @@ def build_router() -> APIRouter:
         if isinstance(body.get("seed"), bool):
             raise ApiError("validation_error", "Validation failed")
         if any(
-            record["household_id"] == str(parsed_household_id)
-            and record["status"] == "running"
+            record["household_id"] == str(parsed_household_id) and record["status"] == "running"
             for record in state.simulations.values()
         ):
             raise ApiError("simulation_already_running", "A simulation is already running")
@@ -462,7 +461,8 @@ def build_router() -> APIRouter:
                 catalog.max_age_seconds,
             )
             rows = [
-                row for row in state.sensor_readings.get(sensor.sensor_id, [])
+                row
+                for row in state.sensor_readings.get(sensor.sensor_id, [])
                 if row.quality.value != "bad"
             ]
             latest = max(
@@ -472,26 +472,28 @@ def build_router() -> APIRouter:
             )
             last_seen_at = None if latest is None else latest.effective_at or latest.observed_at
             quality = None if latest is None else latest.quality
-            sensors.append({
-                "sensor_id": str(sensor.sensor_id),
-                "zone_id": sensor.zone_id,
-                "sensor_type": sensor.sensor_type.value,
-                "last_seen_at": None if last_seen_at is None else last_seen_at.isoformat(),
-                "age_seconds": age_seconds(last_seen_at, as_of),
-                "max_age_seconds": max_age_seconds,
-                "freshness_state": freshness_state(
-                    last_seen_at,
-                    as_of,
-                    max_age_seconds,
-                    settings.offline_factor,
-                ),
-                "last_value": None if latest is None else format(latest.value, ".4f"),
-                "unit": catalog.unit,
-                "last_quality": None if quality is None else quality.value,
-                "confidence": "0.00" if quality is None else str(confidence(quality)),
-                "source": None if latest is None else latest.source.value,
-                "simulated": sensor.simulated,
-            })
+            sensors.append(
+                {
+                    "sensor_id": str(sensor.sensor_id),
+                    "zone_id": sensor.zone_id,
+                    "sensor_type": sensor.sensor_type.value,
+                    "last_seen_at": None if last_seen_at is None else last_seen_at.isoformat(),
+                    "age_seconds": age_seconds(last_seen_at, as_of),
+                    "max_age_seconds": max_age_seconds,
+                    "freshness_state": freshness_state(
+                        last_seen_at,
+                        as_of,
+                        max_age_seconds,
+                        settings.offline_factor,
+                    ),
+                    "last_value": None if latest is None else format(latest.value, ".4f"),
+                    "unit": catalog.unit,
+                    "last_quality": None if quality is None else quality.value,
+                    "confidence": "0.00" if quality is None else str(confidence(quality)),
+                    "source": None if latest is None else latest.source.value,
+                    "simulated": sensor.simulated,
+                }
+            )
         return {"sensors": sensors, "as_of": as_of.isoformat(), "simulated": True}
 
     @router.get("/home/households/{household_id}/incidents")
@@ -525,7 +527,8 @@ def build_router() -> APIRouter:
         if parsed_household_id not in state.households:
             raise ApiError("not_found", "Not found")
         incidents = [
-            item for item in state.incidents.values()
+            item
+            for item in state.incidents.values()
             if item["household_id"] == household_id
             and (status is None or item["status"] == status)
             and (hazard_type is None or item["hazard_type"] == hazard_type)
@@ -568,7 +571,8 @@ def build_router() -> APIRouter:
                 raise ApiError("not_found", "Not found")
             latest = max(
                 (
-                    row for row in state.sensor_readings.get(sensor_id, [])
+                    row
+                    for row in state.sensor_readings.get(sensor_id, [])
                     if row.quality.value != "bad"
                 ),
                 key=lambda row: (row.effective_at or row.observed_at, str(row.event_id)),
@@ -587,18 +591,20 @@ def build_router() -> APIRouter:
             )
             freshness_by_sensor[sensor_id] = sensor_freshness
             degraded = degraded or (reading is not None and reading.quality.value == "degraded")
-            signals.append({
-                "rule_id": signal["rule_id"],
-                "role": signal["role"],
-                "sensor_id": str(sensor_id),
-                "value": signal["value"],
-                "unit": signal["unit"],
-                "observed_at": signal["observed_at"],
-                "checksum": signal["checksum"],
-                "freshness_state": sensor_freshness,
-                "source": signal["source"],
-                "simulated": True,
-            })
+            signals.append(
+                {
+                    "rule_id": signal["rule_id"],
+                    "role": signal["role"],
+                    "sensor_id": str(sensor_id),
+                    "value": signal["value"],
+                    "unit": signal["unit"],
+                    "observed_at": signal["observed_at"],
+                    "checksum": signal["checksum"],
+                    "freshness_state": sensor_freshness,
+                    "source": signal["source"],
+                    "simulated": True,
+                }
+            )
         limitations = derive_limitations(
             freshness_states=tuple(freshness_by_sensor.values()),
             ambiguity_codes=tuple(incident["ambiguity_codes"]),
@@ -616,20 +622,20 @@ def build_router() -> APIRouter:
             }
             for signal in incident["signals"]
         ]
-        timeline.append({
-            "at": incident["opened_at"],
-            "type": "incident_opened",
-            "summary": "Incident opened.",
-            "simulated": True,
-            "link_id": incident_id,
-        })
+        timeline.append(
+            {
+                "at": incident["opened_at"],
+                "type": "incident_opened",
+                "summary": "Incident opened.",
+                "simulated": True,
+                "link_id": incident_id,
+            }
+        )
         timeline.sort(key=lambda item: (str(item["at"]), str(item["link_id"])))
         return {
             **incident,
             "signals": signals,
-            "limitations": [
-                {"code": item.code, "text": item.text} for item in limitations
-            ],
+            "limitations": [{"code": item.code, "text": item.text} for item in limitations],
             "assumptions": list(ASSUMPTIONS),
             "recommended_actions": [
                 {"action_id": item.action_id, "text": item.text}

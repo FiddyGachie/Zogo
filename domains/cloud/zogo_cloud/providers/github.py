@@ -46,7 +46,9 @@ class GitHubAdapter:
                 raise ValueError("assessment_commit_unresolved")
             return sha
 
-    async def list_tree(self, full_name: str, commit_sha: str, credential_ref: str = "") -> dict[str, object]:
+    async def list_tree(
+        self, full_name: str, commit_sha: str, credential_ref: str = ""
+    ) -> dict[str, object]:
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             response = await client.get(
                 f"{self.base_url}/repos/{full_name}/git/trees/{commit_sha}",
@@ -57,7 +59,9 @@ class GitHubAdapter:
             data = response.json()
             return data if isinstance(data, dict) else {}
 
-    async def read_blob(self, full_name: str, commit_sha: str, blob_sha: str, credential_ref: str = "") -> bytes:
+    async def read_blob(
+        self, full_name: str, commit_sha: str, blob_sha: str, credential_ref: str = ""
+    ) -> bytes:
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
             response = await client.get(
                 f"{self.base_url}/repos/{full_name}/git/blobs/{blob_sha}",
@@ -68,6 +72,7 @@ class GitHubAdapter:
             if not isinstance(data, dict) or not isinstance(data.get("content"), str):
                 raise ValueError("git_provider_unavailable")
             import base64
+
             return base64.b64decode(data["content"])
 
     async def find_issues_by_marker(
@@ -89,8 +94,7 @@ class GitHubAdapter:
             return [
                 issue
                 for issue in data
-                if isinstance(issue, dict)
-                and marker in str(issue.get("body", ""))
+                if isinstance(issue, dict) and marker in str(issue.get("body", ""))
             ]
 
     async def get_issue(

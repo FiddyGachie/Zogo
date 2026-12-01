@@ -56,8 +56,7 @@ class ToolContext(BaseModel):
 
 
 class FencedTxProvider(Protocol):
-    def for_registration(self, registration: object) -> FencedTxFactory | None:
-        ...
+    def for_registration(self, registration: object) -> FencedTxFactory | None: ...
 
 
 class ToolAdapter(Protocol):
@@ -65,8 +64,6 @@ class ToolAdapter(Protocol):
     version: str
     permissions: frozenset[str]
 
-    def describe_target(self, arguments: dict[str, object]) -> tuple[str, str]:
-        ...
+    def describe_target(self, arguments: dict[str, object]) -> tuple[str, str]: ...
 
-    async def execute(self, context: ToolContext, payload: dict[str, object]) -> ToolResult:
-        ...
+    async def execute(self, context: ToolContext, payload: dict[str, object]) -> ToolResult: ...

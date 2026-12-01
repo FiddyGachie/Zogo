@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +15,7 @@ def normalise(value: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bundles")
-    args = parser.parse_args()
+    parser.parse_args()
     list_path = ROOT / "docs/claims/banned-phrases.json"
     if not list_path.exists():
         print("CLAIM_FAIL banned-list missing docs/claims/banned-phrases.json")
@@ -45,9 +44,9 @@ def main() -> int:
             findings.append(f"CLAIM_FAIL required-heading README.md:1 missing {heading}")
 
     required_sentences = (
-        "ZOGO Cloud produces probabilistic risk assessments and does not guarantee the prediction of any future breach.",
+        "ZOGO Cloud produces probabilistic risk assessments and does not guarantee the prediction of any future breach.",  # noqa: E501
         "Simulated ZOGO Home actions do not physically protect a real household.",
-        "ZOGO Home is not a replacement for smoke alarms, certified safety systems, emergency services or human judgment.",
+        "ZOGO Home is not a replacement for smoke alarms, certified safety systems, emergency services or human judgment.",  # noqa: E501
     )
     normal_readme = normalise(readme)
     for sentence in required_sentences:
@@ -65,7 +64,9 @@ def main() -> int:
         findings.append("CLAIM_FAIL portability docs/compatibility.md")
 
     status_path = ROOT / "docs/evidence/RELEASE-STATUS.md"
-    status_passed = status_path.exists() and re.search(r"Release gate:\s*PASS\s*\([0-9a-f]{7,40}\)", status_path.read_text(encoding="utf-8"))
+    status_passed = status_path.exists() and re.search(
+        r"Release gate:\s*PASS\s*\([0-9a-f]{7,40}\)", status_path.read_text(encoding="utf-8")
+    )
     completion_words = re.compile(r"\b(complete|done|released)\b", re.IGNORECASE)
     if completion_words.search(readme) and not status_passed:
         findings.append("CLAIM_FAIL completion-claim README.md")
@@ -73,7 +74,11 @@ def main() -> int:
     scan_paths: list[Path] = [ROOT / "README.md"]
     docs = ROOT / "docs"
     if docs.exists():
-        scan_paths.extend(path for path in docs.rglob("*") if path.is_file() and path.suffix.lower() in {".md", ".json"})
+        scan_paths.extend(
+            path
+            for path in docs.rglob("*")
+            if path.is_file() and path.suffix.lower() in {".md", ".json"}
+        )
     scan_paths = sorted(set(scan_paths))
     for path in scan_paths:
         if path.as_posix().endswith("/docs/claims/banned-phrases.json"):
@@ -82,13 +87,18 @@ def main() -> int:
             text = path.read_text(encoding="utf-8")
         except (UnicodeDecodeError, OSError):
             continue
-        lower = text.casefold()
         rel = path.relative_to(ROOT).as_posix()
         for lineno, line in enumerate(text.splitlines(), start=1):
             line_lower = line.casefold()
             for phrase in phrases:
                 if phrase in line_lower:
-                    if phrase in {"protects your home", "prevents fires", "prevents leaks", "guaranteed safe", "real-time protection"}:
+                    if phrase in {
+                        "protects your home",
+                        "prevents fires",
+                        "prevents leaks",
+                        "guaranteed safe",
+                        "real-time protection",
+                    }:
                         if "simulated" not in line_lower and "does not" not in line_lower:
                             findings.append(f"CLAIM_FAIL banned-phrase {rel}:{lineno} {phrase}")
                     else:

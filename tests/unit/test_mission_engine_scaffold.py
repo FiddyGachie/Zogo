@@ -17,12 +17,10 @@ def test_effective_approval_ttl_defaults_and_per_app_override() -> None:
     settings = _Settings()
     assert effective_approval_ttl("cloud", settings, {}) == 900
     assert (
-        effective_approval_ttl("home", settings, {"ZOGO_APPROVAL_TTL_SECONDS_HOME": "300"})
-        == 300
+        effective_approval_ttl("home", settings, {"ZOGO_APPROVAL_TTL_SECONDS_HOME": "300"}) == 300
     )
     assert (
-        effective_approval_ttl("cloud", settings, {"ZOGO_APPROVAL_TTL_SECONDS_HOME": "300"})
-        == 900
+        effective_approval_ttl("cloud", settings, {"ZOGO_APPROVAL_TTL_SECONDS_HOME": "300"}) == 900
     )
 
 

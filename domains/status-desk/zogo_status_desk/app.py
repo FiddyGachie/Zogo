@@ -10,7 +10,6 @@ from .tools.components_list import status_desk_components_list_registration
 from .tools.notice_publish import status_desk_notice_publish_registration
 from .tools.notice_read_back import status_desk_notice_read_back_registration
 
-
 STATUS_DESK_MODULES = {
     "status_desk_routes": router,
     "status_desk_tools": (

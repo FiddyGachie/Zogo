@@ -129,7 +129,9 @@ def parse_package_json(text: str, path: str) -> ParseResult:
         for name, specifier in entries.items():
             if isinstance(name, str) and isinstance(specifier, str):
                 packages.append(
-                    Package("npm", name, specifier, path, scope, semver_parse(specifier) is not None)
+                    Package(
+                        "npm", name, specifier, path, scope, semver_parse(specifier) is not None
+                    )
                 )
     return ParseResult(tuple(packages), ())
 

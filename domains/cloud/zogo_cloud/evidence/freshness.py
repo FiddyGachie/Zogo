@@ -29,7 +29,9 @@ def max_age(source_type: str, settings: object | None = None) -> int:
     return int(value) if isinstance(value, int) else MAX_AGE_DEFAULTS.get(source_type, 604800)
 
 
-def fresh_until(observed_at: datetime, source_type: str, settings: object | None = None) -> datetime:
+def fresh_until(
+    observed_at: datetime, source_type: str, settings: object | None = None
+) -> datetime:
     return observed_at + timedelta(seconds=max_age(source_type, settings))
 
 

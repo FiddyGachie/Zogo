@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.zogo_release.evidence.merge import merge_junit
-from scripts.zogo_release.jsonio import write_json
 
 
 def main() -> int:
@@ -24,7 +23,7 @@ def main() -> int:
     out = ROOT / args.out if not Path(args.out).is_absolute() else Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
-        f'<testsuites tests="{merged.tests}" failures="{merged.failures}" skipped="{merged.skipped}"></testsuites>\n',
+        f'<testsuites tests="{merged.tests}" failures="{merged.failures}" skipped="{merged.skipped}"></testsuites>\n',  # noqa: E501
         encoding="utf-8",
     )
     print(f"JUNIT_MERGED tests={merged.tests} failures={merged.failures} skipped={merged.skipped}")

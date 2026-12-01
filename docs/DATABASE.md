@@ -12,6 +12,7 @@ Supabase Postgres 17 (session pooler, port 5432).
 | `zogo_app_cloud`                                                 | yes                       | only if `ZOGO_DB_PASSWORD_CLOUD` is set    | Cloud app role                                      |
 | `zogo_app_home`                                                  | yes                       | only if `ZOGO_DB_PASSWORD_HOME` is set     | Home app role                                       |
 | `zogo_identity_lookup`                                           | yes                       | never (`NOLOGIN`)                          | owns `platform.memberships_for_subject` only        |
+| `zogo_app_status_desk`                                           | yes, by the Status Desk tree | only if `ZOGO_DB_PASSWORD_STATUS_DESK` is non-blank | Status Desk app role (schema `app_status_desk`) |
 
 All four are `NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION`.
 
@@ -43,7 +44,7 @@ connecting once. `uv run python scripts/derive_role_urls.py` prints proposals wi
 `<password>` placeholder and never a real password.
 
 Variables: `ZOGO_DATABASE_URL` (zogo_platform), `ZOGO_DATABASE_URL_CLOUD`,
-`ZOGO_DATABASE_URL_HOME`.
+`ZOGO_DATABASE_URL_HOME`, `ZOGO_DATABASE_URL_STATUS_DESK` (zogo_app_status_desk).
 
 ## Version table
 
@@ -101,3 +102,21 @@ and print one stderr line naming the variable (never its value). Only a pytest r
 all under `tests/unit` honors it. Do not set it in a shared shell; scope it to one command, for
 example `cmd /c "set ZOGO_SKIP_DOTENV=1&& uv run pytest tests/unit -q"`. If `ZOGO_MIGRATION_DATABASE_URL`
 is reported as not set, run `Remove-Item Env:ZOGO_SKIP_DOTENV -ErrorAction SilentlyContinue`.
+
+## Status Desk tree
+
+Status Desk has its own Alembic tree (`domains/status-desk/alembic.ini`, version table
+`app_status_desk.alembic_version_status_desk`). Run it after the root tree:
+
+```text
+uv run alembic -c domains/status-desk/alembic.ini upgrade head
+```
+
+`pnpm dev:migrate` runs both. It connects with `ZOGO_MIGRATION_DATABASE_URL` (never an app URL),
+honours `ZOGO_MIGRATION_LOCK_TIMEOUT_MS` and `ZOGO_MIGRATION_STATEMENT_TIMEOUT_MS`, and creates
+`zogo_app_status_desk` with the same attribute rules as the root roles. `LOGIN PASSWORD` is applied
+only when `ZOGO_DB_PASSWORD_STATUS_DESK` is non-blank. The tables `component` and `notice` carry
+`tenant_id` and `app_id = 'status_desk'`, with forced RLS (`tenant_app_isolation`). The role gets
+`SELECT, INSERT` plus `UPDATE (name, status, updated_at)` on `component` and `SELECT, INSERT` on
+`notice`, and Supabase roles are revoked. Downgrade drops the two tables and revokes the grants. It
+keeps the schema and the role unless `ZOGO_MIGRATION_DROP_ROLES=1`.

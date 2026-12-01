@@ -33,6 +33,7 @@ from platform_core.repositories import (
 from platform_core.request_context import RequestContext
 from platform_core.seed import constants
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from tests.integration_support import create_test_engine
@@ -237,3 +238,102 @@ def test_home_entities_cross_tenant_negative() -> None:
                 assert visible == 0, f"zogo_app_home crossed tenant scope for {table}"
     finally:
         home_engine.dispose()
+
+
+def test_status_desk_cross_tenant_negative() -> None:
+    """Status Desk tables force RLS, hide Tenant A from Tenant B, and deny cross-tenant writes.
+
+    Needs both Alembic trees migrated (root, then ``domains/status-desk/alembic.ini``).
+    Everything runs in one transaction that is rolled back, so no row is left behind.
+    """
+    variable = "ZOGO_TEST_ADMIN_DATABASE_URL"
+    url = os.environ.get(variable, "").strip()
+    if not url:
+        pytest.fail(f"{variable} is not set; these integration tests require it", pytrace=False)
+    sd_engine = create_test_engine(
+        normalize_database_url(url, variable=variable), hide_parameters=True
+    )
+    tables = ("component", "notice")
+    component_id = uuid4()
+    insert_component = text(
+        "INSERT INTO app_status_desk.component "
+        "(component_id, tenant_id, app_id, name, status, updated_at) "
+        "VALUES (:cid, :tenant_id, :app_id, 'it', 'operational', now())"
+    )
+    try:
+        with sd_engine.connect() as conn:
+            trans = conn.begin()
+            try:
+                conn.execute(_SET_TENANT, {"tenant_id": str(ALPHA)})
+                conn.execute(text("SELECT set_config('zogo.app_id', 'status_desk', true)"))
+                conn.execute(text("SET LOCAL ROLE zogo_app_status_desk"))
+                for table in tables:
+                    status = conn.execute(
+                        text(
+                            "SELECT c.relrowsecurity, c.relforcerowsecurity "
+                            "FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                            "WHERE n.nspname::text = 'app_status_desk' AND c.relname::text = :t"
+                        ),
+                        {"t": table},
+                    ).one()
+                    assert status == (True, True), f"app_status_desk.{table} must force RLS"
+                # Tenant A writes its own row under the matching tenant and app.
+                conn.execute(
+                    insert_component,
+                    {"cid": component_id, "tenant_id": str(ALPHA), "app_id": "status_desk"},
+                )
+                # A different app scope in the same tenant sees nothing.
+                conn.execute(text("SELECT set_config('zogo.app_id', 'home', true)"))
+                for table in tables:
+                    seen = conn.execute(
+                        text(f"SELECT count(*) FROM app_status_desk.{table}")  # noqa: S608
+                    ).scalar_one()
+                    assert seen == 0, f"other app scope saw app_status_desk.{table}"
+                # Tenant B with the right app sees no Tenant A row.
+                conn.execute(text("SELECT set_config('zogo.app_id', 'status_desk', true)"))
+                conn.execute(_SET_TENANT, {"tenant_id": str(BETA)})
+                for table in tables:
+                    seen = conn.execute(
+                        text(
+                            f"SELECT count(*) FROM app_status_desk.{table} "  # noqa: S608
+                            "WHERE tenant_id = :tenant_id"
+                        ),
+                        {"tenant_id": str(ALPHA)},
+                    ).scalar_one()
+                    assert seen == 0, f"zogo_app_status_desk crossed tenant scope for {table}"
+                assert (
+                    conn.execute(
+                        text(
+                            "SELECT count(*) FROM app_status_desk.component WHERE component_id = :c"
+                        ),
+                        {"c": component_id},
+                    ).scalar_one()
+                    == 0
+                )
+                # Tenant B cannot update Tenant A's row: RLS hides it, so zero rows change.
+                updated = conn.execute(
+                    text("UPDATE app_status_desk.component SET status = 'outage' WHERE true")
+                )
+                assert updated.rowcount == 0
+                # Tenant B cannot insert a row for Tenant A.
+                with pytest.raises(DBAPIError):
+                    with conn.begin_nested():
+                        conn.execute(
+                            insert_component,
+                            {
+                                "cid": uuid4(),
+                                "tenant_id": str(ALPHA),
+                                "app_id": "status_desk",
+                            },
+                        )
+                # The app check rejects another app id even with a matching tenant.
+                with pytest.raises(DBAPIError):
+                    with conn.begin_nested():
+                        conn.execute(
+                            insert_component,
+                            {"cid": uuid4(), "tenant_id": str(BETA), "app_id": "home"},
+                        )
+            finally:
+                trans.rollback()
+    finally:
+        sd_engine.dispose()

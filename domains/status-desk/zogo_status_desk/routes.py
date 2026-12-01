@@ -4,7 +4,6 @@ from fastapi import APIRouter, Header
 
 from .demo_data import component_rows
 
-
 router = APIRouter(prefix="/status-desk", tags=["status-desk"])
 
 

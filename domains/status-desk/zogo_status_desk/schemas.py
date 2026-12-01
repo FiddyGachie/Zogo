@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
-
 from agent_runtime.schemas.allowlist import register_schema
+from pydantic import BaseModel, ConfigDict
 
 
 class StatusDeskInput(BaseModel):

@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import ast
 import json
-import posixpath
 import sys
 from pathlib import Path
 
@@ -11,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.zogo_release.exitcodes import Exit  # noqa: E402
-from scripts.zogo_release.imports.pyscan import imported_modules, resolve_from_import  # noqa: E402
+from scripts.zogo_release.imports.pyscan import resolve_from_import  # noqa: E402
 from scripts.zogo_release.imports.tsscan import extract_specifiers, resolve_relative  # noqa: E402
 from scripts.zogo_release.jsonio import MalformedInput, read_json, write_json  # noqa: E402
 
@@ -44,7 +43,11 @@ def main() -> int:
     domain_names: set[str] = set()
     for child in (ROOT / "domains").iterdir() if (ROOT / "domains").exists() else []:
         if child.is_dir():
-            package_dirs = [entry for entry in child.iterdir() if entry.is_dir() and entry.name.startswith("zogo")]
+            package_dirs = [
+                entry
+                for entry in child.iterdir()
+                if entry.is_dir() and entry.name.startswith("zogo")
+            ]
             domain_names.update({entry.name for entry in package_dirs})
             domain_names.update({f"zogo_{child.name.replace('-', '_')}"})
     forbidden_core = {"domains", "zogo_cloud", "zogo_home", "zogo_status_desk", *domain_names}
@@ -62,15 +65,14 @@ def main() -> int:
     violations: list[tuple[str, int, str, str]] = []
     parsed_files = 0
     rule_counts: dict[str, list[int]] = {
-        rule_id: [0, 0]
-        for rule_id in ("B1", "B1a", "B2", "B3", "B4", "B5", "B6", "B7", "B8")
+        rule_id: [0, 0] for rule_id in ("B1", "B1a", "B2", "B3", "B4", "B5", "B6", "B7", "B8")
     }
 
     py_roots = (
-        *( (ROOT / "packages").rglob("*.py") if (ROOT / "packages").exists() else [] ),
-        *( (ROOT / "services/api").rglob("*.py") if (ROOT / "services/api").exists() else [] ),
-        *( (ROOT / "workers").rglob("*.py") if (ROOT / "workers").exists() else [] ),
-        *( (ROOT / "domains").rglob("*.py") if (ROOT / "domains").exists() else [] ),
+        *((ROOT / "packages").rglob("*.py") if (ROOT / "packages").exists() else []),
+        *((ROOT / "services/api").rglob("*.py") if (ROOT / "services/api").exists() else []),
+        *((ROOT / "workers").rglob("*.py") if (ROOT / "workers").exists() else []),
+        *((ROOT / "domains").rglob("*.py") if (ROOT / "domains").exists() else []),
     )
 
     for path in sorted(set(py_roots)):
@@ -116,7 +118,11 @@ def main() -> int:
                 if top in forbidden_core and top not in {"domains", own_package}:
                     rule_counts["B4"][1] += 1
                     violations.append((rel, line, module, "B4"))
-                if top in {"strands", "strands_tools"} or top == "subprocess" or module.startswith("model_gateway.providers"):
+                if (
+                    top in {"strands", "strands_tools"}
+                    or top == "subprocess"
+                    or module.startswith("model_gateway.providers")
+                ):
                     rule_counts["B8"][1] += 1
                     violations.append((rel, line, module, "B8"))
 
@@ -131,7 +137,9 @@ def main() -> int:
             rule_counts["B5"][0] += 1
             for module, line in imports:
                 top = module.split(".", 1)[0]
-                if top in {"strands", "strands_tools"} or module.startswith("model_gateway.providers"):
+                if top in {"strands", "strands_tools"} or module.startswith(
+                    "model_gateway.providers"
+                ):
                     rule_counts["B5"][1] += 1
                     violations.append((rel, line, module, "B5"))
 
@@ -198,10 +206,14 @@ def main() -> int:
         files, count = rule_counts[rule_id]
         print(f"RULE {rule_id} files={files} violations={count}")
     if violations:
-        report = {"exit_code": int(Exit.FAILED), "tool": "check_import_boundaries", "violations": [
-            {"path": rel, "line": line, "module": module, "rule": rule}
-            for rel, line, module, rule in sorted(set(violations))
-        ]}
+        report = {
+            "exit_code": int(Exit.FAILED),
+            "tool": "check_import_boundaries",
+            "violations": [
+                {"path": rel, "line": line, "module": module, "rule": rule}
+                for rel, line, module, rule in sorted(set(violations))
+            ],
+        }
     else:
         report = {"exit_code": int(Exit.OK), "tool": "check_import_boundaries", "violations": []}
         print(f"IMPORT_BOUNDARY_OK files={parsed_files}")

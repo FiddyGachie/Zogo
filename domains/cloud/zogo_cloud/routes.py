@@ -83,7 +83,9 @@ def build_router() -> APIRouter:
             )
         except ValueError as error:
             code = str(error)
-            raise ApiError(code if code in ("repository_already_connected",) else "validation_error", code) from None
+            raise ApiError(
+                code if code in ("repository_already_connected",) else "validation_error", code
+            ) from None
         return row.model_dump(mode="json")
 
     @router.get("/repositories")
@@ -220,12 +222,14 @@ def build_router() -> APIRouter:
                 continue
             if risk_band and (risk is None or risk.risk_band != risk_band):
                 continue
-            result.append({
-                **finding.model_dump(mode="json"),
-                "risk": risk.model_dump(mode="json") if risk else None,
-                "evidence": [row.model_dump(mode="json") for row in evidence],
-                "limitations": ["runtime_telemetry_not_collected", "exploit_status_unknown"],
-            })
+            result.append(
+                {
+                    **finding.model_dump(mode="json"),
+                    "risk": risk.model_dump(mode="json") if risk else None,
+                    "evidence": [row.model_dump(mode="json") for row in evidence],
+                    "limitations": ["runtime_telemetry_not_collected", "exploit_status_unknown"],
+                }
+            )
         return result[offset : offset + limit]
 
     @router.get("/findings/{finding_id}")
@@ -241,7 +245,9 @@ def build_router() -> APIRouter:
         except KeyError:
             raise ApiError("not_found", "Not found") from None
         evidence = store.evidence(ctx.tenant_id, finding.evidence_ids)
-        risk = next((row for row in store.risks(ctx.tenant_id) if row.finding_id == finding_id), None)
+        risk = next(
+            (row for row in store.risks(ctx.tenant_id) if row.finding_id == finding_id), None
+        )
         return {
             **finding.model_dump(mode="json"),
             "risk": risk.model_dump(mode="json") if risk else None,
@@ -262,9 +268,7 @@ def build_router() -> APIRouter:
         _require_write(ctx)
         store = _store(request)
         replay = (
-            store.remediation_for_key(ctx.tenant_id, idempotency_key)
-            if idempotency_key
-            else None
+            store.remediation_for_key(ctx.tenant_id, idempotency_key) if idempotency_key else None
         )
         try:
             row = store.create_remediation(
@@ -313,9 +317,7 @@ def build_router() -> APIRouter:
         except ValueError as error:
             code = str(error)
             if code == "remediation_policy_misconfigured":
-                message = (
-                    "Remediation is disabled until approval and verification are configured"
-                )
+                message = "Remediation is disabled until approval and verification are configured"
                 raise ApiError(code, message) from None
             raise ApiError("validation_error", code) from None
         return row.model_dump(mode="json")
@@ -328,7 +330,9 @@ def build_router() -> APIRouter:
         _app: Annotated[str, Depends(require_app)],
     ) -> dict[str, object]:
         try:
-            return _store(request).remediation(ctx.tenant_id, remediation_id).model_dump(mode="json")
+            return (
+                _store(request).remediation(ctx.tenant_id, remediation_id).model_dump(mode="json")
+            )
         except KeyError:
             raise ApiError("not_found", "Not found") from None
 
@@ -340,7 +344,7 @@ def build_router() -> APIRouter:
     ) -> dict[str, object]:
         risks = _store(request).risks(ctx.tenant_id)
         return {
-            "scope_statement": "ZOGO Cloud imports scan files; no runtime telemetry or live scanner execution.",
+            "scope_statement": "ZOGO Cloud imports scan files; no runtime telemetry or live scanner execution.",  # noqa: E501
             "scoring_version": "cloud-risk-v1",
             "complete": True,
             "items": [row.model_dump(mode="json") for row in risks],

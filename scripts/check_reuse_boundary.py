@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -9,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.zogo_release.exitcodes import Exit  # noqa: E402
-from scripts.zogo_release.jsonio import MalformedInput, read_json, write_json  # noqa: E402
 from scripts.zogo_release.gitutil import (  # noqa: E402
     cat_file_exists,
     diff_name_only,
@@ -17,7 +15,7 @@ from scripts.zogo_release.gitutil import (  # noqa: E402
     head_sha,
     status_porcelain,
 )
-from scripts.zogo_release.reuse.lockdiff import lockfile_change_ok  # noqa: E402
+from scripts.zogo_release.jsonio import MalformedInput, read_json, write_json  # noqa: E402
 from scripts.zogo_release.reuse.paths import classify, load_path_sets, normalise_path  # noqa: E402
 from scripts.zogo_release.reuse.records import CoreChangeRecord  # noqa: E402
 
@@ -50,7 +48,11 @@ def _load_proof(path: Path) -> tuple[str, list[CoreChangeRecord]]:
 def main() -> int:
     args = parser().parse_args()
     repo = Path(args.repo).resolve()
-    proof_path = (repo / args.proof_file).resolve() if not Path(args.proof_file).is_absolute() else Path(args.proof_file)
+    proof_path = (
+        (repo / args.proof_file).resolve()
+        if not Path(args.proof_file).is_absolute()
+        else Path(args.proof_file)
+    )
     try:
         proof_app, records = _load_proof(proof_path)
     except (MalformedInput, ValueError) as exc:
@@ -130,7 +132,9 @@ def main() -> int:
 
     print(f"changed_files={len(unique)} neutral_files={neutral_count}")
     for entry in sorted(sets.allowed):
-        print(f"ALLOWED_COUNT {entry} {sum(1 for path in unique if classify(path, sets, args.app, slug) == 'allowed' and (entry in path or True))}")
+        print(
+            f"ALLOWED_COUNT {entry} {sum(1 for path in unique if classify(path, sets, args.app, slug) == 'allowed' and (entry in path or True))}"  # noqa: E501
+        )
 
     report = {
         "exit_code": int(Exit.FAILED if violations else Exit.OK),

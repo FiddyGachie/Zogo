@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from .models import ReadingIn, SensorReading, Severity
 from .readings import SENSOR_CATALOG, checksum, effective_at, is_current, validate_reading
 from .repositories import HomeState
-from .rules import RULES, RuleState, evaluate_rules
+from .rules import RULES, evaluate_rules
 
 
 class RateLimitExceeded(ValueError):
@@ -75,7 +75,8 @@ class IngestionService:
             if schema_error is not None:
                 results.append(self._result(event_id, "rejected", schema_error))
                 continue
-            assert reading is not None
+            if reading is None:
+                raise RuntimeError("reading missing after schema validation")
             sensor = state.sensors.get(reading.sensor_id)
             if sensor is None:
                 results.append(self._result(reading.event_id, "rejected", "sensor_not_found"))
@@ -156,10 +157,12 @@ class IngestionService:
             accepted.append(stored_reading)
             results.append(self._result(reading.event_id, "accepted", None))
 
-        for household_id, zone_id in sorted({
-            (state.sensors[row.sensor_id].household_id, state.sensors[row.sensor_id].zone_id)
-            for row in accepted
-        }):
+        for household_id, zone_id in sorted(
+            {
+                (state.sensors[row.sensor_id].household_id, state.sensors[row.sensor_id].zone_id)
+                for row in accepted
+            }
+        ):
             incident_ids.extend(
                 self._evaluate_zone(state, household_id, zone_id, now, correlation_id)
             )
@@ -180,9 +183,7 @@ class IngestionService:
             if sensor.household_id == household_id and sensor.zone_id == zone_id
         }
         readings = [
-            reading
-            for sensor_id in sensors
-            for reading in state.sensor_readings.get(sensor_id, [])
+            reading for sensor_id in sensors for reading in state.sensor_readings.get(sensor_id, [])
         ]
         state_key = f"{household_id}:{zone_id}"
         previous = state.rule_states.get(state_key, ())
@@ -228,20 +229,22 @@ class IngestionService:
                 )
                 if matching:
                     for row in matching[-rule.trigger_count :]:
-                        signal_rows.append({
-                            "event_id": str(row.event_id),
-                            "sensor_id": str(row.sensor_id),
-                            "rule_id": rule_id,
-                            "role": "trigger",
-                            "value": format(row.value, ".4f"),
-                            "unit": row.unit,
-                            "observed_at": row.observed_at.isoformat(),
-                            "sensor_type": row.sensor_type.value,
-                            "source": row.source.value,
-                            "quality": row.quality.value,
-                            "checksum": row.checksum,
-                            "simulated": True,
-                        })
+                        signal_rows.append(
+                            {
+                                "event_id": str(row.event_id),
+                                "sensor_id": str(row.sensor_id),
+                                "rule_id": rule_id,
+                                "role": "trigger",
+                                "value": format(row.value, ".4f"),
+                                "unit": row.unit,
+                                "observed_at": row.observed_at.isoformat(),
+                                "sensor_type": row.sensor_type.value,
+                                "source": row.source.value,
+                                "quality": row.quality.value,
+                                "checksum": row.checksum,
+                                "simulated": True,
+                            }
+                        )
             if not signal_rows:
                 continue
             index = (household_id, zone_id, draft.hazard_type.value)
@@ -286,11 +289,10 @@ class IngestionService:
                         set(incident["ambiguity_codes"]) | set(draft.ambiguity_codes)
                     )
                     incident["assessment_basis"] = "ambiguous"
-                existing_signal_ids = {
-                    signal["event_id"] for signal in incident["signals"]
-                }
+                existing_signal_ids = {signal["event_id"] for signal in incident["signals"]}
                 new_signals = [
-                    signal for signal in signal_rows
+                    signal
+                    for signal in signal_rows
                     if signal["event_id"] not in existing_signal_ids
                 ]
                 if new_signals or incident["severity"] != previous_severity:

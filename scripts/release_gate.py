@@ -2,18 +2,16 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
-from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.zogo_release.jsonio import write_json
 from scripts.zogo_release.evidence.schema import validate
 from scripts.zogo_release.gitutil import cat_file_exists, diff_name_only, head_sha
+from scripts.zogo_release.jsonio import write_json
 
 
 def main() -> int:
@@ -22,8 +20,11 @@ def main() -> int:
     parser.add_argument("--matrix", default="docs/ACCEPTANCE-MATRIX.md")
     parser.add_argument("--report", default="build/release-gate-report.json")
     args = parser.parse_args()
-    evidence_dir = ROOT / args.evidence_dir if not Path(args.evidence_dir).is_absolute() else Path(args.evidence_dir)
-    matrix_path = ROOT / args.matrix if not Path(args.matrix).is_absolute() else Path(args.matrix)
+    evidence_dir = (
+        ROOT / args.evidence_dir
+        if not Path(args.evidence_dir).is_absolute()
+        else Path(args.evidence_dir)
+    )
     table = ROOT / "docs/evidence/acceptance-table.json"
     if table.exists():
         try:
@@ -33,14 +34,24 @@ def main() -> int:
     else:
         ids = []
     if not ids:
-        ids = [f"Z-{number:03d}" for number in range(1, 16)] + [f"DOD-{number:02d}" for number in range(1, 12)]
+        ids = [f"Z-{number:03d}" for number in range(1, 16)] + [
+            f"DOD-{number:02d}" for number in range(1, 12)
+        ]
 
     rows: list[dict[str, object]] = []
     gate_exit = 0
     neutral = {
-        "README.md", "TASKS.md", "docs/evidence/", "docs/hosting-matrix.md",
-        "docs/compatibility.md", "docs/ci-action-pins.md", "docs/DEPLOYMENT.md",
-        "docs/runbooks/", "docs/security/", "docs/claims/", "docs/deployment/cloud.md",
+        "README.md",
+        "TASKS.md",
+        "docs/evidence/",
+        "docs/hosting-matrix.md",
+        "docs/compatibility.md",
+        "docs/ci-action-pins.md",
+        "docs/DEPLOYMENT.md",
+        "docs/runbooks/",
+        "docs/security/",
+        "docs/claims/",
+        "docs/deployment/cloud.md",
         "docs/deployment/home.md",
     }
     head = head_sha(ROOT)
@@ -73,7 +84,10 @@ def main() -> int:
                         continue
                     if run.get("result") != "passed":
                         continue
-                    if run.get("tests_failed") not in (0, None) or run.get("tests_skipped") not in (0, None):
+                    if run.get("tests_failed") not in (0, None) or run.get("tests_skipped") not in (
+                        0,
+                        None,
+                    ):
                         continue
                     executed = int(run.get("tests_executed", 0))
                     minimum = 1
@@ -86,7 +100,9 @@ def main() -> int:
                     elif acceptance_id == "Z-013":
                         minimum = 48
                     if executed < minimum:
-                        messages.append(f"INSUFFICIENT {acceptance_id} {run.get('environment','local')} tests_executed")
+                        messages.append(
+                            f"INSUFFICIENT {acceptance_id} {run.get('environment', 'local')} tests_executed"  # noqa: E501
+                        )
                         continue
                     artifact = run.get("artifact")
                     if not isinstance(artifact, dict):
@@ -97,7 +113,9 @@ def main() -> int:
                         continue
                     actual = sha256(artifact_path.read_bytes()).hexdigest()
                     if actual != artifact.get("sha256"):
-                        messages.append(f"EVIDENCE_TAMPERED {acceptance_id} {run.get('run_id','')}")
+                        messages.append(
+                            f"EVIDENCE_TAMPERED {acceptance_id} {run.get('run_id', '')}"
+                        )
                         continue
                     tested = run.get("tested_commit_sha")
                     if not isinstance(tested, str) or not cat_file_exists(ROOT, tested):
@@ -108,15 +126,26 @@ def main() -> int:
                     except RuntimeError:
                         changed = ["__unknown__"]
                     if any(
-                        not any(path == neutral_path or (neutral_path.endswith("/") and path.startswith(neutral_path)) for neutral_path in neutral)
+                        not any(
+                            path == neutral_path
+                            or (neutral_path.endswith("/") and path.startswith(neutral_path))
+                            for neutral_path in neutral
+                        )
                         for path in changed
                     ):
-                        messages.append(f"STALE {acceptance_id} {run.get('run_id','')}")
+                        messages.append(f"STALE {acceptance_id} {run.get('run_id', '')}")
                         continue
                     passed = True
                     break
                 status = "satisfied" if passed else ("insufficient" if messages else "insufficient")
-        rows.append({"id": acceptance_id, "status": status, "runs_checked": runs_checked, "messages": messages})
+        rows.append(
+            {
+                "id": acceptance_id,
+                "status": status,
+                "runs_checked": runs_checked,
+                "messages": messages,
+            }
+        )
         if status != "satisfied":
             gate_exit = 1 if gate_exit == 0 else gate_exit
 
@@ -133,7 +162,7 @@ def main() -> int:
         count = sum(row["status"] != "satisfied" for row in rows)
         print(f"RELEASE_GATE FAIL {count}")
     else:
-        print(f"RELEASE_GATE PASS")
+        print("RELEASE_GATE PASS")
     return gate_exit
 
 

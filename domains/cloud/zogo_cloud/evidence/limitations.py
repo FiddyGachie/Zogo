@@ -9,7 +9,7 @@ LIMITATION_TEXT = {
     "scan_time_unknown": "At least one used scan has an unknown generation time.",
     "scan_commit_mismatch": "A SARIF revision differs from the pinned assessment commit.",
     "scan_record_unmatched": "At least one dependency scan record matched no resolved package.",
-    "exploit_status_unknown": "Known-exploitation status is unknown because no enrichment file was provided.",
+    "exploit_status_unknown": "Known-exploitation status is unknown because no enrichment file was provided.",  # noqa: E501
     "manifest_unsupported": "An unsupported manifest or lockfile format was observed.",
     "manifest_unpinned": "A dependency declaration is unpinned.",
     "files_skipped": "One or more repository files were skipped.",
@@ -25,7 +25,12 @@ LIMITATION_TEXT = {
 def derive_limitations(persisted: dict[str, object]) -> list[dict[str, object]]:
     conditions = dict(persisted)
     limitations: list[dict[str, object]] = [
-        {"code": "runtime_telemetry_not_collected", "text": LIMITATION_TEXT["runtime_telemetry_not_collected"], "affected_ids": [], "count": 1}
+        {
+            "code": "runtime_telemetry_not_collected",
+            "text": LIMITATION_TEXT["runtime_telemetry_not_collected"],
+            "affected_ids": [],
+            "count": 1,
+        }
     ]
     code_conditions = {
         "no_scan_imported": not bool(conditions.get("scan_import_ids")),
@@ -46,12 +51,18 @@ def derive_limitations(persisted: dict[str, object]) -> list[dict[str, object]]:
     }
     for code in sorted(code_conditions):
         if code_conditions[code]:
-            affected = conditions.get("affected_ids", {}).get(code, []) if isinstance(conditions.get("affected_ids"), dict) else []
+            affected = (
+                conditions.get("affected_ids", {}).get(code, [])
+                if isinstance(conditions.get("affected_ids"), dict)
+                else []
+            )
             affected = list(affected)[:100]
-            limitations.append({
-                "code": code,
-                "text": LIMITATION_TEXT[code],
-                "affected_ids": affected,
-                "count": len(affected),
-            })
+            limitations.append(
+                {
+                    "code": code,
+                    "text": LIMITATION_TEXT[code],
+                    "affected_ids": affected,
+                    "count": len(affected),
+                }
+            )
     return limitations

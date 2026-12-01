@@ -115,9 +115,20 @@ def test_migration_timeout_statements() -> None:
 
 
 def test_release_test_connections_disposes_registered_engines() -> None:
+    from sqlalchemy import event
+    from sqlalchemy.engine import Engine
+
+    import tests.integration_support as support
     from tests.integration_support import create_test_engine, release_test_connections
 
     engine = create_test_engine(ADMIN.replace("postgresql://", "postgresql+psycopg://"))
-    pool_before = engine.pool
-    release_test_connections()
-    assert engine.pool is not pool_before  # dispose() replaces the pool
+    try:
+        pool_before = engine.pool
+        release_test_connections()
+        assert engine.pool is not pool_before  # dispose() replaces the pool
+    finally:
+        # create_test_engine registers a process-wide Engine "connect" listener that runs
+        # Postgres SET statements. Remove it so later SQLite-based unit tests are unaffected.
+        if event.contains(Engine, "connect", support._apply_server_timeouts):
+            event.remove(Engine, "connect", support._apply_server_timeouts)
+        support._TIMEOUT_LISTENER_INSTALLED = False

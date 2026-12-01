@@ -9,7 +9,8 @@ message.
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from urllib.parse import quote
 
 from sqlalchemy import Connection, text
 from sqlalchemy.engine import make_url
@@ -97,30 +98,87 @@ def drop_roles_requested(environ: Mapping[str, str]) -> bool:
     return environ.get(DROP_ROLES_VARIABLE, "") == "1"
 
 
-def apply_role_passwords(connection: Connection, passwords: Mapping[str, str]) -> list[str]:
+STATUS_DESK_ROLE = "zogo_app_status_desk"
+STATUS_DESK_PASSWORD_VARIABLE = "ZOGO_DB_PASSWORD_STATUS_DESK"  # noqa: S105
+STATUS_DESK_PASSWORD_VARIABLES: Mapping[str, str] = {
+    STATUS_DESK_ROLE: STATUS_DESK_PASSWORD_VARIABLE,
+}
+
+
+def read_status_desk_passwords(environ: Mapping[str, str]) -> dict[str, str]:
+    """Return ``{role: password}`` for the Status Desk role when its variable is non-blank."""
+    value = environ.get(STATUS_DESK_PASSWORD_VARIABLE, "")
+    return {STATUS_DESK_ROLE: value} if value.strip() else {}
+
+
+def apply_role_passwords(
+    connection: Connection,
+    passwords: Mapping[str, str],
+    *,
+    allowed_roles: Collection[str] = tuple(ROLE_PASSWORD_VARIABLES),
+) -> list[str]:
     """Set LOGIN and the password of each listed role. Returns the role names that were set.
 
     The password travels as a bound parameter of ``set_config`` (transaction-local) and is read
     back inside a ``DO`` block, because ``ALTER ROLE ... PASSWORD`` cannot take a bind parameter.
-    Role names come from the fixed ``ROLE_PASSWORD_VARIABLES`` keys only.
+    Role names must be in ``allowed_roles`` (a fixed, code-defined set). Only ``LOGIN`` and
+    ``PASSWORD`` are ever altered. A blank password is refused before and inside the server.
+    Error messages name the role, never the value.
     """
+    for role, password in passwords.items():
+        if role not in allowed_roles:
+            raise ValueError(f"unknown application role {role!r}")
+        if not password.strip():
+            raise ValueError(f"refusing an empty password for role {role!r}")
     applied: list[str] = []
     for role, password in passwords.items():
-        if role not in ROLE_PASSWORD_VARIABLES:
-            raise ValueError(f"unknown application role {role!r}")
         connection.execute(
             text("SELECT set_config(:name, :value, true)"),
             {"name": _PASSWORD_SETTING, "value": password},
         )
         connection.execute(
             text(
-                "DO $zogo$ BEGIN EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', "
+                "DO $zogo$ BEGIN "
+                f"IF btrim(current_setting('{_PASSWORD_SETTING}')) = '' THEN "
+                "RAISE EXCEPTION 'refusing an empty role password'; END IF; "
+                "EXECUTE format('ALTER ROLE %I LOGIN PASSWORD %L', "
                 f"'{role}', current_setting('{_PASSWORD_SETTING}')); END $zogo$"
             )
         )
         connection.execute(text("SELECT set_config(:name, '', true)"), {"name": _PASSWORD_SETTING})
         applied.append(role)
     return applied
+
+
+def existing_roles(connection: Connection, roles: Collection[str]) -> set[str]:
+    """Names from ``roles`` that exist in ``pg_roles``."""
+    if not roles:
+        return set()
+    rows = connection.execute(
+        text("SELECT rolname::text FROM pg_roles WHERE rolname::text = ANY(:names)"),
+        {"names": sorted(roles)},
+    )
+    return {str(row[0]) for row in rows}
+
+
+def sync_role_passwords(
+    connection: Connection,
+    passwords: Mapping[str, str],
+    *,
+    allowed_roles: Collection[str],
+) -> list[str]:
+    """Idempotently apply every non-blank password whose role exists. Returns role names set.
+
+    Runs on every online upgrade, including when the database is already at head. Roles that do
+    not exist and blank passwords are skipped; unknown roles raise ``ValueError``.
+    """
+    candidates = {role: pw for role, pw in passwords.items() if pw.strip()}
+    for role in candidates:
+        if role not in allowed_roles:
+            raise ValueError(f"unknown application role {role!r}")
+    present = existing_roles(connection, candidates)
+    selected = {role: pw for role, pw in candidates.items() if role in present}
+    return apply_role_passwords(connection, selected, allowed_roles=allowed_roles)
 
 
 PROVIDER_ROLES: tuple[str, ...] = ("anon", "authenticated", "service_role")
@@ -194,12 +252,15 @@ $zogo$
 """  # noqa: S608
 
 
-def derive_role_url(migration_url: str, role: str) -> str:
-    """Propose an application role URL from the migration URL. The password is a placeholder.
+def derive_role_url(migration_url: str, role: str, password: str | None = None) -> str:
+    """Derive an application role URL from the migration URL.
 
-    Keeps host, port, database and query. A session-pooler style user ``<user>.<project-ref>``
-    becomes ``<role>.<project-ref>``; a user without a dot becomes ``<role>``. This is a proposal:
-    the caller must confirm the form with their provider before use.
+    Keeps scheme, host, port, database and query. A session-pooler style user
+    ``<user>.<project-ref>`` becomes ``<role>.<project-ref>``; a user without a dot becomes
+    ``<role>``. With ``password=None`` the password is the literal ``<password>`` placeholder
+    (a proposal to print). With a password it is percent-encoded into the URL, so the result
+    carries a secret and must never be printed or logged. Confirm the user-name form with your
+    provider by connecting once.
     """
     url = make_url(migration_url.replace("postgres://", "postgresql://", 1))
     user = url.username or ""
@@ -207,4 +268,5 @@ def derive_role_url(migration_url: str, role: str) -> str:
     new_user = f"{role}{dot}{suffix}" if dot else role
     marker = "__PW__"
     rendered = url.set(username=new_user, password=marker).render_as_string(hide_password=False)
-    return rendered.replace(marker, PASSWORD_PLACEHOLDER, 1)
+    replacement = PASSWORD_PLACEHOLDER if password is None else quote(password, safe="")
+    return rendered.replace(marker, replacement, 1)

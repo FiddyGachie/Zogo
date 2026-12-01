@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import os
-import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import create_engine, text
-
 
 FIXED_COMPONENT_IDS = (
     UUID("10000000-0000-0000-0000-000000000001"),
@@ -25,9 +23,15 @@ def seed() -> int:
         print("SEED_REFUSED_MISSING_DATABASE")
         return 2
     engine = create_engine(database_url)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     names = ("API", "Worker", "Database")
     with engine.begin() as connection:
+        # Forced RLS: the policy compares against these transaction-local settings.
+        connection.execute(
+            text("SELECT set_config('zogo.tenant_id', :tenant_id, true)"),
+            {"tenant_id": str(FIXED_TENANT_ID)},
+        )
+        connection.execute(text("SELECT set_config('zogo.app_id', 'status_desk', true)"))
         for component_id, name in zip(FIXED_COMPONENT_IDS, names, strict=True):
             connection.execute(
                 text("""
@@ -35,8 +39,6 @@ def seed() -> int:
                     (component_id, tenant_id, app_id, name, status, updated_at)
                 VALUES (:component_id, :tenant_id, 'status_desk', :name, 'operational', :updated_at)
                 ON CONFLICT (component_id) DO UPDATE SET
-                    tenant_id = EXCLUDED.tenant_id,
-                    app_id = EXCLUDED.app_id,
                     name = EXCLUDED.name,
                     status = EXCLUDED.status,
                     updated_at = EXCLUDED.updated_at

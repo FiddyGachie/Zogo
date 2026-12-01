@@ -19,7 +19,9 @@ def build_archive(files: dict[str, bytes], version: str) -> bytes:
     return buffer.getvalue()
 
 
-def write_archive(out_dir: Path, archive_name: str, files: dict[str, bytes], version: str) -> tuple[Path, Path]:
+def write_archive(
+    out_dir: Path, archive_name: str, files: dict[str, bytes], version: str
+) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     archive = out_dir / archive_name
     payload = build_archive(files, version)

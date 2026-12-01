@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,9 +41,14 @@ def main() -> int:
         print(finding)
     if args.report:
         import json
+
         report = ROOT / args.report if not Path(args.report).is_absolute() else Path(args.report)
         report.parent.mkdir(parents=True, exist_ok=True)
-        report.write_text(json.dumps({"exit_code": 1 if findings else 0, "findings": findings}, sort_keys=True) + "\n", encoding="utf-8")
+        report.write_text(
+            json.dumps({"exit_code": 1 if findings else 0, "findings": findings}, sort_keys=True)
+            + "\n",
+            encoding="utf-8",
+        )
     return 1 if findings else 0
 
 

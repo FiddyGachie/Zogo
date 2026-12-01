@@ -107,10 +107,15 @@ class CloudSettings(BaseModel):
             raise ValueError("invalid Git provider URL")
         if env in {"staging", "production"} and parsed.scheme != "https":
             raise ValueError("Git provider URL must use HTTPS")
-        if env in {"local", "test"} and parsed.scheme == "http" and parsed.hostname not in {
-            "localhost",
-            "127.0.0.1",
-        }:
+        if (
+            env in {"local", "test"}
+            and parsed.scheme == "http"
+            and parsed.hostname
+            not in {
+                "localhost",
+                "127.0.0.1",
+            }
+        ):
             raise ValueError("HTTP Git provider URL must use localhost")
         return value.rstrip("/")
 

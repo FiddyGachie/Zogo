@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 from uuid import UUID, uuid5
 
 from .rules import ASSUMPTIONS, EDGE_RULES

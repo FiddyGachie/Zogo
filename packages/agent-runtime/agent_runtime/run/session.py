@@ -78,8 +78,14 @@ class RunSession:
                     "failed",
                     budget_exhausted="tokens",
                 )
-            max_input = getattr(self.settings, "agent_max_input_bytes", 65536) if self.settings else 65536
-            max_untrusted = getattr(self.settings, "agent_max_untrusted_bytes", 262144) if self.settings else 262144
+            max_input = (
+                getattr(self.settings, "agent_max_input_bytes", 65536) if self.settings else 65536
+            )
+            max_untrusted = (
+                getattr(self.settings, "agent_max_untrusted_bytes", 262144)
+                if self.settings
+                else 262144
+            )
             if len(json.dumps(request.input, ensure_ascii=False).encode("utf-8")) > max_input:
                 return self._error(
                     run_id,
@@ -171,8 +177,7 @@ class RunSession:
                 details=[{"detail": "boundary_collision"}],
             )
         tool_names = tuple(
-            getattr(ref, "name", "")
-            for ref in getattr(definition, "tool_allowlist", [])
+            getattr(ref, "name", "") for ref in getattr(definition, "tool_allowlist", [])
         )
         instructions = assembler.instructions(
             getattr(definition, "instructions", ""),
@@ -212,7 +217,9 @@ class RunSession:
                 "model_feature_unsupported": "agent_model_request_invalid",
             }
             if code is not None:
-                return self._error(run_id, request, mapping.get(code, "agent_internal_error"), "failed")
+                return self._error(
+                    run_id, request, mapping.get(code, "agent_internal_error"), "failed"
+                )
             return self._error(run_id, request, "agent_internal_error", "failed")
 
         usage = response.usage
@@ -228,13 +235,19 @@ class RunSession:
                 budget_exhausted=kind,
             )
 
-        text = response.content or (json.dumps(response.parsed) if response.parsed is not None else "")
+        text = response.content or (
+            json.dumps(response.parsed) if response.parsed is not None else ""
+        )
         validator = OutputValidator()
-        max_output_bytes = getattr(
-            self.settings,
-            "agent_max_output_bytes",
-            65536,
-        ) if self.settings else 65536
+        max_output_bytes = (
+            getattr(
+                self.settings,
+                "agent_max_output_bytes",
+                65536,
+            )
+            if self.settings
+            else 65536
+        )
         outcome = validator.validate(
             text,
             getattr(definition, "output_schema", ""),
@@ -258,7 +271,10 @@ class RunSession:
             repair_message = RepairPlanner().message(outcome.errors)
             repair_request = model_request.model_copy(
                 update={
-                    "messages": [*model_request.messages, ModelMessage(role="user", content=repair_message)]
+                    "messages": [
+                        *model_request.messages,
+                        ModelMessage(role="user", content=repair_message),
+                    ]
                 }
             )
             try:
@@ -276,11 +292,15 @@ class RunSession:
                     "provider_not_enabled": "agent_provider_not_enabled",
                 }
                 if code is not None:
-                    return self._error(run_id, request, mapping.get(code, "agent_internal_error"), "failed")
+                    return self._error(
+                        run_id, request, mapping.get(code, "agent_internal_error"), "failed"
+                    )
                 return self._error(run_id, request, "agent_internal_error", "failed")
             usage = response.usage
             meter.after_usage(usage.tokens_in, usage.tokens_out, usage.cost_micro_usd)
-            text = response.content or (json.dumps(response.parsed) if response.parsed is not None else "")
+            text = response.content or (
+                json.dumps(response.parsed) if response.parsed is not None else ""
+            )
             outcome = validator.validate(
                 text,
                 getattr(definition, "output_schema", ""),

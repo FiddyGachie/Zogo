@@ -11,7 +11,23 @@ def test_acceptance_markers_registered_and_table_exists() -> None:
     table = json.loads((ROOT / "docs/evidence/acceptance-table.json").read_text(encoding="utf-8"))
     ids = table["acceptance_ids"]
     assert len(ids) == 26
-    for marker in ("z001", "z002", "z003", "z004", "z005", "z006", "z007", "z008",
-                   "z009", "z010", "z011", "z012", "z013", "z014", "z015",
-                   "dod02", "injection"):
+    for marker in (
+        "z001",
+        "z002",
+        "z003",
+        "z004",
+        "z005",
+        "z006",
+        "z007",
+        "z008",
+        "z009",
+        "z010",
+        "z011",
+        "z012",
+        "z013",
+        "z014",
+        "z015",
+        "dod02",
+        "injection",
+    ):
         assert f'"{marker}:' in pyproject or f'"{marker}: ' in pyproject

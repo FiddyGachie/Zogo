@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from .errors import ModelGatewayError
@@ -22,7 +23,7 @@ class RetryBudget:
 
 
 class TokenBucket:
-    def __init__(self, rpm: int, *, clock: callable = time.monotonic) -> None:
+    def __init__(self, rpm: int, *, clock: Callable[[], float] = time.monotonic) -> None:
         self.capacity = max(1.0, float(rpm))
         self.refill = float(rpm) / 60.0
         self.tokens = self.capacity
@@ -52,20 +53,20 @@ class ResilientGateway:
         *,
         retry_budget: int = 2,
         random_source: random.Random | None = None,
-        clock: callable = time.monotonic,
+        clock: Callable[[], float] = time.monotonic,
         max_wait_seconds: float = 10.0,
         default_rpm: int = 60,
     ) -> None:
         self.inner = inner
         self.profiles = profiles
         self.retry_budget = retry_budget
-        self.random = random_source or random.Random()
+        self.random = random_source or random.Random()  # noqa: S311
         self.clock = clock
         self.max_wait_seconds = max_wait_seconds
         self.default_rpm = default_rpm
         self._buckets: dict[str, TokenBucket] = {}
 
-    def bind(self, retry_budget: RetryBudget) -> "ResilientGateway":
+    def bind(self, retry_budget: RetryBudget) -> ResilientGateway:
         copied = ResilientGateway(
             self.inner,
             self.profiles,
@@ -91,13 +92,11 @@ class ResilientGateway:
         if delay:
             await asyncio.sleep(delay)
 
-        last_error: ModelGatewayError | None = None
         retries = 0
         while True:
             try:
                 return await self.inner.generate(request)
             except ModelGatewayError as error:
-                last_error = error
                 if not error.retryable or retries >= self.retry_budget:
                     raise
                 retries += 1

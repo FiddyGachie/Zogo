@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Final
 
 ROOT: Final = Path(__file__).resolve().parents[1]
-TENANT_SCHEMAS: Final = ("platform", "app_cloud", "app_home")
+STATUS_DESK_VERSIONS: Final = ROOT / "domains" / "status-desk" / "migrations" / "versions"
+TENANT_SCHEMAS: Final = ("platform", "app_cloud", "app_home", "app_status_desk")
 
 _NEGATIVE = "tests/integration/test_tenant_negative_integration.py"
 _MISSION_NEGATIVE = "tests/integration/test_mission_engine_db_integration.py"
@@ -62,6 +63,8 @@ NEGATIVE_TESTS: Final[Mapping[str, str]] = {
     "app_home.home_sim_receipt": f"{_NEGATIVE}::test_home_entities_cross_tenant_negative",
     "app_home.home_containment": f"{_NEGATIVE}::test_home_entities_cross_tenant_negative",
     "app_home.home_rate_window": f"{_NEGATIVE}::test_home_entities_cross_tenant_negative",
+    "app_status_desk.component": f"{_NEGATIVE}::test_status_desk_cross_tenant_negative",
+    "app_status_desk.notice": f"{_NEGATIVE}::test_status_desk_cross_tenant_negative",
 }
 
 _CREATE_TABLE = re.compile(

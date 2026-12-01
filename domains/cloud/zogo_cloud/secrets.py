@@ -27,7 +27,10 @@ class RedactionResult:
 _PATTERNS = (
     ("SEC-01", re.compile(r"AKIA[0-9A-Z]{16}")),
     ("SEC-02", re.compile(r"gh[pousr]_[A-Za-z0-9]{36,255}")),
-    ("SEC-03", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----")),
+    (
+        "SEC-03",
+        re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY(?: BLOCK)?-----"),
+    ),
     ("SEC-04", re.compile(r"xox[abprs]-[A-Za-z0-9-]{10,}")),
 )
 _ASSIGNMENT = re.compile(

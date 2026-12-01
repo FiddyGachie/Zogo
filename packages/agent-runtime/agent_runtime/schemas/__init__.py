@@ -1,6 +1,7 @@
 """Public Pydantic schemas for agent runs."""
 
 from .definition import AgentDefinition, ToolRef
+from .errors import ERROR_TABLE, RunErrorCode
 from .request_result import (
     AgentError,
     AgentRequest,
@@ -9,7 +10,6 @@ from .request_result import (
     RuntimeContext,
 )
 from .untrusted import UntrustedBlock
-from .errors import ERROR_TABLE, RunErrorCode
 
 __all__ = [
     "AgentDefinition",

@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=False)
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], capture_output=True, text=True, check=False
+    )
 
 
 def test_reuse_guard_mutations(tmp_path: Path) -> None:
@@ -28,7 +30,7 @@ def test_reuse_guard_mutations(tmp_path: Path) -> None:
         (
             '{"app_id":"status_desk","baselines":[{"sha":"'
             + baseline
-            + '","date":"2026-11-24","reason":"Recorded baseline for the reuse guard mutation test","category":"initial"}],'
+            + '","date":"2026-11-24","reason":"Recorded baseline for the reuse guard mutation test","category":"initial"}],'  # noqa: E501
             '"guard_runs":[],"changed_file_count":0}\n'
         ),
         encoding="utf-8",
@@ -37,12 +39,20 @@ def test_reuse_guard_mutations(tmp_path: Path) -> None:
     def run() -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
-                "uv", "run", "python", str(ROOT / "scripts/check_reuse_boundary.py"),
-                "--app", "status_desk",
-                "--baseline-sha", baseline,
-                "--proof-file", str(proof),
-                "--repo", str(tmp_path),
-                "--report", str(tmp_path.parent / f"{tmp_path.name}-reuse-guard.json"),
+                "uv",
+                "run",
+                "python",
+                str(ROOT / "scripts/check_reuse_boundary.py"),
+                "--app",
+                "status_desk",
+                "--baseline-sha",
+                baseline,
+                "--proof-file",
+                str(proof),
+                "--repo",
+                str(tmp_path),
+                "--report",
+                str(tmp_path.parent / f"{tmp_path.name}-reuse-guard.json"),
             ],
             capture_output=True,
             text=True,

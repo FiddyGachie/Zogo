@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+import zogo.scripts.seed as seed_script
 from platform_core.seed import constants
 from platform_core.seed.runner import (
     SeedRefusedError,
@@ -13,8 +14,6 @@ from platform_core.seed.runner import (
     seed_database,
 )
 from platform_core.tenants import create_tenant
-
-import zogo.scripts.seed as seed_script
 
 
 class _Result:

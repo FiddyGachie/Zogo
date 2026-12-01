@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 from pathlib import PurePosixPath
 
-
 _SPECIFIER = re.compile(
     r"""(?:\bfrom\s*|^\s*import\s*|\bimport\s*\(\s*|\brequire\s*\(\s*|\bimport\s*)["']([^"']+)["']""",
     re.MULTILINE,
@@ -18,7 +17,9 @@ def strip_comments(source: str) -> str:
 def extract_specifiers(source: str) -> list[str]:
     cleaned = strip_comments(source)
     result: list[str] = []
-    for match in re.finditer(r"(?<![\w])(?:from\s+|import\s*\(\s*|require\s*\(\s*)?([\"'])([^\"']+)\1", cleaned):
+    for match in re.finditer(
+        r"(?<![\w])(?:from\s+|import\s*\(\s*|require\s*\(\s*)?([\"'])([^\"']+)\1", cleaned
+    ):
         spec = match.group(2)
         if spec.startswith(".") or "/" in spec:
             result.append(spec)

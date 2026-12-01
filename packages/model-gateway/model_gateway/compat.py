@@ -33,24 +33,37 @@ class ProviderCompatibilityCheck:
             base_url_env = base_url_env or "ZOGO_FIREWORKS_BASE_URL"
             api_key_env = api_key_env or "ZOGO_FIREWORKS_API_KEY"
         if base_url_env and not os.getenv(base_url_env):
-            result = ProfileStatus(status="disabled", disabled_reason="endpoint_unreachable", checked_at=datetime.now(UTC))
+            result = ProfileStatus(
+                status="disabled",
+                disabled_reason="endpoint_unreachable",
+                checked_at=datetime.now(UTC),
+            )
             self.registry.set_status(profile.profile_id, result)
             return result
         if api_key_env and not os.getenv(api_key_env):
-            result = ProfileStatus(status="disabled", disabled_reason="auth_rejected", checked_at=datetime.now(UTC))
+            result = ProfileStatus(
+                status="disabled", disabled_reason="auth_rejected", checked_at=datetime.now(UTC)
+            )
             self.registry.set_status(profile.profile_id, result)
             return result
         model_id = os.getenv(profile.model_id_env)
         if not model_id:
-            result = ProfileStatus(status="disabled", disabled_reason="model_not_found", checked_at=datetime.now(UTC))
+            result = ProfileStatus(
+                status="disabled", disabled_reason="model_not_found", checked_at=datetime.now(UTC)
+            )
             self.registry.set_status(profile.profile_id, result)
             return result
         if base_url_env:
             base_url = os.getenv(base_url_env, "")
             if not base_url.startswith("https://"):
-                if os.getenv("ZOGO_ENV", "local") not in {"local", "test"} or not base_url.startswith("http://"):
+                if os.getenv("ZOGO_ENV", "local") not in {
+                    "local",
+                    "test",
+                } or not base_url.startswith("http://"):
                     reason = "insecure_endpoint"
-                    result = ProfileStatus(status="disabled", disabled_reason=reason, checked_at=datetime.now(UTC))
+                    result = ProfileStatus(
+                        status="disabled", disabled_reason=reason, checked_at=datetime.now(UTC)
+                    )
                     self.registry.set_status(profile.profile_id, result)
                     return result
         request = ModelRequest(
@@ -69,7 +82,9 @@ class ProviderCompatibilityCheck:
                 "model_feature_unsupported": "feature_unsupported",
                 "model_response_invalid": "usage_missing",
             }.get(error.code, "endpoint_unreachable")
-            result = ProfileStatus(status="disabled", disabled_reason=reason, checked_at=datetime.now(UTC))
+            result = ProfileStatus(
+                status="disabled", disabled_reason=reason, checked_at=datetime.now(UTC)
+            )
             self.registry.set_status(profile.profile_id, result)
             return result
         result = ProfileStatus(status="enabled", checked_at=datetime.now(UTC))

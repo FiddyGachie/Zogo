@@ -35,8 +35,9 @@ def get_agent_definition(model_profile: str = "") -> AgentDefinition:
             ToolRef(name="home_sensors_get_status", version="1.0.0"),
             ToolRef(name="home_devices_list_capabilities", version="1.0.0"),
         ],
-        permission_scope=frozenset({"home.incidents.read", "home.readings.read",
-                                    "home.sensors.read", "home.devices.read"}),
+        permission_scope=frozenset(
+            {"home.incidents.read", "home.readings.read", "home.sensors.read", "home.devices.read"}
+        ),
         timeout_seconds=30,
         max_steps=6,
         max_tool_calls=12,

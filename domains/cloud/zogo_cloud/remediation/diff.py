@@ -36,7 +36,7 @@ def apply_diff(original: str, diff: str) -> ApplyResult:
     result = list(lines)
     rejects = 0
     offset = 0
-    for old_start, old_count, _new_start, _new_count, body in hunks:
+    for old_start, _old_count, _new_start, _new_count, body in hunks:
         start = int(old_start) - 1 + offset
         body_lines = body.splitlines()
         old_lines = [line[1:] for line in body_lines if line.startswith((" ", "-"))]

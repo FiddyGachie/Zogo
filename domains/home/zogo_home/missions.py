@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Literal
 
 
-def plan_hazard_investigation(assessment_basis: Literal["deterministic", "ambiguous"]) -> tuple[str, ...]:
+def plan_hazard_investigation(
+    assessment_basis: Literal["deterministic", "ambiguous"],
+) -> tuple[str, ...]:
     if assessment_basis == "ambiguous":
         return ("collect", "status", "investigate")
     return ("collect", "status")

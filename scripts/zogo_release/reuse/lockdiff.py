@@ -23,4 +23,7 @@ def lockfile_change_ok(
                 return False
         return True
 
-    return all(app_slug in line or package in line or line.strip() in {"", "[[package]]"} for line in after_lines)
+    return all(
+        app_slug in line or package in line or line.strip() in {"", "[[package]]"}
+        for line in after_lines
+    )

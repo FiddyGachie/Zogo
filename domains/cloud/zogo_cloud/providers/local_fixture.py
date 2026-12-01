@@ -14,11 +14,16 @@ class LocalFixtureAdapter:
 
     async def get_repository(self, full_name: str) -> dict[str, object]:
         name = full_name.replace("/", "_")
-        return {"full_name": full_name, "default_branch": "main", "visibility": "public", "fixture": name}
+        return {
+            "full_name": full_name,
+            "default_branch": "main",
+            "visibility": "public",
+            "fixture": name,
+        }
 
     async def resolve_ref(self, full_name: str, ref: str) -> str:
-        text = f"{full_name}:{ref}".encode("utf-8")
-        return hashlib.sha1(text).hexdigest()
+        text = f"{full_name}:{ref}".encode()
+        return hashlib.sha1(text, usedforsecurity=False).hexdigest()
 
     async def list_tree(self, full_name: str, commit_sha: str) -> dict[str, object]:
         root = FIXTURE_ROOT / "seeded-repo-v1"
@@ -29,7 +34,15 @@ class LocalFixtureAdapter:
             for path in sorted(root.rglob("*")):
                 if path.is_file() and "checksum" not in path.name:
                     rel = path.relative_to(root).as_posix()
-                    entries.append({"path": rel, "mode": "100644", "sha": hashlib.sha1(path.read_bytes()).hexdigest()})
+                    entries.append(
+                        {
+                            "path": rel,
+                            "mode": "100644",
+                            "sha": hashlib.sha1(
+                                path.read_bytes(), usedforsecurity=False
+                            ).hexdigest(),
+                        }
+                    )
         return {"truncated": False, "entries": entries}
 
     async def read_blob(self, full_name: str, commit_sha: str, blob_sha: str) -> bytes:
@@ -39,7 +52,10 @@ class LocalFixtureAdapter:
         if not root.is_dir():
             return b""
         for path in root.rglob("*"):
-            if path.is_file() and hashlib.sha1(path.read_bytes()).hexdigest() == blob_sha:
+            if (
+                path.is_file()
+                and hashlib.sha1(path.read_bytes(), usedforsecurity=False).hexdigest() == blob_sha
+            ):
                 return path.read_bytes()
         return b""
 

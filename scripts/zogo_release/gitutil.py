@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Iterable
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:

@@ -13,7 +13,7 @@ class CoreChangeRecord:
     category: Literal["initial", "unrelated_to_third_app", "required_by_third_app"]
 
     @classmethod
-    def from_json(cls, value: object) -> "CoreChangeRecord":
+    def from_json(cls, value: object) -> CoreChangeRecord:
         if not isinstance(value, dict):
             raise ValueError("core change record must be an object")
         sha = value.get("sha")

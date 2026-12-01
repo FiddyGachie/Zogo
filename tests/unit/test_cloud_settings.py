@@ -86,16 +86,12 @@ def test_cloud_settings_reject_out_of_range_values(variable: str, value: str) ->
 )
 def test_git_api_url_scheme_is_limited_by_environment(environment: str, url: str) -> None:
     with pytest.raises(CloudSettingsError) as error:
-        load_cloud_settings(
-            _valid_env(ZOGO_ENV=environment, ZOGO_CLOUD_GIT_API_BASE_URL=url)
-        )
+        load_cloud_settings(_valid_env(ZOGO_ENV=environment, ZOGO_CLOUD_GIT_API_BASE_URL=url))
     assert "ZOGO_CLOUD_GIT_API_BASE_URL" in error.value.variables
 
 
 def test_localhost_http_git_api_url_is_allowed() -> None:
-    settings = load_cloud_settings(
-        _valid_env(ZOGO_CLOUD_GIT_API_BASE_URL="http://localhost:9000/")
-    )
+    settings = load_cloud_settings(_valid_env(ZOGO_CLOUD_GIT_API_BASE_URL="http://localhost:9000/"))
     assert settings.git_api_base_url == "http://localhost:9000"
 
 

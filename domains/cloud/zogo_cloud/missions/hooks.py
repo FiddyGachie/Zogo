@@ -10,7 +10,9 @@ from mission_core.services.terminal_hooks import (
 )
 
 
-def cloud_remediation_issue_hook(context: TerminalContext, verification: VerificationSummary) -> None:
+def cloud_remediation_issue_hook(
+    context: TerminalContext, verification: VerificationSummary
+) -> None:
     # The concrete Finding and Remediation updates are owned by a tenant repository.
     # This hook deliberately performs no transition and is idempotent.
     return None

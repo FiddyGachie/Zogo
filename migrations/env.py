@@ -16,12 +16,14 @@ from alembic import context
 from platform_core.config.dotenv import load_project_dotenv, warn_if_skip_ignored
 from platform_core.db.engine import DatabaseConfigError
 from platform_core.db.migrations_support import (
+    ROLE_PASSWORD_VARIABLES,
     VERSION_TABLE_SCHEMA,
     describe_target,
     drop_roles_requested,
     migration_timeout_statements,
     read_role_passwords,
     resolve_migration_url,
+    sync_role_passwords,
 )
 from sqlalchemy import create_engine, pool, text
 
@@ -34,8 +36,9 @@ load_project_dotenv(Path(__file__).resolve().parent.parent)
 
 target_metadata = None
 
-# Passed to revisions through ``op.get_context().config.attributes``.
-config.attributes["zogo_role_passwords"] = read_role_passwords(os.environ)
+# Applied by ``run_migrations_online`` after every run (also when already at head), never by a
+# revision and never in offline mode. Blank values are dropped by ``read_role_passwords``.
+_ROLE_PASSWORDS = read_role_passwords(os.environ)
 config.attributes["zogo_drop_roles"] = drop_roles_requested(os.environ)
 
 _CREATE_VERSION_SCHEMA = f"CREATE SCHEMA IF NOT EXISTS {VERSION_TABLE_SCHEMA}"
@@ -86,6 +89,18 @@ def run_migrations_online() -> None:
             )
             with context.begin_transaction():
                 context.run_migrations()
+            # Same connection, every run: fixes passwords set or changed after the last upgrade.
+            connection.commit()
+            applied = sync_role_passwords(
+                connection, _ROLE_PASSWORDS, allowed_roles=tuple(ROLE_PASSWORD_VARIABLES)
+            )
+            connection.commit()
+            for role in applied:
+                print(f"alembic: login password applied for role {role}", file=sys.stderr)
+            if not applied:
+                print(
+                    "alembic: no role passwords applied (none set or roles absent)", file=sys.stderr
+                )
     finally:
         engine.dispose()
 

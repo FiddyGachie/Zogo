@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
-from .containment import VerificationResult, aggregate_verification
+from .containment import VerificationResult
 from .models import Quality, SensorReading
 from .readings import SENSOR_CATALOG
 

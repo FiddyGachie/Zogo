@@ -40,8 +40,16 @@ def test_scoring_is_decimal_bounded_and_rank_is_deterministic() -> None:
     assert band == risk_band(value)
     assert quantize_factor(Decimal("0.12345")) == Decimal("0.1235")
     items = [
-        {"score": 50, "stable_key": "b", "factors": {"criticality": "0.5000", "exploitability": "0.5000"}},
-        {"score": 50, "stable_key": "a", "factors": {"criticality": "0.5000", "exploitability": "0.5000"}},
+        {
+            "score": 50,
+            "stable_key": "b",
+            "factors": {"criticality": "0.5000", "exploitability": "0.5000"},
+        },
+        {
+            "score": 50,
+            "stable_key": "a",
+            "factors": {"criticality": "0.5000", "exploitability": "0.5000"},
+        },
     ]
     assert [item["stable_key"] for item in rank(items)] == ["a", "b"]
     assert b > 0 and q > 0

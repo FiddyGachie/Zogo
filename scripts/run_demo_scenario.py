@@ -18,7 +18,7 @@ def main() -> int:
     args = parser.parse_args()
     scenario = ROOT / "docs/demo" / f"{args.app}-scenario.json"
     if not scenario.exists():
-        print(f"STEP preflight FAIL missing scenario")
+        print("STEP preflight FAIL missing scenario")
         return 1
     try:
         data = json.loads(scenario.read_text(encoding="utf-8"))
@@ -31,9 +31,9 @@ def main() -> int:
     for step in data["steps"]:
         action = step["action"]
         url = base.rstrip("/") + str(action["path"])
-        request = urllib.request.Request(url, method=str(action["method"]))
+        request = urllib.request.Request(url, method=str(action["method"]))  # noqa: S310
         try:
-            with urllib.request.urlopen(request, timeout=5) as response:
+            with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310
                 status = response.status
         except Exception as exc:
             status = getattr(exc, "code", 0)
@@ -48,7 +48,13 @@ def main() -> int:
     if args.target == "hosted" and passed:
         out = ROOT / "docs/evidence/hosted" / f"{args.app}-scenario.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps({"app_id": args.app, "passed": True, "duration_seconds": duration}, sort_keys=True) + "\n", encoding="utf-8")
+        out.write_text(
+            json.dumps(
+                {"app_id": args.app, "passed": True, "duration_seconds": duration}, sort_keys=True
+            )
+            + "\n",
+            encoding="utf-8",
+        )
     return 0 if passed else 1
 
 

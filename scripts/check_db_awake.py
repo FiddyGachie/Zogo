@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 import os
-import sys
 from time import monotonic
 
 try:
     import psycopg
 except ImportError:
     print("DATABASE_NOT_AWAKE")
-    raise SystemExit(1)
+    raise SystemExit(1) from None
 
 
 def main() -> int:

@@ -72,8 +72,7 @@ def test_root_template_comments_variables_or_their_documented_group() -> None:
         index = next(i for i, line in enumerate(lines) if line.startswith(f"{name}="))
         if not has_comment and name.startswith("ZOGO_HOME_"):
             assert any(
-                line.startswith("# ZOGO Home simulator-only settings")
-                for line in lines[:index]
+                line.startswith("# ZOGO Home simulator-only settings") for line in lines[:index]
             ), f"{name} has no documented group in {ROOT_TEMPLATE}"
             continue
         assert has_comment, f"{name} has no comment line in {ROOT_TEMPLATE}"
@@ -237,9 +236,7 @@ def test_discovered_apps_templates_complete(monkeypatch: pytest.MonkeyPatch) -> 
         assert check_app_template(app_id, template) == [], app_id
     root_names = set(parse_template(ROOT_TEMPLATE))
     all_app_settings = {
-        variable
-        for app_id, _ in discovered
-        for variable in app_setting_names(app_id).all_variables
+        variable for app_id, _ in discovered for variable in app_setting_names(app_id).all_variables
     }
     expected_root_overrides = {
         "ZOGO_APPROVAL_TTL_SECONDS_HOME",

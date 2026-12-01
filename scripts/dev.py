@@ -1,16 +1,28 @@
-"""Boot ZOGO locally, exercise it as a user would, print a PASS/FAIL/SKIP report, shut down.
+"""Local ZOGO workflow: set up, migrate, seed, start, check and stop the stack. No Docker.
 
-Usage: ``uv run python scripts/start_and_check.py [--no-db] [--keep-running] [--skip-frontend]``
+Usage: ``uv run python scripts/dev.py {setup,migrate,seed,start,check,stop} [options]``
 
-Steps: preflight (tool versions, env variable NAMES), environment gate (``ZOGO_ENV`` must be
-``local`` or ``test``; children always get ``ZOGO_AUTH_MODE=local_test``), ``alembic upgrade head``,
-the idempotent seed, API + worker + two Vite dev servers as child processes (logs under
-``build/start_and_check/``), user-journey checks over HTTP with ``Bearer test:<subject>`` tokens,
-then a JSON and Markdown report. Every child process tree is killed on exit, Ctrl+C or failure.
+* ``setup``    ``uv sync --all-packages`` then ``pnpm install``. Needs no .env and no database.
+* ``migrate``  ``alembic upgrade head`` (root tree, then each ``domains/*/alembic.ini`` tree).
+* ``seed``  the idempotent demo-tenant seed.
+* ``start``    API (uvicorn, 8000), mission worker, Vite for cloud-web (5173) and home-web (5174)
+               as child processes. Logs go to ``build/dev/*.log``. Readiness waits are bounded.
+               Ctrl+C kills every process tree (``taskkill /T /F`` on Windows).
+* ``check``    User-view smoke checks over HTTP against the running stack with
+               ``Bearer test:<subject>`` tokens; writes ``build/dev/check-report.{json,md}``.
+               ``--boot`` starts the stack for the run and stops it afterwards.
+* ``stop``     Kills the process trees recorded in ``build/dev/pids.json`` by ``start``.
 
-Secrets: values are never printed or written. Only variable NAMES appear. All report text is
-passed through a redactor, and responses and child logs are scanned for secret values.
+Role URLs: when ``ZOGO_DATABASE_URL`` or ``ZOGO_DATABASE_URL_<APP>`` is unset, ``dev.py`` derives it
+in memory from ``ZOGO_MIGRATION_DATABASE_URL`` plus the role name and ``ZOGO_DB_PASSWORD_*``. A URL
+that is set must match its password variable. ``start`` then connects once per role (5 s timeout)
+and stops before launching anything if a login fails. Only the local/test gate allows this.
+
+Safety: ``migrate``, ``seed``, ``start`` and ``check`` refuse unless ``ZOGO_ENV`` is ``local`` or
+``test``. Children always get ``ZOGO_AUTH_MODE=local_test``. Only variable NAMES are printed.
+All report text is redacted, and responses and child logs are scanned for secret values.
 Exit codes: 0 no FAIL, 1 at least one FAIL, 2 precondition not met (nothing was started).
+A SKIP is never a pass: the reason says what was not exercised.
 """
 
 from __future__ import annotations
@@ -29,6 +41,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -38,7 +51,8 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT: Final = Path(__file__).resolve().parent.parent
-BUILD_DIR: Final = ROOT / "build" / "start_and_check"
+BUILD_DIR: Final = ROOT / "build" / "dev"
+PID_FILE: Final = BUILD_DIR / "pids.json"
 
 EXIT_OK: Final = 0
 EXIT_FAIL: Final = 1
@@ -59,17 +73,18 @@ ROLE_URL_VARIABLES: Final = {
     "ZOGO_DATABASE_URL": "zogo_platform",
     "ZOGO_DATABASE_URL_CLOUD": "zogo_app_cloud",
     "ZOGO_DATABASE_URL_HOME": "zogo_app_home",
+    "ZOGO_DATABASE_URL_STATUS_DESK": "zogo_app_status_desk",
 }
 ROLE_PASSWORD_NAMES: Final = (
     "ZOGO_DB_PASSWORD_PLATFORM",
     "ZOGO_DB_PASSWORD_CLOUD",
     "ZOGO_DB_PASSWORD_HOME",
+    "ZOGO_DB_PASSWORD_STATUS_DESK",
 )
 SECRET_NAME_PATTERN: Final = re.compile(
     r"(PASSWORD|SECRET|TOKEN|API_KEY|ACCESS_KEY|FINGERPRINT_KEY|DATABASE_URL)", re.IGNORECASE
 )
 MIN_SECRET_LENGTH: Final = 8
-DOMAIN_ENV_APPS: Final = ("cloud", "home")
 
 
 # --------------------------------------------------------------------------- report model
@@ -167,7 +182,7 @@ class Report:
         data = self.to_dict(flags=flags)
         counts = data["counts"]
         lines = [
-            "# ZOGO start_and_check report",
+            "# ZOGO dev check report",
             "",
             f"Overall: **{data['overall']}** (PASS {counts['PASS']}, FAIL {counts['FAIL']}, "
             f"SKIP {counts['SKIP']}). Generated {data['generated_at']}.",
@@ -220,9 +235,22 @@ def parse_required_names(template_text: str) -> list[str]:
     return required
 
 
-def required_names(root: Path = ROOT, apps: Sequence[str] = DOMAIN_ENV_APPS) -> list[str]:
+def domain_apps(root: Path = ROOT) -> list[str]:
+    """Domain directories that ship an ``env.example`` (the unrendered ``_template`` is skipped)."""
+    domains = root / "domains"
+    if not domains.is_dir():
+        return []
+    return sorted(
+        d.name
+        for d in domains.iterdir()
+        if d.is_dir() and not d.name.startswith("_") and (d / "env.example").is_file()
+    )
+
+
+def required_names(root: Path = ROOT, apps: Sequence[str] | None = None) -> list[str]:
+    """Base names plus every ``Required`` name in ``domains/<app>/env.example``."""
     names = list(BASE_REQUIRED_NAMES)
-    for app in apps:
+    for app in domain_apps(root) if apps is None else apps:
         template = root / "domains" / app / "env.example"
         if template.is_file():
             names.extend(parse_required_names(template.read_text(encoding="utf-8")))
@@ -248,7 +276,7 @@ def missing_names_help(missing: Sequence[str]) -> str:
         + ". Templates: .env.example and domains/<app>/env.example. App role URLs follow the "
         "pooler convention <role>.<project-ref> as the user name; run "
         "`uv run python scripts/derive_role_urls.py` to print proposed URLs with a <password> "
-        "placeholder. Or re-run with --no-db."
+        "placeholder."
     )
 
 
@@ -266,6 +294,217 @@ def role_url_username_mismatches(environ: Mapping[str, str]) -> list[str]:
         if user != role and not user.startswith(f"{role}."):
             bad.append(name)
     return bad
+
+
+# ------------------------------------------------- local role URL derivation and connection test
+
+MIGRATION_URL_NAME: Final = "ZOGO_MIGRATION_DATABASE_URL"
+PLATFORM_ROLE: Final = "zogo_platform"
+CONNECT_TIMEOUT_SECONDS: Final = 5
+MAX_ERROR_CHARS: Final = 240
+QUOTE_CHARS: Final = "\"'"
+
+
+@dataclass(frozen=True)
+class RoleSpec:
+    """One database login role: its URL variable and the variable holding its password."""
+
+    role: str
+    url_variable: str
+    password_variable: str
+
+
+@dataclass(frozen=True)
+class Derivation:
+    """Result of ``derive_local_environment``. Holds NAMES in ``derived`` and ``problems`` text."""
+
+    env: dict[str, str]
+    derived: list[str]
+    problems: list[str]
+
+
+def role_specs(root: Path = ROOT, apps: Sequence[str] | None = None) -> list[RoleSpec]:
+    """``zogo_platform`` plus ``zogo_app_<app_id>`` for every discovered domain app.
+
+    The app id is the domain directory name with ``-`` turned into ``_`` (``status-desk`` gives
+    ``zogo_app_status_desk``, ``ZOGO_DATABASE_URL_STATUS_DESK``, ``ZOGO_DB_PASSWORD_STATUS_DESK``).
+    """
+    specs = [RoleSpec(PLATFORM_ROLE, "ZOGO_DATABASE_URL", "ZOGO_DB_PASSWORD_PLATFORM")]
+    for app in domain_apps(root) if apps is None else apps:
+        app_id = app.replace("-", "_")
+        upper = app_id.upper()
+        specs.append(
+            RoleSpec(
+                f"zogo_app_{app_id}", f"ZOGO_DATABASE_URL_{upper}", f"ZOGO_DB_PASSWORD_{upper}"
+            )
+        )
+    return specs
+
+
+def _has_wrapping(value: str) -> bool:
+    """True when a value has surrounding whitespace or a leading or trailing quote character."""
+    return value != value.strip() or value[:1] in QUOTE_CHARS or value[-1:] in QUOTE_CHARS
+
+
+def _url_user_and_password(url: str) -> tuple[str, str | None] | None:
+    """Percent-decoded ``(user, password)`` of a URL, or None when it cannot be parsed."""
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.exc import ArgumentError
+
+    try:
+        parsed = make_url(url.replace("postgres://", "postgresql://", 1))
+    except (ArgumentError, ValueError):
+        return None
+    return parsed.username or "", parsed.password
+
+
+def derive_local_environment(environ: Mapping[str, str], specs: Sequence[RoleSpec]) -> Derivation:
+    """Fill unset role URLs from the migration URL and check explicit ones (local/test only).
+
+    A role URL that is unset or blank is built from ``ZOGO_MIGRATION_DATABASE_URL`` (scheme, host,
+    port, database, query, pooler suffix convention) with the role name and the percent-encoded
+    ``ZOGO_DB_PASSWORD_*`` value. A URL that is set must name the expected role and carry the
+    same password as its ``ZOGO_DB_PASSWORD_*`` variable. Problems name variables only, never
+    values. Outside ``ZOGO_ENV`` local or test nothing is derived or checked, so production and
+    staging keep requiring explicit URLs.
+    """
+    from platform_core.db.migrations_support import derive_role_url
+    from sqlalchemy.exc import ArgumentError
+
+    env = dict(environ)
+    derived: list[str] = []
+    problems: list[str] = []
+    if gate_environment(environ) is not None:
+        return Derivation(env, derived, problems)
+    migration = environ.get(MIGRATION_URL_NAME, "")
+    migration_ok = bool(migration.strip())
+    if migration_ok and _has_wrapping(migration):
+        problems.append(f"{MIGRATION_URL_NAME} has surrounding quotes or whitespace; remove them")
+        migration_ok = False
+    for spec in specs:
+        password = environ.get(spec.password_variable, "")
+        password_ok = bool(password.strip())
+        if password_ok and _has_wrapping(password):
+            problems.append(
+                f"{spec.password_variable} has surrounding quotes or whitespace; remove them"
+            )
+            password_ok = False
+        raw = environ.get(spec.url_variable, "")
+        if not raw.strip():
+            if not migration_ok:
+                continue  # the missing-names preflight reports it
+            if not password_ok:
+                if not password.strip():
+                    problems.append(
+                        f"cannot derive {spec.url_variable}: {spec.password_variable} is not set"
+                    )
+                continue
+            try:
+                env[spec.url_variable] = derive_role_url(migration, spec.role, password)
+            except (ArgumentError, ValueError):
+                problems.append(
+                    f"cannot derive {spec.url_variable}: {MIGRATION_URL_NAME} is invalid"
+                )
+                continue
+            derived.append(spec.url_variable)
+            continue
+        if _has_wrapping(raw):
+            problems.append(
+                f"{spec.url_variable} has surrounding quotes or whitespace; remove them"
+            )
+            continue
+        credentials = _url_user_and_password(raw)
+        if credentials is None:
+            problems.append(f"{spec.url_variable} is not a valid database URL")
+            continue
+        user, url_password = credentials
+        if user != spec.role and not user.startswith(f"{spec.role}."):
+            problems.append(
+                f"user in {spec.url_variable} is not {spec.role} (or {spec.role}.<project-ref>); "
+                "remove the URL line to let dev.py derive it, or fix the user"
+            )
+        if password_ok and (url_password or "") != password:
+            problems.append(
+                f"password in {spec.url_variable} does not match {spec.password_variable}; "
+                "remove the URL line to let dev.py derive it, or make them equal"
+            )
+    return Derivation(env, derived, problems)
+
+
+def _scrub(message: str, secrets: Iterable[str]) -> str:
+    for secret in secrets:
+        if secret:
+            message = message.replace(secret, "[REDACTED]")
+    return message
+
+
+def describe_connect_error(error: BaseException, secrets: Iterable[str] = ()) -> str:
+    """``ErrorClass: first line of the server or driver message``. No URL, bounded length."""
+    cause = getattr(error, "orig", None)
+    source = cause if isinstance(cause, BaseException) else error
+    lines = str(source).strip().splitlines()
+    text = lines[0].strip() if lines else ""
+    text = _scrub(text, secrets)[:MAX_ERROR_CHARS]
+    return f"{type(source).__name__}: {text}" if text else type(source).__name__
+
+
+def connect_and_select(url: str, timeout: int = CONNECT_TIMEOUT_SECONDS) -> None:
+    """Open one connection, run ``SELECT 1`` and close it. Raises on any failure."""
+    from platform_core.db.engine import normalize_database_url
+    from sqlalchemy import create_engine, text
+    from sqlalchemy.pool import NullPool
+
+    engine = create_engine(
+        normalize_database_url(url, variable="role database URL"),
+        poolclass=NullPool,
+        connect_args={"connect_timeout": timeout},
+    )
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+    finally:
+        engine.dispose()
+
+
+def connection_preflight(
+    report: Report,
+    environ: Mapping[str, str],
+    specs: Sequence[RoleSpec],
+    connect: Callable[[str], None] = connect_and_select,
+) -> bool:
+    """Connect once per role URL (5 s timeout). PASS or FAIL per role name, never the URL."""
+    step = "preflight"
+    targets = [
+        (s, environ[s.url_variable].strip())
+        for s in specs
+        if environ.get(s.url_variable, "").strip()
+    ]
+
+    def attempt(target: tuple[RoleSpec, str]) -> str | None:
+        spec, url = target
+        secrets = [environ.get(spec.password_variable, "")]
+        parsed = _url_user_and_password(url)
+        if parsed and parsed[1]:
+            secrets.append(parsed[1])
+        try:
+            connect(url)
+        except Exception as error:  # noqa: BLE001  (any driver failure is a FAIL with its class)
+            return describe_connect_error(error, secrets)
+        return None
+
+    ok = True
+    if not targets:
+        return ok
+    with ThreadPoolExecutor(max_workers=len(targets)) as pool:
+        outcomes = list(pool.map(attempt, targets))
+    for (spec, _), failure in zip(targets, outcomes, strict=True):
+        name = f"database login {spec.role}"
+        if failure is None:
+            report.passed(step, name, "connected, SELECT 1 ok")
+        else:
+            report.failed(step, name, f"{spec.url_variable}: {failure}")
+            ok = False
+    return ok
 
 
 # --------------------------------------------------------------------------- processes
@@ -703,7 +942,7 @@ class Journey:
         key = f"chk-{uuid4().hex}"
         payload = {
             "mission_type": mission_type,
-            "objective": "start_and_check user journey",
+            "objective": "dev check user journey",
             "inputs": dict(self.mission_inputs),
         }
         created = http(
@@ -827,7 +1066,7 @@ class Journey:
                 "POST",
                 f"{self.base}/approvals/{approval_id}/decision",
                 headers={**bearer("bob"), "X-Zogo-App": app_id},
-                body={"decision": "approve", "rationale": "start_and_check role gate probe"},
+                body={"decision": "approve", "rationale": "dev check role gate probe"},
             )
             self.report.add(
                 self.step,
@@ -845,7 +1084,7 @@ class Journey:
             "POST",
             f"{self.base}/missions/{mission_id}/cancel",
             headers={**bearer("carol"), "X-Zogo-App": app_id},
-            body={"reason": "start_and_check foreign cancel probe"},
+            body={"reason": "dev check foreign cancel probe"},
         )
         self.report.add(
             self.step,
@@ -858,7 +1097,7 @@ class Journey:
         """Role gate that needs no pending approval: members are refused before any lookup."""
         seed = self.seed
         app_id = _first_common_app(seed)
-        body = {"decision": "approve", "rationale": "start_and_check role gate probe"}
+        body = {"decision": "approve", "rationale": "dev check role gate probe"}
         target = f"{self.base}/approvals/{uuid4()}/decision"
         bob = http("POST", target, headers={**bearer("bob"), "X-Zogo-App": app_id}, body=body)
         self.report.add(
@@ -878,7 +1117,7 @@ class Journey:
             "POST",
             f"{self.base}/missions/{uuid4()}/cancel",
             headers={**bearer("alice"), "X-Zogo-App": app_id},
-            body={"reason": "start_and_check unknown cancel probe"},
+            body={"reason": "dev check unknown cancel probe"},
         )
         self.report.add(
             self.step,
@@ -974,10 +1213,8 @@ def run_step(
     return False
 
 
-def preflight(
-    report: Report, environ: Mapping[str, str], *, no_db: bool, skip_frontend: bool
-) -> bool:
-    """Tool versions and env NAMES. Returns False when the run cannot proceed."""
+def preflight(report: Report, environ: Mapping[str, str], *, skip_frontend: bool) -> bool:
+    """Tool versions and env NAMES (never values). Returns False when the run cannot proceed."""
     step = "preflight"
     ok = True
     # requires-python is >=3.12 (pyproject.toml); uv enforces it before this script runs.
@@ -996,19 +1233,14 @@ def preflight(
             ok = False
         else:
             report.passed(step, tool, version)
-    if no_db:
-        report.skipped(
-            step, "database env variable names", "--no-db: database variables not required"
-        )
-        return ok
     names = required_names()
     present, missing = env_name_status(environ, names)
+    if present:
+        report.passed(step, "required env variable names present", ", ".join(present))
     if missing:
-        report.failed(step, "required env variable names", "missing: " + ", ".join(missing))
+        report.failed(step, "required env variable names missing", ", ".join(missing))
         print(missing_names_help(missing), file=sys.stderr)
         ok = False
-    else:
-        report.passed(step, "required env variable names", "present: " + ", ".join(present))
     bad = role_url_username_mismatches(environ)
     if bad:
         report.failed(
@@ -1021,7 +1253,7 @@ def preflight(
         ok = False
     elif not missing:
         report.passed(
-            step, "role URL user names", "match zogo_platform / zogo_app_cloud / zogo_app_home"
+            step, "role URL user names", "match " + " / ".join(ROLE_URL_VARIABLES.values())
         )
     _, no_password = env_name_status(environ, ROLE_PASSWORD_NAMES)
     if no_password:
@@ -1122,167 +1354,88 @@ def check_frontends(report: Report, env: Mapping[str, str]) -> None:
         )
 
 
-def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        description="Boot ZOGO locally, check it as a user, report, shut down."
-    )
-    parser.add_argument(
-        "--no-db", action="store_true", help="skip migrations, seed, worker and DB-backed checks"
-    )
-    parser.add_argument(
-        "--keep-running", action="store_true", help="leave services up after the checks"
-    )
-    parser.add_argument(
-        "--skip-frontend", action="store_true", help="do not start or check the Vite frontends"
-    )
-    parser.add_argument(
-        "--mission-type",
-        action="append",
-        default=[],
-        metavar="APP=NAME",
-        help="registered mission type to launch for APP (repeatable)",
-    )
-    parser.add_argument(
-        "--mission-inputs-json", default="{}", help="JSON object sent as mission inputs"
-    )
-    parser.add_argument(
-        "--mission-timeout", type=float, default=60.0, help="seconds to follow a mission"
-    )
-    parser.add_argument(
-        "--ready-timeout", type=float, default=90.0, help="seconds to wait for service readiness"
-    )
-    return parser.parse_args(argv)
+# --------------------------------------------------------------------------- pid file / stop
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    args = parse_args(argv)
-    from platform_core.config.dotenv import load_project_dotenv, warn_if_skip_ignored
-
-    warn_if_skip_ignored("start_and_check")
-    load_project_dotenv(ROOT)
-    secrets = collect_secrets(os.environ)
-    report = Report(secrets=secrets, live=True)
-    flags = {
-        "no_db": args.no_db,
-        "keep_running": args.keep_running,
-        "skip_frontend": args.skip_frontend,
+def pid_file_payload(processes: Iterable[tuple[str, int]]) -> dict[str, Any]:
+    """Content of ``build/dev/pids.json``: who ``start`` launched, so ``stop`` can find them."""
+    return {
+        "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "processes": [{"name": name, "pid": int(pid)} for name, pid in processes],
     }
+
+
+def parse_pid_file(text: str) -> list[tuple[str, int]]:
+    """Valid ``(name, pid)`` pairs from a pid file. Anything malformed is ignored."""
     try:
-        mission_types = parse_mission_types(args.mission_type)
-        raw_inputs = json.loads(args.mission_inputs_json)
-        if not isinstance(raw_inputs, dict):
-            raise ValueError("--mission-inputs-json must be a JSON object")
-    except ValueError as error:
-        print(f"argument error: {error}", file=sys.stderr)
-        return EXIT_PRECONDITION
-
-    gate = gate_environment(os.environ)
-    if gate:
-        report.failed("gate", "environment", gate)
-        _write_report(report, flags)
-        return EXIT_PRECONDITION
-    report.passed(
-        "gate",
-        "environment",
-        f"ZOGO_ENV={os.environ['ZOGO_ENV']}; ZOGO_AUTH_MODE forced to local_test for children",
-    )
-    if not preflight(report, os.environ, no_db=args.no_db, skip_frontend=args.skip_frontend):
-        _write_report(report, flags)
-        return EXIT_PRECONDITION
-    busy = [
-        p
-        for p in (API_PORT, *(() if args.skip_frontend else (CLOUD_PORT, HOME_PORT)))
-        if port_in_use(p)
-    ]
-    if busy:
-        report.failed(
-            "preflight",
-            "ports free",
-            "already in use: "
-            + ", ".join(map(str, busy))
-            + " (refusing to test a server this script did not start)",
-        )
-        _write_report(report, flags)
-        return EXIT_PRECONDITION
-    report.passed(
-        "preflight", "ports free", "8000" + ("" if args.skip_frontend else ", 5173, 5174")
-    )
-
-    env = child_environment(os.environ)
-    processes: list[ManagedProcess] = []
-
-    def shutdown() -> None:
-        for process in reversed(processes):
-            process.stop()
-        processes.clear()
-
-    if not args.keep_running:
-        atexit.register(shutdown)
-        signal.signal(signal.SIGTERM, lambda *_: sys.exit(EXIT_FAIL))
-
-    try:
-        run_checks(args, report, env, processes, secrets, mission_types, raw_inputs)
-    except KeyboardInterrupt:
-        report.failed("run", "interrupted", "Ctrl+C received; shutting down")
-    except Exception as error:  # noqa: BLE001  (report, then clean up)
-        report.failed("run", "unexpected error", type(error).__name__)
-    finally:
-        if args.keep_running:
-            for process in processes:
-                if process.proc is not None:
-                    print(
-                        f"left running: {process.name} pid={process.proc.pid} "
-                        f"log={process.log_path.relative_to(ROOT)}"
-                    )
-        else:
-            shutdown()
-    scan_logs(report, secrets)
-    return _write_report(report, flags)
+        data = json.loads(text)
+    except ValueError:
+        return []
+    entries = data.get("processes") if isinstance(data, dict) else None
+    result: list[tuple[str, int]] = []
+    if isinstance(entries, list):
+        for entry in entries:
+            if (
+                isinstance(entry, dict)
+                and isinstance(entry.get("name"), str)
+                and isinstance(entry.get("pid"), int)
+                and not isinstance(entry.get("pid"), bool)
+                and entry["pid"] > 0
+            ):
+                result.append((entry["name"], entry["pid"]))
+    return result
 
 
-def run_checks(
-    args: argparse.Namespace,
-    report: Report,
-    env: Mapping[str, str],
-    processes: list[ManagedProcess],
-    secrets: Mapping[str, str],
-    mission_types: Mapping[str, str],
-    mission_inputs: Mapping[str, object],
-) -> None:
-    py = sys.executable
-    if not args.no_db:
-        if not run_step(
-            report,
-            "database",
-            "alembic upgrade head",
-            [py, "-m", "alembic", "upgrade", "head"],
-            env,
-            BUILD_DIR / "alembic.log",
-            600,
-        ):
-            return
-        if not run_step(
-            report,
-            "database",
-            "idempotent seed",
-            [py, "-m", "zogo.scripts.seed"],
-            env,
-            BUILD_DIR / "seed.log",
-            300,
-        ):
-            return
-        run_step(
-            report,
-            "database",
-            "seed repeat is a no-op",
-            [py, "-m", "zogo.scripts.seed"],
-            env,
-            BUILD_DIR / "seed-repeat.log",
-            300,
+def stop_commands(pids: Iterable[int], *, windows: bool) -> list[list[str]]:
+    """Kill commands for a Windows stop. POSIX stops use ``os.killpg`` (no external command)."""
+    return [kill_tree_command(pid, windows=True) for pid in pids] if windows else []
+
+
+def kill_pid_tree(pid: int) -> None:
+    if sys.platform == "win32":
+        subprocess.run(  # noqa: S603
+            kill_tree_command(pid, windows=True),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=20,
+            check=False,
         )
     else:
-        report.skipped("database", "alembic upgrade head and seed", "--no-db")
+        try:
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
+        except ProcessLookupError:
+            pass
 
+
+def write_pid_file(processes: Sequence[ManagedProcess]) -> None:
+    pairs = [(p.name, p.proc.pid) for p in processes if p.proc is not None]
+    PID_FILE.parent.mkdir(parents=True, exist_ok=True)
+    PID_FILE.write_text(json.dumps(pid_file_payload(pairs), indent=2) + "\n", encoding="utf-8")
+
+
+def cmd_stop(_args: argparse.Namespace) -> int:
+    if not PID_FILE.is_file():
+        print("nothing to stop: build/dev/pids.json does not exist")
+        return EXIT_OK
+    entries = parse_pid_file(PID_FILE.read_text(encoding="utf-8"))
+    for name, pid in entries:
+        print(f"stopping {name} (pid {pid}) and its child processes")
+        try:
+            kill_pid_tree(pid)
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"  could not stop {name}: {type(error).__name__}", file=sys.stderr)
+    PID_FILE.unlink(missing_ok=True)
+    return EXIT_OK
+
+
+# --------------------------------------------------------------------------- stack lifecycle
+
+
+def launch_stack(
+    env: Mapping[str, str], processes: list[ManagedProcess], *, skip_frontend: bool
+) -> ManagedProcess:
+    """Start the API, the worker and (unless skipped) both Vite servers. Returns the API."""
+    py = sys.executable
     api = ManagedProcess(
         "api",
         [
@@ -1302,15 +1455,12 @@ def run_checks(
     )
     processes.append(api)
     api.start()
-    if not args.no_db:
-        worker = ManagedProcess(
-            "worker", [venv_script("zogo-mission-worker")], BUILD_DIR / "worker.log", ROOT, env
-        )
-        processes.append(worker)
-        worker.start()
-    else:
-        report.skipped("services", "mission worker", "--no-db")
-    if not args.skip_frontend:
+    worker = ManagedProcess(
+        "worker", [venv_script("zogo-mission-worker")], BUILD_DIR / "worker.log", ROOT, env
+    )
+    processes.append(worker)
+    worker.start()
+    if not skip_frontend:
         for label, package, port, app_id in (
             ("cloud-web", "@zogo/cloud-web", CLOUD_PORT, "cloud"),
             ("home-web", "@zogo/home-web", HOME_PORT, "home"),
@@ -1324,70 +1474,69 @@ def run_checks(
             )
             processes.append(frontend)
             frontend.start()
-    else:
-        report.skipped("frontend", "dev servers and Playwright", "--skip-frontend")
+    write_pid_file(processes)
+    return api
 
-    api_ready = wait_until(
+
+def await_stack(
+    report: Report,
+    processes: Sequence[ManagedProcess],
+    api: ManagedProcess,
+    *,
+    ready_timeout: float,
+    skip_frontend: bool,
+) -> bool:
+    """Bounded readiness waits. Returns True only when every started service is up."""
+    ok = True
+    if wait_until(
         lambda: http("GET", API_BASE + "/api/v1/health", timeout=3).status == 200,
-        timeout=args.ready_timeout,
+        timeout=ready_timeout,
         alive=api.alive,
-    )
-    if not api_ready:
-        reason = (
-            f"API did not answer /api/v1/health (alive={api.alive()}); "
-            "see build/start_and_check/api.log"
-        )
-        (report.skipped if args.no_db else report.failed)(
+    ):
+        report.passed("services", "api health", "GET /api/v1/health 200")
+    else:
+        report.failed(
             "services",
             "api health",
-            reason + (" (--no-db: API needs a database to start)" if args.no_db else ""),
+            f"no 200 from /api/v1/health within {ready_timeout:.0f}s (alive={api.alive()}); "
+            "see build/dev/api.log",
         )
+        return False
+    if wait_until(
+        lambda: http("GET", API_BASE + "/api/v1/ready", timeout=3).status == 200,
+        timeout=ready_timeout,
+        alive=api.alive,
+    ):
+        report.passed("services", "api ready", "GET /api/v1/ready 200")
     else:
-        report.passed("services", "api health", "GET /api/v1/health 200")
-        if wait_until(
-            lambda: http("GET", API_BASE + "/api/v1/ready", timeout=3).status == 200,
-            timeout=args.ready_timeout,
-            alive=api.alive,
-        ):
-            report.passed("services", "api ready", "GET /api/v1/ready 200")
-        elif args.no_db:
-            report.skipped("services", "api ready", "--no-db: readiness needs the database")
-        else:
-            report.failed("services", "api ready", "/api/v1/ready did not return 200 in time")
+        report.failed(
+            "services",
+            "api ready",
+            f"no 200 from /api/v1/ready within {ready_timeout:.0f}s; check the database and "
+            "migrations (see build/dev/api.log)",
+        )
+        ok = False
     for process in processes:
         if process.name == "worker":
-            (report.passed if process.alive() else report.failed)(
+            alive = process.alive()
+            (report.passed if alive else report.failed)(
                 "services",
                 "worker running",
-                "process alive after startup" if process.alive() else "exited; see worker.log",
+                "process alive after startup" if alive else "exited; see build/dev/worker.log",
             )
-    if api_ready and not args.no_db:
-        Journey(report, secrets, mission_types, mission_inputs, args.mission_timeout).run()
-    elif api_ready:
-        journey = Journey(report, secrets, mission_types, mission_inputs, args.mission_timeout)
-        journey.step = "journey"
-        journey.health_and_ready()
-        journey.unauthenticated()
-        report.skipped(
-            "journey",
-            "seed-user checks, mission journey, approvals",
-            "--no-db: requires seeded tenants",
-        )
-    else:
-        report.skipped("journey", "all user-journey checks", "API is not up")
-    if not args.skip_frontend:
-        ready = [
-            wait_until(_frontend_probe(port), timeout=args.ready_timeout, alive=_always_alive)
-            for port in (CLOUD_PORT, HOME_PORT)
-        ]
-        if all(ready):
-            check_frontends(report, env)
-        else:
-            report.failed(
-                "frontend",
-                "dev servers ready",
-                "a Vite server did not answer in time; see build/start_and_check/*-web.log",
-            )
+            ok = ok and alive
+    if not skip_frontend:
+        for label, port in (("cloud-web", CLOUD_PORT), ("home-web", HOME_PORT)):
+            if wait_until(_frontend_probe(port), timeout=ready_timeout, alive=_always_alive):
+                report.passed("services", f"{label} dev server", f"GET http://{API_HOST}:{port}/")
+            else:
+                report.failed(
+                    "services",
+                    f"{label} dev server",
+                    f"no answer in time; see build/dev/{label}.log",
+                )
+                ok = False
+    return ok
 
 
 def _always_alive() -> bool:
@@ -1402,8 +1551,9 @@ def _frontend_probe(port: int) -> Callable[[], bool]:
 
 
 def scan_logs(report: Report, secrets: Mapping[str, str]) -> None:
+    logs = sorted(BUILD_DIR.glob("*.log"))
     leaked: list[str] = []
-    for log in sorted(BUILD_DIR.glob("*.log")):
+    for log in logs:
         text = log.read_text(encoding="utf-8", errors="replace")
         leaked += [f"{log.name}:{name}" for name in scan_for_secrets(text, secrets)]
     if leaked:
@@ -1412,31 +1562,364 @@ def scan_logs(report: Report, secrets: Mapping[str, str]) -> None:
             "child logs contain no secret values",
             "found (names only): " + ", ".join(leaked),
         )
+    elif not logs:
+        report.skipped("logs", "child logs contain no secret values", "no build/dev/*.log files")
     else:
         report.passed(
             "logs",
             "child logs contain no secret values",
-            f"scanned build/start_and_check/*.log for {len(secrets)} values",
+            f"scanned {len(logs)} build/dev/*.log files for {len(secrets)} secret values",
         )
 
 
-def _write_report(report: Report, flags: Mapping[str, object]) -> int:
+def write_report(report: Report, flags: Mapping[str, object]) -> int:
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
-    (BUILD_DIR / "report.json").write_text(
+    (BUILD_DIR / "check-report.json").write_text(
         json.dumps(report.to_dict(flags=flags), indent=2) + "\n", encoding="utf-8"
     )
-    (BUILD_DIR / "report.md").write_text(report.to_markdown(flags=flags), encoding="utf-8")
+    (BUILD_DIR / "check-report.md").write_text(report.to_markdown(flags=flags), encoding="utf-8")
     counts = report.counts()
-    print("\n=== ZOGO start_and_check ===")
-    if not report.live:
-        for result in report.results:
-            print(f"[{result.status}] {result.step}: {result.name} - {result.reason}")
     print(
         f"\nPASS {counts['PASS']}  FAIL {counts['FAIL']}  SKIP {counts['SKIP']}  "
         f"-> {'FAIL' if report.exit_code else 'PASS'}"
     )
-    print("Report: build/start_and_check/report.md and report.json")
+    print("Report: build/dev/check-report.md and build/dev/check-report.json")
     return report.exit_code
+
+
+# --------------------------------------------------------------------------- commands
+
+
+@dataclass
+class Context:
+    """Loaded environment for commands that touch the database or start services."""
+
+    env: dict[str, str]
+    secrets: dict[str, str]
+    report: Report
+
+
+def prepare(*, skip_frontend: bool, check_ports: bool) -> Context | None:
+    """Load ``.env``, gate on ``ZOGO_ENV``, check variable NAMES. None means refuse (exit 2)."""
+    from platform_core.config.dotenv import load_project_dotenv, warn_if_skip_ignored
+
+    warn_if_skip_ignored("dev")
+    load_project_dotenv(ROOT)
+    secrets = collect_secrets(os.environ)
+    report = Report(secrets=secrets, live=True)
+    gate = gate_environment(os.environ)
+    if gate:
+        report.failed("gate", "environment", gate)
+        return None
+    report.passed(
+        "gate",
+        "environment",
+        f"ZOGO_ENV={os.environ['ZOGO_ENV']}; ZOGO_AUTH_MODE forced to local_test for children",
+    )
+    derivation = derive_local_environment(os.environ, role_specs())
+    report.secrets = secrets = collect_secrets(derivation.env)
+    for problem in derivation.problems:
+        report.failed("preflight", "role URL configuration", problem)
+    if derivation.problems:
+        return None
+    if derivation.derived:
+        report.passed(
+            "preflight",
+            "role URLs derived for local dev",
+            f"from {MIGRATION_URL_NAME} and ZOGO_DB_PASSWORD_*: " + ", ".join(derivation.derived),
+        )
+    env = derivation.env
+    if not preflight(report, env, skip_frontend=skip_frontend):
+        return None
+    if check_ports:
+        ports = (API_PORT, *(() if skip_frontend else (CLOUD_PORT, HOME_PORT)))
+        busy = [p for p in ports if port_in_use(p)]
+        if busy:
+            report.failed(
+                "preflight",
+                "ports free",
+                "already in use: "
+                + ", ".join(map(str, busy))
+                + " (run `dev.py stop`, or free the port; refusing to test a server this script "
+                "did not start)",
+            )
+            return None
+        report.passed("preflight", "ports free", ", ".join(map(str, ports)))
+    return Context(child_environment(env), secrets, report)
+
+
+def cmd_setup(_args: argparse.Namespace) -> int:
+    """``uv sync --all-packages`` then ``pnpm install``. Needs no .env and no database."""
+    report = Report(live=True)
+    env = dict(os.environ)
+    env.pop("ZOGO_SKIP_DOTENV", None)
+    pnpm = shutil.which("pnpm") or "pnpm"
+    ok = run_step(
+        report,
+        "setup",
+        "uv sync --all-packages",
+        [shutil.which("uv") or "uv", "sync", "--all-packages"],
+        env,
+        BUILD_DIR / "setup-uv.log",
+        1200,
+    ) and run_step(
+        report,
+        "setup",
+        "pnpm install",
+        [pnpm, "install"],
+        env,
+        BUILD_DIR / "setup-pnpm.log",
+        1200,
+    )
+    print("\nsetup", "finished" if ok else "FAILED")
+    if ok:
+        print("Next: copy .env.example to .env and fill it in, then `dev.py migrate`, `seed`.")
+    return EXIT_OK if ok else EXIT_FAIL
+
+
+def _database_command(name: str, step: str, argv: list[str], log_name: str) -> int:
+    context = prepare(skip_frontend=True, check_ports=False)
+    if context is None:
+        return EXIT_PRECONDITION
+    ok = run_step(context.report, step, name, argv, context.env, BUILD_DIR / log_name, 600)
+    return EXIT_OK if ok else EXIT_FAIL
+
+
+def migration_steps(
+    root: Path = ROOT, python: str | None = None
+) -> list[tuple[str, list[str], str]]:
+    """``(name, argv, log file)`` per Alembic tree, root first.
+
+    Each domain that ships ``domains/<app>/alembic.ini`` (for example Status Desk) follows in
+    name order: its tree needs the platform objects the root tree creates. Every step runs with
+    the same environment, so each connects with ``ZOGO_MIGRATION_DATABASE_URL``.
+    """
+    exe = python or sys.executable
+    steps = [("alembic upgrade head", [exe, "-m", "alembic", "upgrade", "head"], "alembic.log")]
+    domains = root / "domains"
+    if domains.is_dir():
+        for ini in sorted(domains.glob("*/alembic.ini")):
+            app = ini.parent.name
+            if app.startswith("_"):
+                continue
+            relative = ini.relative_to(root).as_posix()
+            steps.append(
+                (
+                    f"alembic upgrade head ({app})",
+                    [exe, "-m", "alembic", "-c", relative, "upgrade", "head"],
+                    f"alembic-{app}.log",
+                )
+            )
+    return steps
+
+
+def cmd_migrate(_args: argparse.Namespace) -> int:
+    context = prepare(skip_frontend=True, check_ports=False)
+    if context is None:
+        return EXIT_PRECONDITION
+    for name, argv, log_name in migration_steps():
+        log = BUILD_DIR / log_name
+        if not run_step(context.report, "database", name, argv, context.env, log, 600):
+            return EXIT_FAIL
+        for line in password_summary(log):
+            print(line)
+    return EXIT_OK
+
+
+def password_summary(log: Path) -> list[str]:
+    """Role-password lines Alembic wrote to its log (role names only, never values)."""
+    try:
+        text = log.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    return [
+        f"  {line.strip()}"
+        for line in text.splitlines()
+        if "login password applied" in line or "no role password" in line
+    ]
+
+
+def cmd_seed(_args: argparse.Namespace) -> int:
+    return _database_command(
+        "idempotent seed", "database", [sys.executable, "-m", "zogo.scripts.seed"], "seed.log"
+    )
+
+
+def _install_cleanup(processes: list[ManagedProcess]) -> Callable[[], None]:
+    def shutdown() -> None:
+        for process in reversed(processes):
+            process.stop()
+        processes.clear()
+        PID_FILE.unlink(missing_ok=True)
+
+    atexit.register(shutdown)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(EXIT_FAIL))
+    return shutdown
+
+
+def cmd_start(args: argparse.Namespace) -> int:
+    context = prepare(skip_frontend=args.skip_frontend, check_ports=True)
+    if context is None:
+        return EXIT_PRECONDITION
+    if not connection_preflight(context.report, context.env, role_specs()):
+        print("a database role cannot log in; nothing was started", file=sys.stderr)
+        return EXIT_PRECONDITION
+    processes: list[ManagedProcess] = []
+    shutdown = _install_cleanup(processes)
+    exit_code = EXIT_OK
+    try:
+        api = launch_stack(context.env, processes, skip_frontend=args.skip_frontend)
+        if not await_stack(
+            context.report,
+            processes,
+            api,
+            ready_timeout=args.ready_timeout,
+            skip_frontend=args.skip_frontend,
+        ):
+            print("stack did not come up; shutting down", file=sys.stderr)
+            return EXIT_FAIL
+        print(f"\nAPI        {API_BASE}/api/v1  (docs: {API_BASE}/docs)")
+        if not args.skip_frontend:
+            print(f"cloud-web  http://{API_HOST}:{CLOUD_PORT}")
+            print(f"home-web   http://{API_HOST}:{HOME_PORT}")
+        print("Logs: build/dev/*.log. Press Ctrl+C to stop everything.")
+        while True:
+            time.sleep(1.0)
+            dead = [p.name for p in processes if not p.alive()]
+            if dead:
+                print(f"{', '.join(dead)} exited; stopping the stack", file=sys.stderr)
+                exit_code = EXIT_FAIL
+                break
+    except KeyboardInterrupt:
+        print("\nCtrl+C received; stopping the stack")
+    finally:
+        shutdown()
+    return exit_code
+
+
+def cmd_check(args: argparse.Namespace) -> int:
+    try:
+        mission_types = parse_mission_types(args.mission_type)
+        raw_inputs = json.loads(args.mission_inputs_json)
+        if not isinstance(raw_inputs, dict):
+            raise ValueError("--mission-inputs-json must be a JSON object")
+    except ValueError as error:
+        print(f"argument error: {error}", file=sys.stderr)
+        return EXIT_PRECONDITION
+    context = prepare(skip_frontend=args.skip_frontend, check_ports=args.boot)
+    flags = {"boot": args.boot, "skip_frontend": args.skip_frontend}
+    if context is None:
+        return EXIT_PRECONDITION
+    report = context.report
+    if args.boot and not connection_preflight(report, context.env, role_specs()):
+        print("a database role cannot log in; nothing was started", file=sys.stderr)
+        return EXIT_PRECONDITION
+    processes: list[ManagedProcess] = []
+    shutdown = _install_cleanup(processes) if args.boot else None
+    try:
+        if args.boot:
+            api = launch_stack(context.env, processes, skip_frontend=args.skip_frontend)
+            up = await_stack(
+                report,
+                processes,
+                api,
+                ready_timeout=args.ready_timeout,
+                skip_frontend=args.skip_frontend,
+            )
+        else:
+            up = wait_until(
+                lambda: http("GET", API_BASE + "/api/v1/health", timeout=3).status == 200,
+                timeout=5,
+                alive=_always_alive,
+            )
+            if up:
+                report.passed("services", "api reachable", f"GET {API_BASE}/api/v1/health 200")
+                report.skipped(
+                    "services",
+                    "worker running",
+                    "only verified with --boot; this run did not start the worker",
+                )
+            else:
+                report.failed(
+                    "services",
+                    "api reachable",
+                    f"nothing answered at {API_BASE}; run `dev.py start` first or use --boot",
+                )
+        if up:
+            Journey(report, context.secrets, mission_types, raw_inputs, args.mission_timeout).run()
+        else:
+            report.skipped("journey", "all user-journey checks", "API is not up")
+        if args.skip_frontend:
+            report.skipped("frontend", "dev servers and Playwright", "--skip-frontend")
+        elif all(
+            wait_until(_frontend_probe(port), timeout=5, alive=_always_alive)
+            for port in (CLOUD_PORT, HOME_PORT)
+        ):
+            check_frontends(report, context.env)
+        else:
+            report.failed(
+                "frontend",
+                "dev servers reachable",
+                f"nothing answered on {CLOUD_PORT}/{HOME_PORT}; run `dev.py start` or --boot",
+            )
+    except KeyboardInterrupt:
+        report.failed("run", "interrupted", "Ctrl+C received; shutting down")
+    except Exception as error:  # noqa: BLE001  (report, then clean up)
+        report.failed("run", "unexpected error", type(error).__name__)
+    finally:
+        if shutdown is not None:
+            shutdown()
+    scan_logs(report, context.secrets)
+    return write_report(report, flags)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="dev.py",
+        description="Local ZOGO workflow (no Docker). Refuses unless ZOGO_ENV is local or test.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    sub.add_parser("setup", help="uv sync --all-packages, then pnpm install").set_defaults(
+        func=cmd_setup
+    )
+    sub.add_parser("migrate", help="alembic upgrade head").set_defaults(func=cmd_migrate)
+    sub.add_parser("seed", help="idempotent seed of the demo tenants").set_defaults(func=cmd_seed)
+    start = sub.add_parser(
+        "start", help="run API, worker and both Vite apps; Ctrl+C stops the process tree"
+    )
+    start.add_argument("--skip-frontend", action="store_true", help="API and worker only")
+    start.add_argument("--ready-timeout", type=float, default=90.0, help="seconds per service")
+    start.set_defaults(func=cmd_start)
+    check = sub.add_parser(
+        "check", help="user-view smoke checks against the running stack; writes check-report"
+    )
+    check.add_argument("--boot", action="store_true", help="start the stack, check, stop it")
+    check.add_argument("--skip-frontend", action="store_true", help="skip Vite and Playwright")
+    check.add_argument(
+        "--mission-type",
+        action="append",
+        default=[],
+        metavar="APP=NAME",
+        help="registered mission type to launch for APP (repeatable)",
+    )
+    check.add_argument(
+        "--mission-inputs-json", default="{}", help="JSON object sent as mission inputs"
+    )
+    check.add_argument(
+        "--mission-timeout", type=float, default=60.0, help="seconds to follow a mission"
+    )
+    check.add_argument("--ready-timeout", type=float, default=90.0, help="with --boot only")
+    check.set_defaults(func=cmd_check)
+    sub.add_parser("stop", help="kill the process trees recorded by `start`").set_defaults(
+        func=cmd_stop
+    )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    code: int = args.func(args)
+    return code
 
 
 if __name__ == "__main__":

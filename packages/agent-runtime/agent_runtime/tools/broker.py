@@ -171,7 +171,8 @@ class ToolBroker:
             "redacted_input_summary": summary,
             "result_ref": result_ref,
             "status": status,
-            "error_code": error_code or ("tool_execution_failed" if status in {"denied", "failed"} else None),
+            "error_code": error_code
+            or ("tool_execution_failed" if status in {"denied", "failed"} else None),
             "duration_ms": 0,
             "agent_run_id": None,
             "correlation_id": self.ctx.correlation_id,
@@ -191,7 +192,9 @@ class ToolBroker:
             return await self._call_unlocked(name, version, args)
 
     async def deny_unlisted(self, name: str, args: dict[str, object]) -> BrokerResult:
-        self._record(name=name, version="", args=args, status="denied", error_code="tool_not_permitted")
+        self._record(
+            name=name, version="", args=args, status="denied", error_code="tool_not_permitted"
+        )
         limit = 3
         if self.settings is not None:
             limit = getattr(self.settings, "agent_max_denied_tool_calls", limit)
@@ -199,10 +202,18 @@ class ToolBroker:
             return BrokerResult("error", {"error": "agent_tool_denied_limit"})
         return BrokerResult("error", {"error": "tool_not_permitted"})
 
-    async def _call_unlocked(self, name: str, version: str, args: dict[str, object]) -> BrokerResult:
+    async def _call_unlocked(
+        self, name: str, version: str, args: dict[str, object]
+    ) -> BrokerResult:
         resolved = self._resolve(name, version)
         if not self._allowlist_contains(name, version) or resolved is None:
-            self._record(name=name, version=version, args=args, status="denied", error_code="tool_not_permitted")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="denied",
+                error_code="tool_not_permitted",
+            )
             if self.denied_limit_reached():
                 return BrokerResult("error", {"error": "agent_tool_denied_limit"})
             if hasattr(self.events, "append"):
@@ -210,7 +221,13 @@ class ToolBroker:
             return BrokerResult("error", {"error": "tool_not_permitted"})
         registration, adapter = resolved
         if hasattr(self.registry, "is_disabled") and self.registry.is_disabled(name, version):
-            self._record(name=name, version=version, args=args, status="denied", error_code="tool_disabled_selfcheck")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="denied",
+                error_code="tool_disabled_selfcheck",
+            )
             if self.denied_limit_reached():
                 return BrokerResult("error", {"error": "agent_tool_denied_limit"})
             return BrokerResult("error", {"error": "tool_disabled_selfcheck"})
@@ -219,7 +236,13 @@ class ToolBroker:
         scope = set(getattr(self.cfg, "permission_scope", frozenset()))
         granted = set(self.ctx.granted_permissions)
         if not set(permissions).issubset(scope) or not set(permissions).issubset(granted):
-            self._record(name=name, version=version, args=args, status="denied", error_code="tool_not_permitted")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="denied",
+                error_code="tool_not_permitted",
+            )
             if self.denied_limit_reached():
                 return BrokerResult("error", {"error": "agent_tool_denied_limit"})
             return BrokerResult("error", {"error": "tool_not_permitted"})
@@ -227,13 +250,31 @@ class ToolBroker:
         try:
             serialized_args = json.dumps(args, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError):
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_input_invalid")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_input_invalid",
+            )
             return BrokerResult("error", {"error": "tool_input_invalid"})
         if len(serialized_args.encode("utf-8")) > 65536:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_input_invalid")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_input_invalid",
+            )
             return BrokerResult("error", {"error": "tool_input_invalid"})
         if not self._validates_input_schema(registration, args):
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_input_invalid")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_input_invalid",
+            )
             return BrokerResult("error", {"error": "tool_input_invalid"})
         for scope_key, scope_value in (
             ("tenant_id", str(self.ctx.tenant_id)),
@@ -241,7 +282,13 @@ class ToolBroker:
             ("mission_id", str(self.ctx.mission_id)),
         ):
             if scope_key in args and str(args[scope_key]) != scope_value:
-                self._record(name=name, version=version, args=args, status="denied", error_code="tool_scope_violation")
+                self._record(
+                    name=name,
+                    version=version,
+                    args=args,
+                    status="denied",
+                    error_code="tool_scope_violation",
+                )
                 return BrokerResult("error", {"error": "tool_scope_violation"})
 
         sensitivity = str(getattr(registration, "sensitivity", ""))
@@ -249,7 +296,13 @@ class ToolBroker:
         write_capable = "read" not in sensitivity
         if write_capable or approval_mandatory:
             if self._contains_float(args):
-                self._record(name=name, version=version, args=args, status="failed", error_code="tool_input_invalid")
+                self._record(
+                    name=name,
+                    version=version,
+                    args=args,
+                    status="failed",
+                    error_code="tool_input_invalid",
+                )
                 return BrokerResult("error", {"error": "tool_input_invalid"})
             action = ProposedAction(
                 operation_index=len(self._proposals),
@@ -268,7 +321,9 @@ class ToolBroker:
                 error_code=None,
                 result_ref=action.model_dump(mode="json"),
             )
-            return BrokerResult("proposed", {"status": "proposed", "operation_index": action.operation_index})
+            return BrokerResult(
+                "proposed", {"status": "proposed", "operation_index": action.operation_index}
+            )
 
         if self.policy is not None:
             authorize = getattr(self.policy, "authorize", None)
@@ -294,13 +349,25 @@ class ToolBroker:
                 if isinstance(value, dict):
                     value = value.get("decision")
                 if value != "allow":
-                    self._record(name=name, version=version, args=args, status="denied", error_code="tool_policy_denied")
+                    self._record(
+                        name=name,
+                        version=version,
+                        args=args,
+                        status="denied",
+                        error_code="tool_policy_denied",
+                    )
                     if self.denied_limit_reached():
                         return BrokerResult("error", {"error": "agent_tool_denied_limit"})
                     return BrokerResult("error", {"error": "tool_policy_denied"})
 
         if adapter is None:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_execution_failed")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_execution_failed",
+            )
             return BrokerResult("error", {"error": "tool_execution_failed"})
 
         fenced_factory = None
@@ -327,32 +394,75 @@ class ToolBroker:
         if registration_timeout is not None:
             timeout = min(timeout, registration_timeout)
         try:
-            result = await asyncio.wait_for(adapter.execute(context, args), timeout=max(0.001, float(timeout)))
-        except asyncio.TimeoutError:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_timeout")
+            result = await asyncio.wait_for(
+                adapter.execute(context, args), timeout=max(0.001, float(timeout))
+            )
+        except TimeoutError:
+            self._record(
+                name=name, version=version, args=args, status="failed", error_code="tool_timeout"
+            )
             return BrokerResult("error", {"error": "tool_timeout"})
         except DefinitiveAdapterError:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_execution_failed")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_execution_failed",
+            )
             return BrokerResult("error", {"error": "tool_execution_failed"})
         except Exception:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_execution_failed")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_execution_failed",
+            )
             return BrokerResult("error", {"error": "tool_execution_failed"})
 
         if not isinstance(result, ToolResult) or result.outcome != ToolOutcome.COMPLETED:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_execution_failed")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_execution_failed",
+            )
             return BrokerResult("error", {"error": "tool_execution_failed"})
         try:
-            serialized = json.dumps(result.output or {}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            serialized = json.dumps(
+                result.output or {}, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            )
         except (TypeError, ValueError):
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_output_invalid")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_output_invalid",
+            )
             return BrokerResult("error", {"error": "tool_output_invalid"})
         max_output = 65536
         if self.settings is not None:
             max_output = getattr(self.settings, "tool_max_output_bytes", max_output)
         if len(serialized.encode("utf-8")) > max_output:
-            self._record(name=name, version=version, args=args, status="failed", error_code="tool_output_too_large")
+            self._record(
+                name=name,
+                version=version,
+                args=args,
+                status="failed",
+                error_code="tool_output_too_large",
+            )
             return BrokerResult("error", {"error": "tool_output_too_large"})
-        self._record(name=name, version=version, args=args, status="succeeded", error_code=None, result_ref=result.output)
+        self._record(
+            name=name,
+            version=version,
+            args=args,
+            status="succeeded",
+            error_code=None,
+            result_ref=result.output,
+        )
         return BrokerResult("ok", result.output or {})
 
     def proposals(self) -> tuple[ProposedAction, ...]:

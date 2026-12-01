@@ -34,7 +34,9 @@ def validate_scan(
         raise ValueError("scan_format_unsupported")
     if not isinstance(payload, dict):
         raise ValueError("scan_import_invalid")
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
     if len(raw) > max_bytes:
         raise ValueError("scan_import_invalid")
     try:

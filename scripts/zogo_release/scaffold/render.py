@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
-
 
 APP_ID_RE = re.compile(r"^[a-z][a-z0-9_]{2,31}$")
 

@@ -1,13 +1,19 @@
-from mission_core.domain.models import Sensitivity, ToolRegistration
-from agent_runtime.tools.invoker_ports import ToolContext, ToolResult, ToolOutcome
 import hashlib
+
+from agent_runtime.tools.invoker_ports import ToolContext, ToolOutcome, ToolResult
+from mission_core.domain.models import Sensitivity, ToolRegistration
 
 
 def status_desk_notice_publish_registration() -> ToolRegistration:
     return ToolRegistration(
         name="status_desk_notice_publish",
         version="1",
-        input_schema={"type": "object", "properties": {"body": {"type": "string"}, "idempotency_key": {"type": "string"}}, "required": ["body", "idempotency_key"], "additionalProperties": False},
+        input_schema={
+            "type": "object",
+            "properties": {"body": {"type": "string"}, "idempotency_key": {"type": "string"}},
+            "required": ["body", "idempotency_key"],
+            "additionalProperties": False,
+        },
         output_schema={"type": "object", "additionalProperties": True},
         permissions=frozenset({"status_desk.notice.publish"}),
         sensitivity=Sensitivity.WRITE,

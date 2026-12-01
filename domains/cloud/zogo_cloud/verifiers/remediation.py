@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from . import VerificationResult, cld_issue_present, cld_patch_stored
+from . import VerificationResult
 
 
-def cld_fresh_snapshot(new_as_of: datetime | None, remediation_created_at: datetime) -> VerificationResult:
+def cld_fresh_snapshot(
+    new_as_of: datetime | None, remediation_created_at: datetime
+) -> VerificationResult:
     if new_as_of is None:
         return VerificationResult("cld.fresh_snapshot", "skipped", "fresh_snapshot_unavailable")
     if new_as_of <= remediation_created_at:

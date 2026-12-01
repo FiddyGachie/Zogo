@@ -1,6 +1,7 @@
 # Deployment Guide (Provider-Neutral)
 
 ## Required deployables
+
 1. Cloud frontend.
 2. Home frontend.
 3. FastAPI service.
@@ -10,7 +11,9 @@
 7. Optional OTLP collector / Grafana Cloud.
 
 ## Hosting selection checklist
+
 Before selecting a free/low-cost provider, verify:
+
 - Current free-tier eligibility and quotas.
 - Service sleep/scale-to-zero behavior.
 - Whether a continuously running worker is supported.
@@ -23,6 +26,7 @@ Before selecting a free/low-cost provider, verify:
 Do not assume a provider's free plan supports durable workers or production availability. Record selected provider, plan, quotas and review date in `docs/hosting-matrix.md`.
 
 ## Environment separation
+
 Use distinct environment variables and credentials for Cloud and Home. Never share broad integration tokens. Keep secrets out of repository files. Use separate storage buckets/prefixes and database projects or roles.
 
 ## Authentication and app registration
@@ -79,6 +83,7 @@ Cloud does not execute scanners. GitHub remains fixture/stub-only until a dated 
 is recorded in `docs/compatibility.md`.
 
 ## Deployment order
+
 1. Provision database and storage.
 2. Apply migrations.
 3. Deploy API and worker.
@@ -90,3 +95,59 @@ is recorded in `docs/compatibility.md`.
 Provider quotas, pricing and free-tier availability remain unverified. Review
 [`hosting-matrix.md`](./hosting-matrix.md) and record live provider evidence before selecting a
 production plan.
+
+## Running the processes in staging and production
+
+`scripts/dev.py` is a local tool. It refuses to run unless `ZOGO_ENV` is `local` or `test` and
+forces `ZOGO_AUTH_MODE=local_test`, so it must never be used to start a hosted environment. Hosted
+processes are started directly by the host's process manager from the same Python environment
+(`uv sync --frozen --all-packages` in the build step).
+
+### API (one process)
+
+```text
+uvicorn zogo_api.main:create_app_from_env --factory --host 0.0.0.0 --port $PORT
+```
+
+Set `ZOGO_ENV=staging` or `production` and `ZOGO_AUTH_MODE=oidc`. With `oidc` the API validates
+bearer tokens against the issuer's keys and has no local test-token path. Required per process:
+
+| Process       | Variable names                                                                                                                                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API           | `ZOGO_ENV`, `ZOGO_AUTH_MODE`, `ZOGO_OIDC_ISSUER`, `ZOGO_OIDC_AUDIENCE`, `ZOGO_OIDC_JWKS_URL`, `ZOGO_DATABASE_URL` (platform role), `ZOGO_DATABASE_URL_CLOUD`, `ZOGO_DATABASE_URL_HOME`, storage endpoint, bucket and per-app storage keys from `domains/<app>/env.example`, model profile and provider key names from `.env.example` |
+| Worker        | The same database, storage and model names as the API. It serves no HTTP and needs no OIDC variables.                                                                                                                                                                                                                                |
+| Migration job | `ZOGO_ENV`, `ZOGO_MIGRATION_DATABASE_URL` only. Run `alembic upgrade head` once per release, before the API and worker start.                                                                                                                                                                                                        |
+
+`ZOGO_ENV` must match the environment. The seed command exits non-zero in `staging` and
+`production`; demo tenants are created only with the provisioning procedure in the reuse
+documentation, never by `dev.py seed`.
+
+### Mission worker (one process, always running)
+
+```text
+zogo-mission-worker
+```
+
+It claims work with a lease and heartbeat (`ZOGO_WORKER_LEASE_SECONDS`,
+`ZOGO_WORKER_POLL_INTERVAL_SECONDS`). Confirm the host supports a continuously running process
+before choosing it; see `docs/hosting-matrix.md`.
+
+### Frontends (static builds)
+
+```text
+pnpm install --frozen-lockfile
+pnpm --filter @zogo/cloud-web build     # output: apps/cloud-web/dist
+pnpm --filter @zogo/home-web build      # output: apps/home-web/dist
+```
+
+`pnpm build` at the repository root builds every workspace package. Build one app per deployment
+with its own `VITE_*` values from `apps/<app>/.env.example`. `VITE_*` values are public: they hold
+the API base URL and the app ID, never a credential. Do not set `VITE_ZOGO_AUTH_MODE=local-test`
+in a hosted build.
+
+### Secrets
+
+Database URLs, storage keys, model provider keys and the Cloud HMAC key come from the host's
+secret store and are injected as environment variables at process start. They are never committed,
+never passed through `VITE_*` variables and never printed by the application, `dev.py` or CI. Rotate
+a secret by updating the store and restarting the process.

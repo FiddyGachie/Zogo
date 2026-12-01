@@ -16,7 +16,9 @@ from zogo_cloud.store import CloudStore, FindingRecord
 from zogo_observability.redaction import Redactor
 
 
-def _repository(provider_id: str = "local_fixture", criticality: str = "medium") -> dict[str, object]:
+def _repository(
+    provider_id: str = "local_fixture", criticality: str = "medium"
+) -> dict[str, object]:
     return {
         "provider_id": provider_id,
         "full_name": "demo/project",
@@ -67,9 +69,7 @@ def test_scan_import_redacts_registered_secret_before_persistence() -> None:
         "sarif",
         {
             "version": "2.1.0",
-            "runs": [
-                {"results": [{"message": {"text": f"reported value {canary_value}"}}]}
-            ],
+            "runs": [{"results": [{"message": {"text": f"reported value {canary_value}"}}]}],
         },
         "issuer",
         "subject",
@@ -140,9 +140,7 @@ def test_remediation_route_returns_503_without_policy_and_verification() -> None
         "requester",
     )
     request = SimpleNamespace(
-        app=SimpleNamespace(
-            state=SimpleNamespace(module_stores={"cloud": {"cloud_routes": store}})
-        )
+        app=SimpleNamespace(state=SimpleNamespace(module_stores={"cloud": {"cloud_routes": store}}))
     )
     context = RequestContext(
         subject="admin",

@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +15,7 @@ def main() -> int:
     del args.target
     print("DB_RESTORE_REHEARSAL_NOT_RUN")
     report = {
-        "run_at": datetime.now(timezone.utc).isoformat(),
+        "run_at": datetime.now(UTC).isoformat(),
         "source_row_counts": {},
         "target_row_counts": {},
         "result": "not_run",

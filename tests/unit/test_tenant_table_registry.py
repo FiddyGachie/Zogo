@@ -14,6 +14,7 @@ from platform_core.repositories import tables
 from tests.tenant_registry import (
     NEGATIVE_TESTS,
     ROOT,
+    STATUS_DESK_VERSIONS,
     check_registered_tests,
     describe_missing,
     find_unregistered,
@@ -21,6 +22,13 @@ from tests.tenant_registry import (
 )
 
 VERSIONS = ROOT / "migrations" / "versions"
+
+
+def _migrated() -> frozenset[str]:
+    """Root tree plus the Status Desk tree (its own Alembic tree, run after the root one)."""
+    return tenant_tables_from_migrations(VERSIONS) | tenant_tables_from_migrations(
+        STATUS_DESK_VERSIONS
+    )
 
 
 def _core_tenant_tables() -> frozenset[str]:
@@ -36,7 +44,7 @@ def test_migration_scan_finds_the_platform_tenant_tables() -> None:
 
 
 def test_every_migrated_tenant_table_has_a_registered_negative_test() -> None:
-    missing = find_unregistered(tenant_tables_from_migrations(VERSIONS), NEGATIVE_TESTS)
+    missing = find_unregistered(_migrated(), NEGATIVE_TESTS)
     assert not missing, describe_missing(missing)
 
 
@@ -44,11 +52,16 @@ def test_core_metadata_tenant_tables_are_registered_and_migrated() -> None:
     core = _core_tenant_tables()
     missing = find_unregistered(core, NEGATIVE_TESTS)
     assert not missing, describe_missing(missing)
-    assert core <= tenant_tables_from_migrations(VERSIONS), "Core table not in a migration"
+    assert core <= _migrated(), "Core table not in a migration"
+
+
+def test_status_desk_tables_are_found_in_their_own_tree() -> None:
+    found = tenant_tables_from_migrations(STATUS_DESK_VERSIONS)
+    assert found == {"app_status_desk.component", "app_status_desk.notice"}
 
 
 def test_registry_has_no_stale_entries() -> None:
-    stale = sorted(set(NEGATIVE_TESTS) - tenant_tables_from_migrations(VERSIONS))
+    stale = sorted(set(NEGATIVE_TESTS) - _migrated())
     assert not stale, f"registered tables that have no tenant_id column in a migration: {stale}"
 
 

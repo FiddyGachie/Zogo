@@ -1,1 +1,0 @@
-"""ZOGO workspace namespace package."""

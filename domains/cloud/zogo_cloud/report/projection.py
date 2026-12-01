@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -36,7 +35,9 @@ def build_risk_report(
     for item in items:
         evidence_ids = item.get("evidence_ids")
         if not evidence_ids:
-            raise FindingWithoutEvidenceError("Finding, edge, risk item or scenario without evidence")
+            raise FindingWithoutEvidenceError(
+                "Finding, edge, risk item or scenario without evidence"
+            )
     return RiskReport(
         assessment_id=assessment_id,
         commit_sha=commit_sha,

@@ -22,7 +22,6 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
-from platform_core.db.migrations_support import apply_role_passwords
 
 revision: str = "platform_0001"
 down_revision: str | None = None
@@ -378,16 +377,13 @@ def _split(sql: str) -> list[str]:
 
 def upgrade() -> None:
     context = op.get_context()
-    attrs = context.config.attributes if context.config is not None else {}
 
     _run(_CREATE_ROLES)
     _run(_GRANT_SET)
 
-    passwords: dict[str, str] = attrs.get("zogo_role_passwords", {})
+    # Role passwords are applied by migrations/env.py after every online run (also at head).
     if context.as_sql:
         op.execute(sa.text("-- role passwords are applied only by an online upgrade"))
-    elif passwords:
-        apply_role_passwords(op.get_bind(), passwords)
 
     _run(_SCHEMAS)
     _run(_TABLES)

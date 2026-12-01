@@ -6,7 +6,6 @@ import time
 from dataclasses import dataclass
 from typing import Literal
 
-
 BudgetKind = Literal[
     "wall_time",
     "steps",

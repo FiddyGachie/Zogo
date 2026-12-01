@@ -15,6 +15,7 @@ class AgentRegistry:
             raise ValueError("agent registry is frozen")
         serialized = definition.model_dump(mode="json")
         forbidden = {"secret", "password", "token", "api_key"}
+
         def contains_secret(value: object) -> bool:
             if isinstance(value, dict):
                 return any(
@@ -24,6 +25,7 @@ class AgentRegistry:
             if isinstance(value, list):
                 return any(contains_secret(item) for item in value)
             return False
+
         if contains_secret(serialized):
             raise ValueError("invalid_agent_definition")
         key = (definition.agent_id, definition.version)

@@ -84,18 +84,22 @@ def test_worker_plan_has_mission_and_agent_run_spans() -> None:
     provider = configure_tracing(span_exporter=exporter)
     try:
         assert provider is not None
-        runtime = FakeRuntime([
-            AgentResult(
-                run_id=uuid4(),
-                outcome="completed",
-                output={"tasks": []},
-                usage=Usage(tokens_in=0, tokens_out=0, cost_micro_usd=0, usage_source="estimated"),
-                steps=0,
-                tool_calls=0,
-                repair_attempts=0,
-                model_profile_used="fake",
-            )
-        ])
+        runtime = FakeRuntime(
+            [
+                AgentResult(
+                    run_id=uuid4(),
+                    outcome="completed",
+                    output={"tasks": []},
+                    usage=Usage(
+                        tokens_in=0, tokens_out=0, cost_micro_usd=0, usage_source="estimated"
+                    ),
+                    steps=0,
+                    tool_calls=0,
+                    repair_attempts=0,
+                    model_profile_used="fake",
+                )
+            ]
+        )
         runner = WorkerRunner(runtime, object())
         claim = WorkerClaim(
             tenant_id=str(uuid4()),

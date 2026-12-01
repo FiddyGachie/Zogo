@@ -89,65 +89,79 @@ def correlate(
 
     incidents: list[IncidentDraft] = []
     if "HW-01" in active and "HW-02" in active:
-        incidents.append(IncidentDraft(
-            hazard_type=HazardType.WATER_LEAK,
-            severity=Severity.HIGH,
-            zone_id=zone_id,
-            assessment_basis="deterministic",
-            signal_rule_ids=("HW-01", "HW-02"),
-        ))
-    elif "HW-01" in active:
-        incidents.append(IncidentDraft(
-            hazard_type=HazardType.WATER_LEAK,
-            severity=Severity.MEDIUM,
-            zone_id=zone_id,
-            assessment_basis="ambiguous",
-            ambiguity_codes=("single_signal",),
-            signal_rule_ids=("HW-01",),
-        ))
-    elif "HW-02" in active:
-        incidents.append(IncidentDraft(
-            hazard_type=HazardType.WATER_LEAK,
-            severity=Severity.LOW,
-            zone_id=zone_id,
-            assessment_basis="ambiguous",
-            ambiguity_codes=("single_signal",),
-            signal_rule_ids=("HW-02",),
-        ))
-    if "HG-02" in active:
-        incidents.append(IncidentDraft(
-            hazard_type=HazardType.GAS_LEAK,
-            severity=Severity.CRITICAL,
-            zone_id=zone_id,
-            assessment_basis="deterministic",
-            signal_rule_ids=("HG-02",),
-        ))
-    elif "HG-01" in active:
-        incidents.append(IncidentDraft(
-            hazard_type=HazardType.GAS_LEAK,
-            severity=Severity.HIGH,
-            zone_id=zone_id,
-            assessment_basis="deterministic",
-            signal_rule_ids=("HG-01",),
-        ))
-    if "HS-01" in active:
-        if "HS-02" in active:
-            incidents.append(IncidentDraft(
-                hazard_type=HazardType.FIRE_SMOKE,
-                severity=Severity.CRITICAL,
+        incidents.append(
+            IncidentDraft(
+                hazard_type=HazardType.WATER_LEAK,
+                severity=Severity.HIGH,
                 zone_id=zone_id,
                 assessment_basis="deterministic",
-                signal_rule_ids=("HS-01", "HS-02"),
-            ))
-        else:
-            incidents.append(IncidentDraft(
-                hazard_type=HazardType.FIRE_SMOKE,
+                signal_rule_ids=("HW-01", "HW-02"),
+            )
+        )
+    elif "HW-01" in active:
+        incidents.append(
+            IncidentDraft(
+                hazard_type=HazardType.WATER_LEAK,
                 severity=Severity.MEDIUM,
                 zone_id=zone_id,
                 assessment_basis="ambiguous",
                 ambiguity_codes=("single_signal",),
-                signal_rule_ids=("HS-01",),
-            ))
+                signal_rule_ids=("HW-01",),
+            )
+        )
+    elif "HW-02" in active:
+        incidents.append(
+            IncidentDraft(
+                hazard_type=HazardType.WATER_LEAK,
+                severity=Severity.LOW,
+                zone_id=zone_id,
+                assessment_basis="ambiguous",
+                ambiguity_codes=("single_signal",),
+                signal_rule_ids=("HW-02",),
+            )
+        )
+    if "HG-02" in active:
+        incidents.append(
+            IncidentDraft(
+                hazard_type=HazardType.GAS_LEAK,
+                severity=Severity.CRITICAL,
+                zone_id=zone_id,
+                assessment_basis="deterministic",
+                signal_rule_ids=("HG-02",),
+            )
+        )
+    elif "HG-01" in active:
+        incidents.append(
+            IncidentDraft(
+                hazard_type=HazardType.GAS_LEAK,
+                severity=Severity.HIGH,
+                zone_id=zone_id,
+                assessment_basis="deterministic",
+                signal_rule_ids=("HG-01",),
+            )
+        )
+    if "HS-01" in active:
+        if "HS-02" in active:
+            incidents.append(
+                IncidentDraft(
+                    hazard_type=HazardType.FIRE_SMOKE,
+                    severity=Severity.CRITICAL,
+                    zone_id=zone_id,
+                    assessment_basis="deterministic",
+                    signal_rule_ids=("HS-01", "HS-02"),
+                )
+            )
+        else:
+            incidents.append(
+                IncidentDraft(
+                    hazard_type=HazardType.FIRE_SMOKE,
+                    severity=Severity.MEDIUM,
+                    zone_id=zone_id,
+                    assessment_basis="ambiguous",
+                    ambiguity_codes=("single_signal",),
+                    signal_rule_ids=("HS-01",),
+                )
+            )
     return tuple(incidents)
 
 
@@ -283,8 +297,10 @@ def evaluate_rules(
             active = False
         elif not active and trigger:
             active = True
-        since = prior.since if prior and prior.active else (
-            _effective_at(rows[-1]) if active and rows else None
+        since = (
+            prior.since
+            if prior and prior.active
+            else (_effective_at(rows[-1]) if active and rows else None)
         )
         new_states.append(RuleState("HS-02", sensor_ref, active, since))
 
@@ -351,7 +367,6 @@ def evaluate_rules(
         )
 
     if "HS-01" in active_ids:
-        temperatures = [row for row in fresh_good if row.sensor_type is SensorType.TEMPERATURE]
         corroborated = "HS-02" in active_ids
         incidents.append(
             IncidentDraft(

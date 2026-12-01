@@ -24,6 +24,13 @@ URL_VARIABLES = {
     "zogo_platform": "ZOGO_DATABASE_URL",
     "zogo_app_cloud": "ZOGO_DATABASE_URL_CLOUD",
     "zogo_app_home": "ZOGO_DATABASE_URL_HOME",
+    "zogo_app_status_desk": "ZOGO_DATABASE_URL_STATUS_DESK",
+}
+# Password variable per role. Status Desk has its own migration tree, so it is not in
+# ROLE_PASSWORD_VARIABLES (the root migration would try to ALTER a role it has not created yet).
+PASSWORD_VARIABLES = {
+    **ROLE_PASSWORD_VARIABLES,
+    "zogo_app_status_desk": "ZOGO_DB_PASSWORD_STATUS_DESK",
 }
 
 
@@ -36,7 +43,7 @@ def main() -> int:
         return 2
     for role, variable in URL_VARIABLES.items():
         print(f"{variable}={derive_role_url(raw, role)}")
-        print(f"#   password variable for the migration: {ROLE_PASSWORD_VARIABLES[role]}")
+        print(f"#   password variable for the migration: {PASSWORD_VARIABLES[role]}")
     return 0
 
 

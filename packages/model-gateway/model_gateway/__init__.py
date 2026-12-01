@@ -1,5 +1,7 @@
 """Provider-neutral model gateway."""
 
+from .errors import ModelGatewayError
+from .fake import FakeModelGateway, ScriptExhaustedError
 from .interfaces import (
     ModelGateway,
     ModelMessage,
@@ -9,8 +11,6 @@ from .interfaces import (
     ToolDeclaration,
     Usage,
 )
-from .errors import ModelGatewayError
-from .fake import FakeModelGateway, ScriptExhaustedError
 from .profiles import ModelProfile, ProfileRegistry, ProfileStatus
 
 __all__ = [

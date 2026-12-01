@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 
 class PathClass:
@@ -41,7 +40,7 @@ def _matches(path: str, pattern: str) -> bool:
             return path == pattern[:-1] or path.startswith(pattern)
         if pattern.endswith(".*"):
             stem = pattern[:-2]
-            return path.startswith(stem) and "." in path[len(stem):]
+            return path.startswith(stem) and "." in path[len(stem) :]
         if pattern.endswith("-*"):
             return path.startswith(pattern[:-1])
         return path == pattern

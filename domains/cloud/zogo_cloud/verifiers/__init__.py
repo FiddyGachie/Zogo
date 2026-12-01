@@ -28,8 +28,11 @@ def cld_issue_content_matches(
     marker: str,
 ) -> VerificationResult:
     if issue is None:
-        return VerificationResult("cld.issue_content_matches", "skipped", "fresh_issue_read_unavailable")
+        return VerificationResult(
+            "cld.issue_content_matches", "skipped", "fresh_issue_read_unavailable"
+        )
     import hashlib
+
     body = str(issue.get("body", ""))
     if (
         str(issue.get("title", "")) == expected_title
@@ -40,10 +43,13 @@ def cld_issue_content_matches(
     return VerificationResult("cld.issue_content_matches", "failed", "issue_content_mismatch")
 
 
-def cld_patch_stored(payload: bytes | None, expected_checksum: str, max_bytes: int = 65536) -> VerificationResult:
+def cld_patch_stored(
+    payload: bytes | None, expected_checksum: str, max_bytes: int = 65536
+) -> VerificationResult:
     if payload is None:
         return VerificationResult("cld.patch_stored", "skipped", "storage_read_unavailable")
     import hashlib
+
     if len(payload) <= max_bytes and hashlib.sha256(payload).hexdigest() == expected_checksum:
         return VerificationResult("cld.patch_stored", "passed", "")
     return VerificationResult("cld.patch_stored", "failed", "patch_checksum_or_size_mismatch")

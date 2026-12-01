@@ -44,9 +44,15 @@ class DeviceCapabilityRegistry:
             raise ValueError("home_app_scope_required")
         if not device.simulated:
             return ()
-        capabilities = ("close_valve",) if device.device_type.value in {
-            "water_shutoff_valve", "gas_shutoff_valve",
-        } else ()
+        capabilities = (
+            ("close_valve",)
+            if device.device_type.value
+            in {
+                "water_shutoff_valve",
+                "gas_shutoff_valve",
+            }
+            else ()
+        )
         key_prefix = (str(tenant_id), app_id, device.device_id)
         for key in tuple(self._capabilities):
             if key[:3] == key_prefix:

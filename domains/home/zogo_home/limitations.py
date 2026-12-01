@@ -128,7 +128,7 @@ ASSUMPTIONS: Final[tuple[dict[str, str], ...]] = (
     },
     {
         "code": "HA-03",
-        "text": "The flow Sensor of a Zone measures the flow that passes through the valve of that Zone.",
+        "text": "The flow Sensor of a Zone measures the flow that passes through the valve of that Zone.",  # noqa: E501
     },
 )
 

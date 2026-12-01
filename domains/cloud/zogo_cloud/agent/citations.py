@@ -8,7 +8,6 @@ from uuid import UUID
 
 from ..forecast.claims import ClaimsGuard
 
-
 CVE_PATTERN = re.compile(r"CVE-\d{4}-\d{4,7}")
 GHSA_PATTERN = re.compile(r"GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}", re.IGNORECASE)
 PYSEC_PATTERN = re.compile(r"PYSEC-\d{4}-\d+")
@@ -22,7 +21,13 @@ class CitationOutcome:
 
 
 class CitationValidator:
-    def __init__(self, known_evidence_ids: set[UUID], known_risk_ids: set[UUID], source_ids: set[str], cwe_ids: set[str]) -> None:
+    def __init__(
+        self,
+        known_evidence_ids: set[UUID],
+        known_risk_ids: set[UUID],
+        source_ids: set[str],
+        cwe_ids: set[str],
+    ) -> None:
         self.known_evidence_ids = known_evidence_ids
         self.known_risk_ids = known_risk_ids
         self.source_ids = source_ids

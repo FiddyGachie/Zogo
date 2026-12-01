@@ -2,19 +2,15 @@
 
 from __future__ import annotations
 
-import re
 import json
-from typing import Literal
+import re
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .allowlist import SCHEMA_ALLOWLIST
 
-
 PERMISSION_PATTERN = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$")
-PROHIBITED_PERMISSIONS = frozenset(
-    {"shell", "filesystem", "network_unrestricted", "cloud_admin"}
-)
+PROHIBITED_PERMISSIONS = frozenset({"shell", "filesystem", "network_unrestricted", "cloud_admin"})
 
 
 class ToolRef(BaseModel):
@@ -54,7 +50,7 @@ class AgentDefinition(BaseModel):
         )
 
     @classmethod
-    def from_manifest_json(cls, text: str) -> "AgentDefinition":
+    def from_manifest_json(cls, text: str) -> AgentDefinition:
         data = json.loads(text)
         cls._reject_secret_keys(data)
         return cls.model_validate(data)
@@ -72,12 +68,15 @@ class AgentDefinition(BaseModel):
                 AgentDefinition._reject_secret_keys(item)
 
     @model_validator(mode="after")
-    def validate_cross_fields(self) -> "AgentDefinition":
+    def validate_cross_fields(self) -> AgentDefinition:
         if self.input_schema not in SCHEMA_ALLOWLIST:
             raise ValueError("input_schema is not allowlisted")
         if self.output_schema not in SCHEMA_ALLOWLIST:
             raise ValueError("output_schema is not allowlisted")
-        if any(p in PROHIBITED_PERMISSIONS or not PERMISSION_PATTERN.fullmatch(p) for p in self.permission_scope):
+        if any(
+            p in PROHIBITED_PERMISSIONS or not PERMISSION_PATTERN.fullmatch(p)
+            for p in self.permission_scope
+        ):
             raise ValueError("invalid permission_scope")
         seen: set[tuple[str, str]] = set()
         for ref in self.tool_allowlist:

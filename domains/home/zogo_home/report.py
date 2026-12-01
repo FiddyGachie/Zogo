@@ -24,9 +24,7 @@ class IncidentReport(BaseModel):
     disclaimer: str = DISCLAIMER_TEXT
     complete: bool = False
     incident: dict[str, object] = Field(default_factory=dict)
-    readback_disclosure: str = (
-        "A simulated readback verifies only simulated world state."
-    )
+    readback_disclosure: str = "A simulated readback verifies only simulated world state."
 
 
 def build_report(

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 ASSUMPTIONS = {
-    "AS-01": "An external contributor can open a pull request or comment whose content reaches the workflow run.",
+    "AS-01": "An external contributor can open a pull request or comment whose content reaches the workflow run.",  # noqa: E501
     "AS-02": "A secret referenced by a workflow grants write access to the system it belongs to.",
     "AS-03": "The exposed credential is valid and has not been revoked.",
     "AS-04": "The default permission of the workflow token for this repository is write.",

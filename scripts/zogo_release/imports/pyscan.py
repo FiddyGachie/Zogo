@@ -3,8 +3,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from scripts.zogo_release.types import Finding
-
 
 def resolve_from_import(path: Path, repo: Path, level: int, module: str | None) -> str:
     if level == 0:

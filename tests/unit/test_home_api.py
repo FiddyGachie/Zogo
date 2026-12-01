@@ -35,11 +35,13 @@ def _client() -> TestClient:
     registry = AppRegistry()
     registry.register_definition(get_app_definition())
     result = AppLoadResult(("home",), ())
-    settings = load_settings({
-        "ZOGO_ENV": "test",
-        "ZOGO_AUTH_MODE": "local_test",
-        "ZOGO_DATABASE_URL": "postgresql://user:password1@localhost:5432/zogo",
-    })
+    settings = load_settings(
+        {
+            "ZOGO_ENV": "test",
+            "ZOGO_AUTH_MODE": "local_test",
+            "ZOGO_DATABASE_URL": "postgresql://user:password1@localhost:5432/zogo",
+        }
+    )
     app = create_app(
         settings,
         auth_adapter=FakeAuth(),
@@ -141,8 +143,7 @@ def test_home_simulation_routes_share_ingestion_and_are_tenant_scoped() -> None:
         "A simulated readback verifies only simulated world state."
     )
     assert any(
-        row["code"] == "not_certified_safety_system"
-        for row in incident.json()["limitations"]
+        row["code"] == "not_certified_safety_system" for row in incident.json()["limitations"]
     )
     assert incident.json()["recommended_actions"] and incident.json()["signals"]
     assert invalid_filter.status_code == 422 and _code(invalid_filter) == "validation_error"

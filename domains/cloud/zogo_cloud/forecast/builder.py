@@ -6,7 +6,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-PROBABILISTIC_LABEL = "Probabilistic risk scenario. This is not a prediction that a breach will occur."
+PROBABILISTIC_LABEL = (
+    "Probabilistic risk scenario. This is not a prediction that a breach will occur."
+)
 
 
 @dataclass(frozen=True)

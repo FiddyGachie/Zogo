@@ -48,9 +48,7 @@ class PromptAssembler:
         for _ in range(3):
             boundary = new_boundary()
             collision = any(
-                boundary in block.content
-                or boundary in block.source
-                or boundary in block.block_id
+                boundary in block.content or boundary in block.source or boundary in block.block_id
                 for block in blocks
             )
             if not collision:

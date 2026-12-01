@@ -7,8 +7,7 @@ import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Final
-from typing import Literal
+from typing import Final, Literal
 
 from .models import Quality, ReadingIn, SensorType
 

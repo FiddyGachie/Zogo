@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
-
-
 RunErrorCode = Literal[
     "agent_not_found",
     "agent_input_invalid",

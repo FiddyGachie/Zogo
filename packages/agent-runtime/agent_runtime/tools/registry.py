@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import re
 
-
 NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 PERMISSION_PATTERN = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$")
-PROHIBITED_PERMISSIONS = frozenset(
-    {"shell", "filesystem", "network_unrestricted", "cloud_admin"}
-)
+PROHIBITED_PERMISSIONS = frozenset({"shell", "filesystem", "network_unrestricted", "cloud_admin"})
 PROHIBITED_NAMES = frozenset(
     {"shell", "python_repl", "file_read", "file_write", "editor", "http_request", "use_aws"}
 )
@@ -38,7 +35,10 @@ class ToolRegistry:
             if not PERMISSION_PATTERN.fullmatch(permission):
                 raise ValueError("invalid_tool_registration")
         input_schema = getattr(registration, "input_schema", {})
-        if not isinstance(input_schema, dict) or input_schema.get("additionalProperties") is not False:
+        if (
+            not isinstance(input_schema, dict)
+            or input_schema.get("additionalProperties") is not False
+        ):
             raise ValueError("tool_schema_invalid")
         for forbidden in ("tenant_id", "app_id", "mission_id"):
             if forbidden in input_schema.get("properties", {}):

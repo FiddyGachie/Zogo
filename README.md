@@ -57,6 +57,9 @@ has been verified live. Live portability will be claimed only with recorded evid
 Prerequisites: Python 3.12 or newer, Node.js 24, PostgreSQL 15 or newer, `uv` 0.8.3, and
 pnpm 10.33.0. Tested versions are recorded in [docs/compatibility.md](docs/compatibility.md).
 
+- Database setup (local PostgreSQL or Supabase): [docs/DATABASE-SETUP.md](docs/DATABASE-SETUP.md)
+- App setup, from clone to running and checked: [docs/APP-SETUP.md](docs/APP-SETUP.md)
+
 From the repository root:
 
 ```text
@@ -114,29 +117,78 @@ performs a downgrade and refuses to run unless `ZOGO_ALLOW_DESTRUCTIVE_TESTS=1` 
 
 ## Run and check the app
 
-`scripts/start_and_check.py` boots the API, the mission worker and both Vite apps from a
-disposable local database, checks them over HTTP as the seeded users, prints a PASS/FAIL/SKIP
-report and stops every process it started (including on Ctrl+C or failure). It refuses to run
-unless `ZOGO_ENV` is `local` or `test`, forces `ZOGO_AUTH_MODE=local_test` for its children, and
-prints only variable names, never values.
-
-If PowerShell blocks the wrapper, run it as
-`powershell -ExecutionPolicy Bypass -File scripts\start_and_check.ps1 <flags>` or call the Python
-script directly with `uv run python scripts/start_and_check.py <flags>`.
+`scripts/dev.py` drives the local stack. It needs no Docker and refuses `migrate`, `seed`, `start`
+and `check` unless `ZOGO_ENV` is `local` or `test`. Children always get
+`ZOGO_AUTH_MODE=local_test`. Only variable names are printed, never values. If a required name is
+missing it stops and points at `scripts/derive_role_urls.py`.
 
 ```powershell
-.\scripts\start_and_check.ps1                       # full run (needs the database variables in .env)
-.\scripts\start_and_check.ps1 --no-db               # tool and auth-envelope checks only
-.\scripts\start_and_check.ps1 --skip-frontend       # API and worker only
-.\scripts\start_and_check.ps1 --keep-running        # leave services up afterwards
-uv run python scripts/start_and_check.py --mission-type cloud=<registered_type>
+pnpm dev:setup                 # uv sync --all-packages, then pnpm install
+pnpm dev:migrate               # alembic upgrade head, then the Status Desk tree (below)
+pnpm dev:seed                  # idempotent demo tenants (alice, bob, carol, dave)
+pnpm dev                       # API :8000, mission worker, cloud-web :5173, home-web :5174
+pnpm check                     # user-view smoke checks against the running stack
+pnpm dev:stop                  # kill the recorded process trees (Ctrl+C in `pnpm dev` does too)
 ```
 
-Logs and the report are written to `build/start_and_check/` (`report.md`, `report.json`, `*.log`).
-The exit code is 0 only when no check failed, 1 on a failed check and 2 when a precondition
-(environment, tools, variable names, free ports) was not met. A SKIP means the behaviour was not
-exercised. Mission launch is skipped until a domain registers a mission type and you pass it with
-`--mission-type`. The approval check is skipped while no mission produces a pending approval.
+### Variables `pnpm dev` needs in the repo-root `.env`
+
+Preflight reports names only. Required (it stops if any is missing or blank):
+
+```text
+ZOGO_ENV                                  (local or test)
+ZOGO_MIGRATION_DATABASE_URL
+ZOGO_DATABASE_URL, ZOGO_DATABASE_URL_CLOUD, _HOME, _STATUS_DESK   (derived by dev.py when unset)
+ZOGO_STORAGE_ACCESS_KEY_CLOUD / _SECRET_KEY_CLOUD
+ZOGO_STORAGE_ACCESS_KEY_HOME / _SECRET_KEY_HOME
+ZOGO_STORAGE_ACCESS_KEY_STATUS_DESK / _SECRET_KEY_STATUS_DESK
+```
+
+For local dev, set `ZOGO_MIGRATION_DATABASE_URL` and the passwords `ZOGO_DB_PASSWORD_PLATFORM`,
+`ZOGO_DB_PASSWORD_CLOUD`, `ZOGO_DB_PASSWORD_HOME`, `ZOGO_DB_PASSWORD_STATUS_DESK`, and leave the app
+role URLs (`ZOGO_DATABASE_URL`, `ZOGO_DATABASE_URL_CLOUD`, `..._HOME`, `..._STATUS_DESK`) out of
+`.env`. `dev.py` derives each unset URL in memory from the migration URL (scheme, host, port,
+database, query), the role name and the percent-encoded password. On a Supabase pooler it keeps the
+`<role>.<project-ref>` user convention. Without a password the role stays `NOLOGIN` and its URL
+cannot be derived.
+
+If you do set a role URL, its user and password must match the role and its `ZOGO_DB_PASSWORD_*`
+value. `dev.py` fails with a message naming only the variables, for example `password in
+ZOGO_DATABASE_URL does not match ZOGO_DB_PASSWORD_PLATFORM`. Quotes or spaces around a value also
+fail. Before launching anything, `pnpm dev` connects once per role (`SELECT 1`, 5 s timeout) and
+prints PASS or FAIL per role name with the server error, never the URL or password. Staging and
+production never derive: the API and worker need explicit URLs there.
+
+`uv run python scripts/derive_role_urls.py` still prints proposed URLs with a `<password>`
+placeholder, for setups that must write the URLs out.
+
+`pnpm dev:migrate` runs `alembic upgrade head` (root tree) and then
+`alembic -c domains/status-desk/alembic.ini upgrade head`. The Status Desk tree creates the role
+`zogo_app_status_desk` and schema `app_status_desk`. Both trees connect with
+`ZOGO_MIGRATION_DATABASE_URL` only, never with an app URL. Run the root tree first: the Status
+Desk revision stops with a clear message if `platform.current_tenant()` is missing.
+
+The same commands work without pnpm: `uv run python scripts/dev.py <command>` on any platform or
+`.\scripts\dev.ps1 <command>` on Windows (if PowerShell blocks it, use
+`powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 <command>`). `pnpm build` builds both
+frontends. `pnpm check:boot` (`dev.py check --boot`) starts the stack for the run and stops it
+afterwards.
+
+`start` writes logs to `build/dev/*.log`, waits a bounded time for `/api/v1/health` and
+`/api/v1/ready`, and kills the whole process tree on Ctrl+C (`taskkill /T /F` on Windows).
+`check` signs in with local test tokens (`Bearer test:<subject>`) and writes
+`build/dev/check-report.json` and `build/dev/check-report.md`. It exits 0 only when no check
+failed, 1 on a failed check and 2 when a precondition (environment, tools, variable names, free
+ports) was not met. A SKIP means the behaviour was not exercised and is not a pass:
+
+- Mission create, replay and read are skipped until a domain registers a mission type and you pass
+  it with `--mission-type APP=NAME`.
+- The approval check is skipped while no mission produces a pending approval.
+- The Playwright smoke test is skipped until `pnpm exec playwright install chromium` has run.
+- With `--skip-frontend` the Vite servers and Playwright are skipped.
+
+For production, see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): `dev.py` is a local tool and never
+runs with real OIDC.
 
 ## Limitations
 

@@ -44,7 +44,7 @@ def _reading(
 
 
 def _state() -> tuple[HomeState, SensorRegistration]:
-    tenant_id, household_id, sensor_id, zone_id = uuid4(), uuid4(), uuid4(), uuid4()
+    household_id, sensor_id, zone_id = uuid4(), uuid4(), uuid4()
     state = HomeState()
     state.households[household_id] = {"household_id": str(household_id)}
     sensor = SensorRegistration(

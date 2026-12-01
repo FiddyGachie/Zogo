@@ -117,8 +117,12 @@ class CloudStore:
     _remediations: dict[tuple[str, str, UUID], RemediationRecord] = field(default_factory=dict)
     _import_payloads: dict[UUID, dict[str, Any]] = field(default_factory=dict)
     _snapshot_ids: dict[tuple[str, str, UUID], UUID] = field(default_factory=dict)
-    _remediation_idempotency: dict[tuple[str, str, str], RemediationRecord] = field(default_factory=dict)
-    _assessment_idempotency: dict[tuple[str, str, str], dict[str, object]] = field(default_factory=dict)
+    _remediation_idempotency: dict[tuple[str, str, str], RemediationRecord] = field(
+        default_factory=dict
+    )
+    _assessment_idempotency: dict[tuple[str, str, str], dict[str, object]] = field(
+        default_factory=dict
+    )
     _lock: RLock = field(default_factory=RLock)
     settings: CloudSettings | None = None
     redactor: Redactor = field(default_factory=Redactor, repr=False)
@@ -170,17 +174,13 @@ class CloudStore:
             credential_check={"result": "scope_undetectable_attested", "attested": True},
         )
         with self._lock:
-            self._repositories[key_scope + (row.repository_id,) ] = row
+            self._repositories[key_scope + (row.repository_id,)] = row
         return row
 
     def repositories(self, tenant_id: UUID) -> list[RepositoryRecord]:
         key_scope = self.scope(tenant_id, "cloud")
         with self._lock:
-            return [
-                row
-                for key, row in self._repositories.items()
-                if key[:2] == key_scope
-            ]
+            return [row for key, row in self._repositories.items() if key[:2] == key_scope]
 
     def repository(self, tenant_id: UUID, repository_id: UUID) -> RepositoryRecord:
         key = (str(tenant_id), "cloud", repository_id)
@@ -218,7 +218,9 @@ class CloudStore:
         if not isinstance(redacted_payload, dict):
             raise ValueError("scan_import_invalid")
         payload = redacted_payload
-        raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+            "utf-8"
+        )
         checksum = hashlib.sha256(raw).hexdigest()
         if format_name == "sarif":
             count = sum(
@@ -317,7 +319,7 @@ class CloudStore:
                             rule_id="DEP-01",
                             severity="unknown",
                             title=f"Dependency vulnerability {vuln.get('id', 'unknown')}",
-                            locator_key=f"{dependency.get('name', 'unknown')}@{dependency.get('version', 'unknown')}",
+                            locator_key=f"{dependency.get('name', 'unknown')}@{dependency.get('version', 'unknown')}",  # noqa: E501
                             evidence_ids=[evidence_id],
                         )
                         findings.append(finding)
@@ -376,7 +378,9 @@ class CloudStore:
                             excerpt=str(result.get("message", {}).get("text", ""))[:4000],
                         )
                         evidence_ids.append(evidence_id)
-                        rule_id = str(result.get("ruleId") or result.get("rule", {}).get("id") or "CODE-01")
+                        rule_id = str(
+                            result.get("ruleId") or result.get("rule", {}).get("id") or "CODE-01"
+                        )
                         finding = FindingRecord(
                             finding_id=uuid4(),
                             snapshot_id=snapshot_id,
@@ -396,7 +400,14 @@ class CloudStore:
             ranked = sorted(
                 findings,
                 key=lambda item: (
-                    -{"critical": 100, "high": 75, "medium": 50, "low": 25, "none": 5, "unknown": 20}[item.severity],
+                    -{
+                        "critical": 100,
+                        "high": 75,
+                        "medium": 50,
+                        "low": 25,
+                        "none": 5,
+                        "unknown": 20,
+                    }[item.severity],
                     item.finding_id.hex,
                 ),
             )
@@ -437,8 +448,26 @@ class CloudStore:
                         "confidence": "evidence",
                         "freshness": "evidence",
                     },
-                    b=str(score(Decimal("0.3000"), severity_value, Decimal("0.2500"), Decimal("0.5000"), Decimal("0.8000"), Decimal("1.0000"))[0]),
-                    q=str(score(Decimal("0.3000"), severity_value, Decimal("0.2500"), Decimal("0.5000"), Decimal("0.8000"), Decimal("1.0000"))[1]),
+                    b=str(
+                        score(
+                            Decimal("0.3000"),
+                            severity_value,
+                            Decimal("0.2500"),
+                            Decimal("0.5000"),
+                            Decimal("0.8000"),
+                            Decimal("1.0000"),
+                        )[0]
+                    ),
+                    q=str(
+                        score(
+                            Decimal("0.3000"),
+                            severity_value,
+                            Decimal("0.2500"),
+                            Decimal("0.5000"),
+                            Decimal("0.8000"),
+                            Decimal("1.0000"),
+                        )[1]
+                    ),
                     score=final,
                     risk_band=band,
                     evidence_ids=finding.evidence_ids,

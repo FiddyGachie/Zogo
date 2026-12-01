@@ -5,9 +5,13 @@ from __future__ import annotations
 from . import VerificationResult
 
 
-def cld_evidence_complete(findings: list[object], edges: list[object], risk_items: list[object]) -> VerificationResult:
+def cld_evidence_complete(
+    findings: list[object], edges: list[object], risk_items: list[object]
+) -> VerificationResult:
     if any(not getattr(item, "evidence_ids", ()) for item in findings + edges + risk_items):
-        return VerificationResult("cld.evidence_complete", "failed", "finding_edge_or_risk_without_evidence")
+        return VerificationResult(
+            "cld.evidence_complete", "failed", "finding_edge_or_risk_without_evidence"
+        )
     return VerificationResult("cld.evidence_complete", "passed", "")
 
 

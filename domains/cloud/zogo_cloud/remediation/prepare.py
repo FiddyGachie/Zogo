@@ -4,8 +4,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-
-SUPPORTED_MANIFESTS = {"requirements.txt", "uv.lock", "package.json", "pnpm-lock.yaml", "package-lock.json"}
+SUPPORTED_MANIFESTS = {
+    "requirements.txt",
+    "uv.lock",
+    "package.json",
+    "pnpm-lock.yaml",
+    "package-lock.json",
+}
 
 
 @dataclass(frozen=True)
@@ -71,6 +76,7 @@ def prepare_patch(
     if updated == original:
         raise ValueError("patch_not_supported_for_finding")
     from .diff import build_unified_diff
+
     diff = build_unified_diff(path, original, updated)
     if len(diff.encode("utf-8")) > 65536:
         raise ValueError("patch_not_supported_for_finding")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from .models import IncidentDraft
 
@@ -34,12 +34,13 @@ def decide_incident_changes(
         key = ("", draft.zone_id, draft.hazard_type)
         existing = open_keys.get(key)
         if existing is not None:
-            severity = getattr(existing, "severity", draft.severity)
-            changes.append(IncidentChange(
-                incident_id=str(getattr(existing, "incident_id", "")) or None,
-                action="update",
-                draft=draft,
-            ))
+            changes.append(
+                IncidentChange(
+                    incident_id=str(getattr(existing, "incident_id", "")) or None,
+                    action="update",
+                    draft=draft,
+                )
+            )
         else:
             changes.append(IncidentChange(None, "open", draft))
     return tuple(changes)

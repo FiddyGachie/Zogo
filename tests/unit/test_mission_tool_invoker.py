@@ -82,9 +82,7 @@ class FakeAdapter:
         self.contexts.append(context)
         if self._delay:
             await asyncio.sleep(self._delay)
-        return ToolResult(
-            outcome=self._outcome, provider_call_made=False, output=self._output
-        )
+        return ToolResult(outcome=self._outcome, provider_call_made=False, output=self._output)
 
 
 class NoDescribe:
@@ -184,7 +182,9 @@ class Rig:
         )
 
     def call(
-        self, payload: dict[str, object] | None = None, scope: InvocationScope | None = None,
+        self,
+        payload: dict[str, object] | None = None,
+        scope: InvocationScope | None = None,
         **kw: Any,
     ) -> ToolCallResult:
         return asyncio.run(

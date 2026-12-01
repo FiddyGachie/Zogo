@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-import re
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
@@ -34,15 +33,18 @@ class ModelProfile(BaseModel):
 class ProfileStatus(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["enabled", "disabled"]
-    disabled_reason: Literal[
-        "endpoint_unreachable",
-        "insecure_endpoint",
-        "auth_rejected",
-        "model_not_found",
-        "feature_unsupported",
-        "usage_missing",
-        "check_not_run",
-    ] | None = None
+    disabled_reason: (
+        Literal[
+            "endpoint_unreachable",
+            "insecure_endpoint",
+            "auth_rejected",
+            "model_not_found",
+            "feature_unsupported",
+            "usage_missing",
+            "check_not_run",
+        ]
+        | None
+    ) = None
     checked_at: datetime | None = None
 
 
@@ -52,7 +54,7 @@ class ProfileRegistry:
         self.statuses: dict[str, ProfileStatus] = {}
 
     @classmethod
-    def load(cls, path: str | os.PathLike[str]) -> "ProfileRegistry":
+    def load(cls, path: str | os.PathLike[str]) -> ProfileRegistry:
         file_path = Path(path)
         if not file_path.exists():
             raise FileNotFoundError(str(file_path))
@@ -85,7 +87,9 @@ class ProfileRegistry:
         return self.profiles[profile_id]
 
     def status(self, profile_id: str) -> ProfileStatus:
-        return self.statuses.get(profile_id, ProfileStatus(status="disabled", disabled_reason="check_not_run"))
+        return self.statuses.get(
+            profile_id, ProfileStatus(status="disabled", disabled_reason="check_not_run")
+        )
 
     def set_status(self, profile_id: str, status: ProfileStatus) -> None:
         self.statuses[profile_id] = status

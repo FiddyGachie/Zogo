@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
 from model_gateway.interfaces import Usage
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..run.cancel import CancelToken
 from .errors import RunErrorCode
@@ -66,18 +66,21 @@ class AgentResult(BaseModel):
     steps: int = Field(ge=0)
     tool_calls: int = Field(ge=0)
     repair_attempts: int = Field(ge=0)
-    budget_exhausted: Literal[
-        "wall_time",
-        "steps",
-        "tool_calls",
-        "tokens",
-        "cost",
-        "model_retries",
-        "repair_attempts",
-        "denied_tool_calls",
-        "delegation_depth",
-        "delegated_calls",
-    ] | None = None
+    budget_exhausted: (
+        Literal[
+            "wall_time",
+            "steps",
+            "tool_calls",
+            "tokens",
+            "cost",
+            "model_retries",
+            "repair_attempts",
+            "denied_tool_calls",
+            "delegation_depth",
+            "delegated_calls",
+        ]
+        | None
+    ) = None
     model_profile_used: str
     fallback_used: bool = False
     error: AgentError | None = None

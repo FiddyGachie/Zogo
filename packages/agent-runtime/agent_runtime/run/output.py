@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import BaseModel, ValidationError
+from pydantic import ValidationError
 
 from ..schemas.allowlist import SCHEMA_ALLOWLIST
 
@@ -47,7 +47,9 @@ class OutputValidator:
         except ValidationError as error:
             items = tuple(
                 (".".join(str(part) for part in item["loc"]), str(item["type"]))
-                for item in error.errors(include_url=False, include_context=False, include_input=False)
+                for item in error.errors(
+                    include_url=False, include_context=False, include_input=False
+                )
             )
             return ValidationOutcome(False, None, items[:20])
         return ValidationOutcome(True, value.model_dump(mode="json"))

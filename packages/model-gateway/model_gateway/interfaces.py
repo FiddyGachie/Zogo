@@ -58,5 +58,4 @@ class ModelResponse(BaseModel):
 
 
 class ModelGateway(Protocol):
-    async def generate(self, request: ModelRequest) -> ModelResponse:
-        ...
+    async def generate(self, request: ModelRequest) -> ModelResponse: ...

@@ -13,23 +13,25 @@ from model_gateway.interfaces import Usage
 
 def test_fake_runtime_keeps_instructions_and_untrusted_content_separate() -> None:
     run_id = uuid4()
-    runtime = FakeRuntime([
-        AgentResult(
-            run_id=run_id,
-            outcome="completed",
-            output={"tasks": []},
-            usage=Usage(
-                tokens_in=0,
-                tokens_out=0,
-                cost_micro_usd=0,
-                usage_source="estimated",
-            ),
-            steps=0,
-            tool_calls=0,
-            repair_attempts=0,
-            model_profile_used="fake",
-        )
-    ])
+    runtime = FakeRuntime(
+        [
+            AgentResult(
+                run_id=run_id,
+                outcome="completed",
+                output={"tasks": []},
+                usage=Usage(
+                    tokens_in=0,
+                    tokens_out=0,
+                    cost_micro_usd=0,
+                    usage_source="estimated",
+                ),
+                steps=0,
+                tool_calls=0,
+                repair_attempts=0,
+                model_profile_used="fake",
+            )
+        ]
+    )
     mission_id = uuid4()
     task_id = uuid4()
     request = AgentRequest(
