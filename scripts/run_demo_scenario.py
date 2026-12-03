@@ -25,7 +25,7 @@ def main() -> int:
     except json.JSONDecodeError as exc:
         print(f"STEP preflight FAIL {exc}")
         return 1
-    base = args.api_url or "http://127.0.0.1:8000"
+    base = args.api_url or "http://127.0.0.1:8001"
     started = time.monotonic()
     passed = True
     for step in data["steps"]:

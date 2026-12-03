@@ -60,3 +60,31 @@ def test_gitutil_against_temp_repo(tmp_path: Path) -> None:
     subprocess.run(["git", "-C", str(tmp_path), "add", "b.txt"], check=True)
     subprocess.run(["git", "-C", str(tmp_path), "commit", "-qm", "second"], check=True)
     assert diff_name_status(tmp_path, base) == [("A", "b.txt")]
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
+
+
+def test_gitutil_ancestor_cat_file_and_status(tmp_path: Path) -> None:
+    from scripts.zogo_release.gitutil import cat_file_exists, is_ancestor, status_porcelain
+
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "config", "user.email", "test@example.invalid")
+    _git(tmp_path, "config", "user.name", "Test")
+    (tmp_path / "a.txt").write_text("a", encoding="utf-8")
+    _git(tmp_path, "add", "a.txt")
+    _git(tmp_path, "commit", "-qm", "one")
+    first = head_sha(tmp_path)
+    (tmp_path / "b.txt").write_text("b", encoding="utf-8")
+    _git(tmp_path, "add", "b.txt")
+    _git(tmp_path, "commit", "-qm", "two")
+    second = head_sha(tmp_path)
+
+    assert cat_file_exists(tmp_path, first)
+    assert not cat_file_exists(tmp_path, "0" * 40)
+    assert is_ancestor(tmp_path, first, second)
+    assert not is_ancestor(tmp_path, second, first)
+
+    (tmp_path / "c.txt").write_text("c", encoding="utf-8")
+    assert status_porcelain(tmp_path) == [("??", "c.txt")]

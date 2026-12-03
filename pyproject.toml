@@ -30,6 +30,10 @@ target-version = "py312"
 line-length = 100
 # domains/_template holds `{{...}}` scaffold tokens that are not valid TOML/Python until rendered.
 extend-exclude = ["node_modules", ".venv", "domains/_template"]
+# Apply the excludes even to paths passed explicitly (`ruff check domains/_template/`, editors,
+# pre-commit). Without it an explicit template path lints the unrendered `{{...}}` Python sources.
+# The rendered scaffold is linted instead (see docs/NEW-DOMAIN-GUIDE.md).
+force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]

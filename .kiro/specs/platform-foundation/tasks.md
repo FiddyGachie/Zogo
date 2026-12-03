@@ -199,7 +199,7 @@ The user accepted these decisions. They are encoded in the requirements and desi
     - **Property 5: Authentication failure responses reveal nothing**
     - **Validates: Requirements 3.4, 3.7**
 
-  - [ ]\* 7.5 Write startup-guard and logging tests
+  - [x]\* 7.5 Write startup-guard and logging tests
     - Invalid settings exit before binding a port with one record per variable; `production` plus `local_test` exits non-zero and opens no listening socket; canary secrets in headers, bodies, exceptions and settings never appear in captured logs
     - _Requirements: 2.4, 4.2, 4.5, 11.7_
 
@@ -259,7 +259,7 @@ The user accepted these decisions. They are encoded in the requirements and desi
     - **Property 14: Row Level Security isolates tenants without repository help**
     - **Validates: Requirements 7.1, 7.8, 7.9**
 
-  - [ ]\* 8.13 Write integration tests for `/me`, tenant selection and audit rows
+  - [x]\* 8.13 Write integration tests for `/me`, tenant selection and audit rows
     - `/me` shape (including `issuer` equal to `zogo-local` for seeded subjects), 400, 403 `no_membership`, 403 `tenant_not_permitted`, interleaved Tenant A and B requests on one reused connection, audit rows for membership and installation changes with actor, tenant, action, target, timestamp and correlation ID
     - _Requirements: 5.3, 5.4, 5.5, 5.6, 5.7, 5.12, 7.7_
 
@@ -297,7 +297,7 @@ The user accepted these decisions. They are encoded in the requirements and desi
     - **Property 20: App listing reflects installations only**
     - **Validates: Requirements 8.13, 8.14**
 
-  - [ ]\* 10.7 Write registry example tests
+  - [x]\* 10.7 Write registry example tests
     - AST test for banned calls and for `entry_points` outside `loader.py`; `reference_third` fixture distribution under `tests/fixtures/reference_third/` (own `pyproject.toml` with a `zogo.apps` entry point and its own `env.example`, installed as a development dependency) registers with zero changed files under `packages/`, `services/api/`, `domains/` and the root `.env.example`, and the per-app settings-completeness test passes for it; a manifest `tools` entry containing a dot or other disallowed character is rejected with `invalid_manifest`; an entry point in a non-allowlisted group is never loaded; a broken entry point exits non-zero; invalid manifest at startup exits non-zero; registration endpoint returns 201, 409 and 422 in `local` and `test`, and 404 `not_found` with nothing registered in `staging` and `production`
     - _Requirements: 8.4, 8.7, 8.8, 8.10, 8.12, 8.15, 8.16, 8.17, 8.18, 8.21_
 
@@ -312,11 +312,11 @@ The user accepted these decisions. They are encoded in the requirements and desi
     - `/api/v1/_test/storage` mounted only in `local` and `test`
     - _Requirements: 13.5, 13.8, 13.10, 13.3_
 
-  - [ ]\* 11.3 Write property test for key construction
+  - [x]\* 11.3 Write property test for key construction
     - **Property 29: Storage key construction and validation**
     - **Validates: Requirements 13.2, 13.3**
 
-  - [ ]\* 11.4 Write property test for storage round trip
+  - [x]\* 11.4 Write property test for storage round trip
     - **Property 30: Storage round trip and checksum**
     - **Validates: Requirements 13.6, 13.9**
 
@@ -372,7 +372,7 @@ The user accepted these decisions. They are encoded in the requirements and desi
     - Load settings, load App_Definitions through the same `load_apps` as the API, connect as the application role, apply the tenant setting per unit of work through `tenant_transaction`, exit non-zero on invalid configuration; no queue or lease table in this spec
     - _Requirements: 8.17, 16.1, 16.2, 16.3_
 
-  - [ ]\* 15.2 Write worker entrypoint tests
+  - [x]\* 15.2 Write worker entrypoint tests
     - Non-zero exit on invalid settings including `lease <= 2 * poll` and on app-loading failure; per-unit-of-work tenant setting applied and discarded
     - _Requirements: 16.2, 16.3_
 

@@ -6,6 +6,16 @@
         "executionId": "1d80b0ff-3db5-4429-ba0f-127320c84399",
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1795533928393
+      },
+      {
+        "executionId": "2dc52999-7b39-4b53-b9cc-109a0fbc82e3",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796266677501
+      },
+      {
+        "executionId": "2dc52999-7b39-4b53-b9cc-109a0fbc82e3",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796268288320
       }
     ],
     "15.4 Write the `ModelGateway` contract suite": [
@@ -20,6 +30,119 @@
         "executionId": "1d80b0ff-3db5-4429-ba0f-127320c84399",
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1795533930100
+      }
+    ],
+    "4.3 Implement `FakeModelGateway`": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195220310
+      }
+    ],
+    "4.5 Implement `ResilientGateway`, retry budget and rate limiter": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195226317
+      }
+    ],
+    "6.2 Implement `FakeRuntime` and shared in-memory port fakes": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195231737
+      }
+    ],
+    "6.3 Implement the `AgentRuntime` contract suite harness": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195235788
+      }
+    ],
+    "7.3 Implement the seven-step `ToolBroker`": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195241720
+      }
+    ],
+    "7.6 Wire the broker into `RunSession` and `FakeRuntime`": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195247284
+      }
+    ],
+    "9.2 Implement `OutputValidator`, `RepairPlanner` and `EvidenceRefResolver`": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195250448
+      }
+    ],
+    "12.1 Add the schema contract fixture for `mission_engine_0002`": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195253432
+      }
+    ],
+    "15.7 Implement the gated live provider subset": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195256467
+      }
+    ],
+    "19.1 Create config examples and the compatibility record": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195260479
+      }
+    ],
+    "19.2 Extend `scripts/validate_workspace.py` with docs and evidence checks": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195263008
+      }
+    ],
+    "1. Package skeleton and import-boundary static checks": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796195267663
+      },
+      {
+        "executionId": "2dc52999-7b39-4b53-b9cc-109a0fbc82e3",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796268289033
+      }
+    ],
+    "2.1 Implement the run error table and request and result schemas": [
+      {
+        "executionId": "2dc52999-7b39-4b53-b9cc-109a0fbc82e3",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796268298219
+      },
+      {
+        "executionId": "2ad63ead-6919-4e2c-9f52-8ae3b07a87c4",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796269753150
+      }
+    ],
+    "4.4 Implement `ModelProfile`, profile loading and endpoint rules": [
+      {
+        "executionId": "adef7d1e-df22-44a6-9057-f17869fdfaff",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796275218776
+      },
+      {
+        "executionId": "adef7d1e-df22-44a6-9057-f17869fdfaff",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796276063140
       }
     ]
   }

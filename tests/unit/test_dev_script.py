@@ -703,3 +703,61 @@ def test_connection_preflight_uses_sqlalchemy_orig_message() -> None:
 
 def test_default_connect_has_a_five_second_timeout() -> None:
     assert sc.CONNECT_TIMEOUT_SECONDS == 5
+
+
+def test_status_desk_web_is_started_on_5175_with_its_own_log_and_app_id() -> None:
+    assert sc.STATUS_DESK_PORT == 5175
+    by_label = {entry[0]: entry for entry in sc.FRONTENDS}
+    assert list(by_label) == ["cloud-web", "home-web", "status-desk-web", "portal-web"]
+    _, package, port, app_id, _subject = by_label["status-desk-web"]
+    assert (package, port, app_id) == ("@zogo/status-desk-web", 5175, "status-desk")
+    assert sc.FRONTEND_PORTS == (5173, 5174, 5175, 5176)
+    assert len(set(sc.FRONTEND_PORTS)) == len(sc.FRONTEND_PORTS)
+
+
+def test_portal_web_is_started_on_5176_without_an_auth_subject() -> None:
+    assert sc.PORTAL_PORT == 5176
+    by_label = {entry[0]: entry for entry in sc.FRONTENDS}
+    _, package, port, app_id, subject = by_label["portal-web"]
+    assert (package, port, app_id, subject) == ("@zogo/portal-web", 5176, "portal", "")
+    command = sc.vite_command(package, port)
+    assert isinstance(command, list)
+    assert command[1:3] == ["--filter", "@zogo/portal-web"]
+    assert command[-3:] == ["--port", "5176", "--strictPort"]
+
+
+def test_vite_command_pins_the_status_desk_port_and_never_uses_a_shell_string() -> None:
+    command = sc.vite_command("@zogo/status-desk-web", sc.STATUS_DESK_PORT)
+    assert isinstance(command, list)
+    assert command[1:3] == ["--filter", "@zogo/status-desk-web"]
+    assert command[-3:] == ["--port", "5175", "--strictPort"]
+
+
+def test_vite_env_for_status_desk_carries_only_public_settings() -> None:
+    env = sc.vite_env({"PATH": "p"}, "status-desk", "status-desk-test")
+    assert env["VITE_ZOGO_APP_ID"] == "status-desk"
+    assert env["VITE_ZOGO_API_BASE_URL"] == "/api/v1"
+    assert env["VITE_ZOGO_AUTH_MODE"] == "local-test"
+
+
+def test_check_frontends_requires_html_from_every_dev_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    asked: list[str] = []
+
+    def fake_http(method: str, url: str, **_kwargs: object) -> sc.Response:
+        asked.append(url)
+        if url.endswith(":5175/"):
+            return sc.Response(200, {"content-type": "application/json"}, "{}")
+        return sc.Response(200, {"content-type": "text/html"}, "<!doctype html><html></html>")
+
+    monkeypatch.setattr(sc, "http", fake_http)
+    report = sc.Report()
+    sc.check_frontends(report, {})
+    html_checks = {r.name: r.status for r in report.results if r.name.endswith("serves HTML")}
+    assert html_checks["cloud-web serves HTML"] is sc.Status.PASS
+    assert html_checks["home-web serves HTML"] is sc.Status.PASS
+    assert html_checks["status-desk-web serves HTML"] is sc.Status.FAIL
+    assert html_checks["portal-web serves HTML"] is sc.Status.PASS
+    assert any(url.endswith(":5175/") for url in asked)
+    assert any(url.endswith(":5176/") for url in asked)

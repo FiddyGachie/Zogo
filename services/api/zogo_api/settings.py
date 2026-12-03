@@ -350,6 +350,17 @@ class Settings(BaseSettings):
                 raise ValueError("must not contain 'none' or an HMAC (HS*) algorithm")
         return value
 
+    @field_validator("home_action_provider", mode="before")
+    @classmethod
+    def _home_provider_must_be_simulator(cls, value: object) -> object:
+        """Requirement 11.2: only ``simulator`` is supported, reported as provider_not_supported."""
+        if isinstance(value, str) and value != "simulator":
+            raise PydanticCustomError(
+                "provider_not_supported",
+                "only 'simulator' is supported for the Home action provider",
+            )
+        return value
+
     @model_validator(mode="after")
     def _cross_field_checks(self) -> Settings:
         issues = self.cross_field_issues()

@@ -46,6 +46,7 @@ from policy.policy_startup import (
 from zogo_observability import configure_logging as configure_logging
 from zogo_observability import configure_tracing, reset_tracing
 
+from .app_registration import AppRegistries, build_app_registries, register_loaded_apps
 from .dependencies import API_PREFIX as API_PREFIX
 from .dependencies import create_authenticated_router
 from .exception_handlers import register_exception_handlers
@@ -80,6 +81,7 @@ def create_app(
     storage: StorageAdapter | None = None,
     readiness_probe: ReadinessProbe | None = None,
     policy_startup: StartupCheckReport | None = None,
+    app_registries: AppRegistries | None = None,
 ) -> FastAPI:
     """Build the application. ``startup_hooks`` run once when the server starts.
 
@@ -116,6 +118,7 @@ def create_app(
     app.state.app_load_result = (
         load_result if load_result is not None else AppLoadResult(tuple(app_registry.app_ids()), ())
     )
+    app.state.app_registries = app_registries
     app.state.readiness_probe = (
         readiness_probe if readiness_probe is not None else build_probe(engines)
     )
@@ -180,6 +183,9 @@ def create_app_from_env() -> FastAPI:
     registry, load_result = load_app_registry()
     exit_on_load_failures(load_result)
     app_ids = registry.app_ids()
+    # After ``load_apps`` and before any port is bound: every loaded app registers its
+    # components (Home: R1.7). A failed registration exits non-zero here.
+    registries = register_loaded_apps(registry, build_app_registries(), logger=_logger)
     validate_app_settings_or_exit(app_ids, settings)
     try:
         engines = create_engines(os.environ, app_ids)
@@ -212,7 +218,10 @@ def create_app_from_env() -> FastAPI:
         registry=registry,
         load_result=load_result,
         storage=build_storage_adapter(settings),
-        policy_startup=run_policy_startup_checks(settings, os.environ),
+        policy_startup=run_policy_startup_checks(
+            settings, os.environ, registry=registries.tools
+        ),
+        app_registries=registries,
     )
     # create, read, cancel and reconcile need a database
     wire_mission_services(

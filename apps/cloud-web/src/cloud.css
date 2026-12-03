@@ -1,0 +1,199 @@
+/* Cloud-only styles built on @zogo/ui tokens. Shell layout (rail, bento grid, scope strip) lives in @zogo/ui. */
+.cloud-page,
+.cloud-stack {
+  display: grid;
+  gap: var(--zogo-space-5);
+}
+.cloud-stack {
+  gap: var(--zogo-space-4);
+}
+.cloud-facts {
+  display: grid;
+  gap: var(--zogo-space-2);
+  margin: 0;
+}
+.cloud-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--zogo-space-3);
+  flex-wrap: wrap;
+  padding-block-end: var(--zogo-space-1);
+  border-block-end: 1px solid var(--zogo-glass-edge);
+}
+.cloud-facts > div:last-child {
+  border-block-end: 0;
+}
+.cloud-facts dt {
+  color: var(--zogo-text-muted);
+}
+.cloud-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-weight: 600;
+}
+.cloud-muted {
+  color: var(--zogo-text-muted);
+  font-size: var(--zogo-text-sm);
+}
+.cloud-metric {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--zogo-space-2);
+}
+.cloud-metric__value {
+  font-size: var(--zogo-text-2xl);
+  font-weight: 750;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cloud-metric__label {
+  color: var(--zogo-text-muted);
+  font-size: var(--zogo-text-sm);
+}
+.cloud-list,
+.cloud-evidence,
+.cloud-timeline,
+.cloud-factors {
+  display: grid;
+  gap: var(--zogo-space-3);
+  margin: 0;
+  padding-left: var(--zogo-space-5);
+  overflow-wrap: anywhere;
+}
+.cloud-evidence,
+.cloud-factors,
+.cloud-record-list {
+  list-style: none;
+  padding: 0;
+}
+.cloud-record-list {
+  display: grid;
+  gap: var(--zogo-space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.cloud-evidence blockquote {
+  margin: var(--zogo-space-2) 0;
+  padding-left: var(--zogo-space-3);
+  border-left: 3px solid var(--zogo-control-border);
+  white-space: pre-wrap;
+  font-family: var(--zogo-font-mono);
+  font-size: var(--zogo-text-sm);
+}
+.cloud-scenarios ul {
+  margin: var(--zogo-space-1) 0 0;
+  padding-left: var(--zogo-space-5);
+}
+.cloud-form {
+  display: grid;
+  gap: var(--zogo-space-3);
+  max-width: 32rem;
+}
+.cloud-subheading {
+  font-size: var(--zogo-text-base);
+  margin: var(--zogo-space-4) 0 var(--zogo-space-2);
+}
+.cloud-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--zogo-space-3);
+  max-inline-size: 40rem;
+}
+
+/* Onboarding steps: horizontal on wide containers, stacked otherwise. */
+.cloud-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--zogo-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  counter-reset: none;
+}
+.cloud-step {
+  display: flex;
+  gap: var(--zogo-space-3);
+  padding: var(--zogo-space-3);
+  border-radius: var(--zogo-radius-md);
+  border: 1px solid var(--zogo-glass-edge);
+  background: var(--zogo-glass-bg-strong);
+}
+.cloud-step[data-status="current"] {
+  border-color: var(--zogo-accent);
+  box-shadow: 0 0 0 1px var(--zogo-accent);
+}
+.cloud-step__icon {
+  --zogo-icon-size: 1.5rem;
+  color: var(--zogo-text-muted);
+}
+.cloud-step[data-status="done"] .cloud-step__icon {
+  color: var(--zogo-tone-success-fg);
+}
+.cloud-step[data-status="current"] .cloud-step__icon {
+  color: var(--zogo-accent);
+}
+.cloud-step__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--zogo-space-1);
+  min-inline-size: 0;
+}
+.cloud-step__title {
+  font-size: var(--zogo-text-base);
+  font-weight: 700;
+}
+.cloud-step__number {
+  font-variant-numeric: tabular-nums;
+}
+.cloud-step__status {
+  font-size: var(--zogo-text-sm);
+  font-weight: 650;
+}
+
+/* Risk breakdown table. */
+.cloud-breakdown {
+  display: grid;
+  gap: var(--zogo-space-2);
+  min-inline-size: 0;
+}
+.cloud-breakdown__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--zogo-text-sm);
+}
+.cloud-breakdown__table th,
+.cloud-breakdown__table td {
+  padding: var(--zogo-space-1) var(--zogo-space-2);
+  text-align: start;
+  vertical-align: middle;
+  border-block-end: 1px solid var(--zogo-glass-edge);
+}
+.cloud-breakdown__table thead th {
+  color: var(--zogo-text-muted);
+  font-weight: 600;
+}
+.cloud-breakdown__table tbody th {
+  font-weight: 600;
+}
+.cloud-breakdown__table tfoot th,
+.cloud-breakdown__table tfoot td {
+  border-block-end: 0;
+  font-weight: 750;
+}
+.cloud-breakdown__table meter {
+  inline-size: 4rem;
+  vertical-align: middle;
+}
+.cloud-breakdown__points {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.cloud-breakdown__source {
+  display: block;
+  font-weight: 400;
+}

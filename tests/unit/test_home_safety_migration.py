@@ -1,8 +1,12 @@
-"""Offline checks of revision ``home_safety_0001`` on ``alembic upgrade head --sql``.
+"""Offline checks of revisions ``home_safety_0001`` and ``home_safety_0002`` on
+``alembic upgrade head --sql``.
 
 No database and no .env: a dummy URL and ``ZOGO_SKIP_DOTENV=1``. The first regression guarded here
 is statement order: a constraint trigger or function body referenced ``app_home.home_incident``
 before the table was created, which failed on a real database with ``UndefinedTable``.
+
+``home_safety_0001`` creates the tables, keys, CHECKs, triggers and indexes.
+``home_safety_0002`` adds RLS, grants, the ``current_app`` helper and the app-seed hook.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DUMMY_URL = "postgresql://offline:offline@localhost:5432/offline"
 START = "Running upgrade cloud_security_0001 -> home_safety_0001"
 END = "Running upgrade home_safety_0001 -> mission_engine_0003"
+START_RLS = "Running upgrade mission_engine_0004 -> home_safety_0002"
 
 HOME_TABLES = (
     "home_household",
@@ -85,6 +90,14 @@ def downgrade_sql() -> str:
     return _alembic_sql("downgrade", "home_safety_0001:cloud_security_0001")
 
 
+@pytest.fixture(scope="module")
+def rls_sql() -> str:
+    """The SQL emitted by ``home_safety_0002`` only."""
+    full = _alembic_sql("upgrade", "head")
+    begin = full.index(START_RLS)
+    return full[begin:]
+
+
 def _table(sql: str, name: str) -> str:
     match = re.search(rf"CREATE TABLE app_home\.{name} \((.*?)\n\s*\);", sql, re.DOTALL)
     assert match is not None, f"CREATE TABLE app_home.{name} not found"
@@ -122,14 +135,18 @@ def test_functions_and_triggers_follow_their_tables_and_functions(sql: str) -> N
     assert guard > incident
 
 
-def test_every_index_follows_its_table_and_policies_follow_rls(sql: str) -> None:
+def test_every_index_follows_its_table(sql: str) -> None:
     for match in re.finditer(r"CREATE (?:UNIQUE )?INDEX (\w+)\s+ON app_home\.(\w+)", sql):
         table_at = sql.index(f"CREATE TABLE app_home.{match.group(2)} (")
         assert match.start() > table_at, match.group(1)
+
+
+def test_rls_enable_precedes_policy_in_0002(rls_sql: str) -> None:
+    """home_safety_0002: ENABLE ROW LEVEL SECURITY must appear before the CREATE POLICY."""
     for name in HOME_TABLES:
-        enable = sql.index(f"ALTER TABLE app_home.{name} ENABLE ROW LEVEL SECURITY")
-        policy = sql.index(f"CREATE POLICY tenant_app_isolation ON app_home.{name}")
-        assert enable < policy
+        enable = rls_sql.index(f"ALTER TABLE app_home.{name} ENABLE ROW LEVEL SECURITY")
+        policy = rls_sql.index(f"CREATE POLICY tenant_app_isolation ON app_home.{name}")
+        assert enable < policy, f"{name}: ENABLE must precede CREATE POLICY"
 
 
 def test_cross_schema_parent_key_exists_before_the_foreign_key(sql: str) -> None:
@@ -226,7 +243,7 @@ def test_chain_has_one_head_and_expected_links() -> None:
     )
     assert heads.returncode == 0, heads.stderr[-1000:]
     assert heads.stdout.count("(head)") == 1
-    assert "mission_engine_0004" in heads.stdout
+    assert "home_safety_0002" in heads.stdout
     text = (ROOT / "migrations" / "versions" / "home_safety_0001.py").read_text(encoding="utf-8")
     assert 'down_revision: str | None = "cloud_security_0001"' in text
 

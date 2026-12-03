@@ -1,0 +1,40 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "sample-ui-kit": {
+      "name": "sample-ui-kit",
+      "severity": "critical",
+      "range": "<1.2.0",
+      "via": [{"source": 900001, "name": "sample-ui-kit", "title": "Synthetic sample advisory ZOGO-SAMPLE-0010", "severity": "critical"}],
+      "effects": [],
+      "fixAvailable": {"name": "sample-ui-kit", "version": "1.2.0", "isSemVerMajor": false}
+    },
+    "sample-router": {
+      "name": "sample-router",
+      "severity": "high",
+      "range": "<4.0.0",
+      "via": [{"source": 900002, "name": "sample-router", "title": "Synthetic sample advisory ZOGO-SAMPLE-0011", "severity": "high"}],
+      "effects": [],
+      "fixAvailable": {"name": "sample-router", "version": "4.0.0", "isSemVerMajor": true}
+    },
+    "sample-date-utils": {
+      "name": "sample-date-utils",
+      "severity": "moderate",
+      "range": "<2.1.0",
+      "via": [
+        {"source": 900003, "name": "sample-date-utils", "title": "Synthetic sample advisory ZOGO-SAMPLE-0012", "severity": "moderate"},
+        {"source": 900003, "name": "sample-date-utils", "title": "Synthetic sample advisory ZOGO-SAMPLE-0012", "severity": "moderate"}
+      ],
+      "effects": [],
+      "fixAvailable": true
+    },
+    "sample-icons": {
+      "name": "sample-icons",
+      "severity": "low",
+      "range": "<0.9.0",
+      "via": [{"source": 900004, "name": "sample-icons", "title": "Synthetic sample advisory ZOGO-SAMPLE-0013", "severity": "low"}],
+      "effects": [],
+      "fixAvailable": false
+    }
+  }
+}

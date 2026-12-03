@@ -1,0 +1,37 @@
+/* Small app-local layout helpers; theme tokens come from @zogo/ui/styles.css. */
+.sd-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-block-end: 1rem;
+}
+.sd-nav a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.sd-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+.sd-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sd-steps {
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.sd-summary {
+  overflow: auto;
+  max-height: 14rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sd-textarea {
+  width: 100%;
+  resize: vertical;
+}

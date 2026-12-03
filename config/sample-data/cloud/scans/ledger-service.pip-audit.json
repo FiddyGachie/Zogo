@@ -1,0 +1,18 @@
+{
+  "dependencies": [
+    {
+      "name": "sample-ledger-math",
+      "version": "1.4.0",
+      "vulns": [
+        {"id": "ZOGO-SAMPLE-0020", "fix_versions": ["1.4.1"], "severity": "high", "description": "Synthetic sample advisory. Not a real vulnerability."}
+      ]
+    },
+    {
+      "name": "sample-report-writer",
+      "version": "0.2.0",
+      "vulns": [
+        {"id": "ZOGO-SAMPLE-0021", "fix_versions": ["0.2.1"], "severity": "medium", "description": "Synthetic sample advisory. Not a real vulnerability."}
+      ]
+    }
+  ]
+}

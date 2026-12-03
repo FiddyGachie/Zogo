@@ -1,0 +1,69 @@
+{
+  "catalog_version": 1,
+  "tools": [
+    {
+      "name": "home_incident_get",
+      "sensitivity": "read",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": false,
+      "db_writing_schema": null
+    },
+    {
+      "name": "home_readings_collect",
+      "sensitivity": "read",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": false,
+      "db_writing_schema": null
+    },
+    {
+      "name": "home_sensors_get_status",
+      "sensitivity": "read",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": false,
+      "db_writing_schema": null
+    },
+    {
+      "name": "home_devices_list_capabilities",
+      "sensitivity": "read",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": false,
+      "db_writing_schema": null
+    },
+    {
+      "name": "home_containment_precheck",
+      "sensitivity": "read",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": false,
+      "db_writing_schema": null
+    },
+    {
+      "name": "home_readback_collect",
+      "sensitivity": "read",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": true,
+      "db_writing_schema": "app_home"
+    },
+    {
+      "name": "home_valve_close",
+      "sensitivity": "device_actuation",
+      "idempotent_safe": false,
+      "approval_mandatory": true,
+      "db_writing": true,
+      "db_writing_schema": "app_home"
+    },
+    {
+      "name": "home_valve_reopen",
+      "sensitivity": "device_actuation",
+      "idempotent_safe": true,
+      "approval_mandatory": false,
+      "db_writing": false,
+      "db_writing_schema": null
+    }
+  ]
+}

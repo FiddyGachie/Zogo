@@ -1,14 +1,38 @@
-# ZOGO — Kiro-First Developer Pack
+# ZOGO
 
 ZOGO is a reusable, full-stack foundation for building agentic applications whose agents investigate, plan, execute permitted actions, verify outcomes, and preserve evidence.
 
-ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certified safety
-systems, emergency services or human judgment.
+ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certified safety systems, emergency services or human judgment.
 
-## Reference applications
+## Start here
 
-- **ZOGO Cloud** — software/infrastructure reliability, security posture investigation, attack-path risk analysis, and controlled recovery.
-- **ZOGO Home** — household hazard detection, investigation, containment workflows, and verification using simulated devices first and real integrations later.
+- [QUICK_START.md](QUICK_START.md): from clone to a running, checked local stack.
+- [DEVELOPERS.md](DEVELOPERS.md): architecture, repository conventions, security rules, and how to build your own app on the foundation.
+
+## Applications
+
+| Application                     | Port | Purpose                                                                                                                                 | README                                                           |
+| ------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ZOGO Cloud (`cloud-web`)        | 5173 | Software/infrastructure reliability, security posture investigation, attack-path risk analysis and controlled recovery.                 | [apps/cloud-web/README.md](apps/cloud-web/README.md)             |
+| ZOGO Home (`home-web`)          | 5174 | Household hazard detection, investigation and containment workflows, verified with simulated devices first and real integrations later. | [apps/home-web/README.md](apps/home-web/README.md)               |
+| Status Desk (`status-desk-web`) | 5175 | Third application built on the shared core without modifying it.                                                                        | [apps/status-desk-web/README.md](apps/status-desk-web/README.md) |
+
+All three use the API on port 8001 and keep separate data boundaries.
+
+## Build your own domain
+
+Cloud, Home and Status Desk are domains on one reusable core. To add another without touching the
+core, scaffold a domain package:
+
+```text
+uv run python scripts/new_app.py --app-id my_app --title "My App" --out domains/my_app
+```
+
+The command prints `SCAFFOLD_OK` and generates a manifest, settings, models, an in-memory
+repository, a service, routes, a read-only tool, a mission type with a required verification
+rule, a verifier, a policy rule and tests. Follow
+[docs/NEW-DOMAIN-GUIDE.md](docs/NEW-DOMAIN-GUIDE.md) for registration, the database pattern, the
+frontend and the completion checklist.
 
 ## Kiro is the development environment
 
@@ -21,14 +45,15 @@ This repository is designed to be built through Kiro IDE using committed steerin
 3. `DESIGN.md` — architecture and key contracts.
 4. `CLAUDE.md` — coding-agent implementation rules (also useful as a human engineering guide).
 5. `TASKS.md` — staged build roadmap.
-6. `.kiro/steering/` — persistent Kiro project context.
-7. `.kiro/specs/` — requirements, design and implementation tasks for each major workstream.
+6. `MILESTONES.md` — current milestone status.
+7. `.kiro/steering/` — persistent Kiro project context.
+8. `.kiro/specs/` — requirements, design and implementation tasks for each major workstream.
 
 ## Important implementation rules
 
 - Do not introduce Docker or require containers for local development or deployment.
 - Keep the initial architecture modular-monolith / small-service oriented, not microservice-heavy.
-- Build Cloud and Home as distinct applications with separate deployments and data boundaries.
+- Build each application as a distinct deployment with its own data boundary.
 - Share the ZOGO core through stable interfaces, not copied code.
 - Use Strands Agents (Python) for runtime agent execution.
 - Treat model providers, storage, observability and integrations as replaceable adapters.
@@ -46,7 +71,7 @@ This repository is designed to be built through Kiro IDE using committed steerin
 - Storage: S3-compatible object storage; Supabase Storage is the initial reference adapter.
 - Model gateway: provider-neutral interface; Fireworks is an initial provider candidate, not a hard dependency.
 - Observability: OpenTelemetry instrumentation; Grafana is an optional backend.
-- Hosting: two independently hosted frontends and a small managed Python API/worker deployment. Provider and free-tier limits must be revalidated before launch.
+- Hosting: independently hosted frontends and a small managed Python API/worker deployment. Provider and free-tier limits must be revalidated before each release.
 
 Agent provider portability is currently claimed only at `contract_level`; no second real provider
 has been verified live. Live portability will be claimed only with recorded evidence in
@@ -95,14 +120,15 @@ uv run alembic upgrade head
 uv run python scripts/validate_workspace.py --fast
 ```
 
-Start the API and a reference frontend in separate terminals:
+Start the API and one frontend in separate terminals (the API port is 8001, matching
+`scripts/dev.py`):
 
 ```text
-uv run uvicorn zogo_api.main:create_app_from_env --factory --reload
+uv run uvicorn zogo_api.main:create_app_from_env --factory --reload --port 8001
 pnpm dev:cloud
 ```
 
-For ZOGO Home, run `pnpm dev:home` instead. Unit tests do not require a database:
+For ZOGO Home, run `pnpm dev:home` instead; for Status Desk, `pnpm dev:status-desk`. Unit tests do not require a database:
 
 ```text
 uv run python -m pytest tests/unit
@@ -125,8 +151,9 @@ missing it stops and points at `scripts/derive_role_urls.py`.
 ```powershell
 pnpm dev:setup                 # uv sync --all-packages, then pnpm install
 pnpm dev:migrate               # alembic upgrade head, then the Status Desk tree (below)
-pnpm dev:seed                  # idempotent demo tenants (alice, bob, carol, dave)
-pnpm dev                       # API :8000, mission worker, cloud-web :5173, home-web :5174
+pnpm dev:seed                  # idempotent local test tenants (alice, bob, carol, dave)
+pnpm dev                       # API :8001, mission worker, cloud-web :5173, home-web :5174,
+                               # status-desk-web :5175; waits up to 300 s per service
 pnpm check                     # user-view smoke checks against the running stack
 pnpm dev:stop                  # kill the recorded process trees (Ctrl+C in `pnpm dev` does too)
 ```
@@ -170,12 +197,12 @@ Desk revision stops with a clear message if `platform.current_tenant()` is missi
 
 The same commands work without pnpm: `uv run python scripts/dev.py <command>` on any platform or
 `.\scripts\dev.ps1 <command>` on Windows (if PowerShell blocks it, use
-`powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 <command>`). `pnpm build` builds both
-frontends. `pnpm check:boot` (`dev.py check --boot`) starts the stack for the run and stops it
+`powershell -ExecutionPolicy Bypass -File scripts\dev.ps1 <command>`). `pnpm build` builds all
+three frontends. `pnpm check:boot` (`dev.py check --boot`) starts the stack for the run and stops it
 afterwards.
 
-`start` writes logs to `build/dev/*.log`, waits a bounded time for `/api/v1/health` and
-`/api/v1/ready`, and kills the whole process tree on Ctrl+C (`taskkill /T /F` on Windows).
+`start` writes logs to `build/dev/*.log`, waits up to 300 s per service (`--ready-timeout`) for
+`/api/v1/health`, `/api/v1/ready` and each Vite server, and kills the whole process tree on Ctrl+C (`taskkill /T /F` on Windows).
 `check` signs in with local test tokens (`Bearer test:<subject>`) and writes
 `build/dev/check-report.json` and `build/dev/check-report.md`. It exits 0 only when no check
 failed, 1 on a failed check and 2 when a precondition (environment, tools, variable names, free
@@ -203,12 +230,12 @@ ZOGO Cloud produces probabilistic risk assessments; scenarios describe possible 
 Simulated ZOGO Home actions do not physically protect a real household.
 ZOGO Home is not a replacement for smoke alarms, certified safety systems, emergency services or human judgment.
 
-## Demo credentials
+## Local test accounts
 
-No secret, password, token or key is committed. Demo accounts are listed by Identity_Key issuer and subject:
-the local test issuer is `zogo-local`, with subjects such as `demo-owner` and `demo-member`. Passwords and
-tokens are delivered outside the repository. Hosted demo account disable date: 2027-12-31.
-The `test:<subject>` form works only with `ZOGO_ENV=local` or `ZOGO_ENV=test`.
+No secret, password, token or key is committed. `pnpm dev:seed` creates the local test subjects
+`alice`, `bob`, `carol` and `dave` under the issuer `zogo-local`. Sign in locally with the
+`test:<subject>` bearer form (for example `Bearer test:alice`). That form works only with
+`ZOGO_ENV=local` or `ZOGO_ENV=test`; staging and production use a real OIDC provider.
 
 ## What ZOGO does not claim
 
@@ -224,7 +251,7 @@ on these boundaries where recorded.
 ## Provider quotas and free-tier caveats
 
 No hosting provider is selected as verified. See [docs/hosting-matrix.md](docs/hosting-matrix.md).
-Every provider figure must be reverified before a public demo.
+Every provider figure must be reverified before relying on it for a release.
 
 ## Model provider portability
 
@@ -238,7 +265,12 @@ Executed evidence is recorded under [docs/evidence/acceptance/](docs/evidence/ac
 
 ## Status
 
-This pack is an implementation blueprint. It does not claim that code, integrations, hosted apps, predictive accuracy, security certification, or acceptance tests already exist. Kiro must implement and verify each stage.
+ZOGO is under active development. Milestone status is tracked in [MILESTONES.md](MILESTONES.md),
+and per-workstream reconciliation reports are in `docs/verification/*-reconciliation.md`
+(see [docs/verification/](docs/verification/)). Those documents list what is verified and what is
+still open; this README does not claim the work is complete. Nothing
+here claims hosted availability, predictive accuracy or security certification; only items with
+recorded execution evidence are treated as verified.
 
 ZOGO Cloud imports SARIF, `pip-audit` and `npm audit` result files; it does not execute security
 scanners. GitHub is stub/fixture-only and is not verified against the live service. Cloud

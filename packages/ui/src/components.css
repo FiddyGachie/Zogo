@@ -1,0 +1,543 @@
+/* ZOGO shared component styles. All values come from tokens.css. */
+.zogo-root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--zogo-font);
+  font-size: var(--zogo-text-base);
+  line-height: var(--zogo-leading);
+  color: var(--zogo-text);
+  background: var(--zogo-bg-gradient);
+  background-attachment: fixed;
+}
+
+.zogo-root *,
+.zogo-root *::before,
+.zogo-root *::after {
+  box-sizing: border-box;
+}
+
+.zogo-root h1,
+.zogo-root h2,
+.zogo-root h3,
+.zogo-root h4,
+.zogo-root h5,
+.zogo-root h6,
+.zogo-root p {
+  margin: 0;
+}
+
+/* Visible focus on every interactive element. */
+.zogo-root
+  :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--zogo-focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--zogo-focus-halo);
+}
+
+.zogo-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.zogo-glass {
+  background: var(--zogo-glass-bg);
+  -webkit-backdrop-filter: blur(var(--zogo-blur)) saturate(var(--zogo-saturate));
+  backdrop-filter: blur(var(--zogo-blur)) saturate(var(--zogo-saturate));
+  border: 1px solid var(--zogo-glass-border);
+  box-shadow:
+    var(--zogo-shadow),
+    inset 0 0 0 1px var(--zogo-glass-edge);
+  border-radius: var(--zogo-radius-lg);
+}
+
+/* ---------- App shell ---------- */
+.zogo-skip-link {
+  position: absolute;
+  inset-block-start: var(--zogo-space-2);
+  inset-inline-start: var(--zogo-space-2);
+  z-index: 100;
+  padding: var(--zogo-space-2) var(--zogo-space-4);
+  border-radius: var(--zogo-radius-sm);
+  background: var(--zogo-glass-bg-strong);
+  color: var(--zogo-text);
+  font-weight: 600;
+  transform: translateY(-200%);
+  transition: transform var(--zogo-dur-fast) var(--zogo-ease);
+}
+
+.zogo-skip-link:focus {
+  transform: translateY(0);
+}
+
+.zogo-header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zogo-space-3) var(--zogo-space-5);
+  margin: var(--zogo-space-3) var(--zogo-space-4) 0;
+  padding: var(--zogo-space-3) var(--zogo-space-4);
+  border-radius: var(--zogo-radius-lg);
+}
+
+.zogo-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--zogo-space-2);
+  font-size: var(--zogo-text-lg);
+  font-weight: 700;
+  color: var(--zogo-text);
+  text-decoration: none;
+}
+
+.zogo-brand::before {
+  content: "";
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border-radius: var(--zogo-radius-pill);
+  background: var(--zogo-accent);
+}
+
+.zogo-header__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--zogo-space-2);
+  margin-inline-start: auto;
+}
+
+.zogo-main {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  max-inline-size: var(--zogo-page-max);
+  margin-inline: auto;
+  padding: var(--zogo-space-5) var(--zogo-space-4) var(--zogo-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-5);
+}
+
+.zogo-main:focus {
+  outline: none;
+}
+
+.zogo-footer {
+  padding: var(--zogo-space-4);
+  text-align: center;
+  font-size: var(--zogo-text-sm);
+  color: var(--zogo-text-muted);
+}
+
+/* ---------- Menus ---------- */
+.zogo-menu {
+  position: relative;
+}
+
+.zogo-menu__panel {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + var(--zogo-space-2));
+  inset-inline-start: 0;
+  min-inline-size: min(18rem, 90vw);
+  max-inline-size: 90vw;
+  padding: var(--zogo-space-3);
+  background: var(--zogo-glass-bg-strong);
+  box-shadow:
+    var(--zogo-shadow-raised),
+    inset 0 0 0 1px var(--zogo-glass-edge);
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-3);
+}
+
+.zogo-menu[data-align="end"] .zogo-menu__panel {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.zogo-menu__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-1);
+}
+
+.zogo-menu__link {
+  display: block;
+  padding: var(--zogo-space-2) var(--zogo-space-3);
+  border-radius: var(--zogo-radius-sm);
+  color: var(--zogo-text);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.zogo-menu__link:hover,
+.zogo-menu__link[aria-current="page"] {
+  background: var(--zogo-accent-wash);
+}
+
+.zogo-menu__link[aria-current="page"] {
+  font-weight: 700;
+}
+
+/* ---------- Layout ---------- */
+.zogo-card-grid-wrap {
+  container-type: inline-size;
+  container-name: zogo-grid;
+}
+
+.zogo-card-grid {
+  display: grid;
+  gap: var(--zogo-space-4);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--zogo-card-min)), 1fr)
+  );
+}
+
+@container zogo-grid (min-width: 44rem) {
+  .zogo-card-grid > .zogo-card[data-span="2"] {
+    grid-column: span 2;
+  }
+}
+
+@container zogo-grid (max-width: 30rem) {
+  .zogo-card-grid {
+    gap: var(--zogo-space-3);
+  }
+}
+
+.zogo-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-3);
+  padding: var(--zogo-space-4);
+  min-inline-size: 0;
+  transition:
+    box-shadow var(--zogo-dur-base) var(--zogo-ease),
+    transform var(--zogo-dur-base) var(--zogo-ease);
+}
+
+.zogo-card[data-tone]:not([data-tone="neutral"]) {
+  border-inline-start: 4px solid var(--zogo-tone-fg, var(--zogo-accent));
+}
+
+.zogo-card[data-tone="success"] {
+  --zogo-tone-fg: var(--zogo-tone-success-fg);
+}
+.zogo-card[data-tone="warning"] {
+  --zogo-tone-fg: var(--zogo-tone-warning-fg);
+}
+.zogo-card[data-tone="danger"] {
+  --zogo-tone-fg: var(--zogo-tone-danger-fg);
+}
+.zogo-card[data-tone="info"] {
+  --zogo-tone-fg: var(--zogo-tone-info-fg);
+}
+
+.zogo-card__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--zogo-space-2);
+}
+
+.zogo-card__title {
+  font-size: var(--zogo-text-lg);
+  font-weight: 650;
+}
+
+.zogo-card__description {
+  color: var(--zogo-text-muted);
+  font-size: var(--zogo-text-sm);
+}
+
+.zogo-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.zogo-card__footer {
+  margin-block-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zogo-space-2);
+  align-items: center;
+}
+
+.zogo-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--zogo-space-3);
+}
+
+.zogo-page-header__title {
+  font-size: var(--zogo-text-2xl);
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.zogo-page-header__eyebrow {
+  font-size: var(--zogo-text-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--zogo-accent);
+}
+
+.zogo-page-header__description {
+  color: var(--zogo-text-muted);
+  max-inline-size: 60ch;
+}
+
+.zogo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zogo-space-2);
+}
+
+/* ---------- Buttons, badges ---------- */
+.zogo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--zogo-space-2);
+  min-block-size: 2.5rem;
+  padding: var(--zogo-space-2) var(--zogo-space-4);
+  border: 1px solid transparent;
+  border-radius: var(--zogo-radius-md);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color var(--zogo-dur-fast) var(--zogo-ease),
+    box-shadow var(--zogo-dur-fast) var(--zogo-ease);
+}
+
+.zogo-button[data-size="sm"] {
+  min-block-size: 2rem;
+  padding: var(--zogo-space-1) var(--zogo-space-3);
+  font-size: var(--zogo-text-sm);
+}
+
+.zogo-button[data-variant="primary"] {
+  background: var(--zogo-accent);
+  color: var(--zogo-text-on-accent);
+}
+
+.zogo-button[data-variant="primary"]:hover:not(:disabled) {
+  background: var(--zogo-accent-hover);
+}
+
+.zogo-button[data-variant="secondary"] {
+  background: var(--zogo-glass-bg-strong);
+  color: var(--zogo-text);
+  border-color: var(--zogo-control-border);
+}
+
+.zogo-button[data-variant="secondary"]:hover:not(:disabled) {
+  background: var(--zogo-accent-wash);
+}
+
+.zogo-button[data-variant="ghost"] {
+  background: transparent;
+  color: var(--zogo-text);
+}
+
+.zogo-button[data-variant="ghost"]:hover:not(:disabled) {
+  background: var(--zogo-accent-wash);
+}
+
+.zogo-button[data-variant="danger"] {
+  background: var(--zogo-tone-danger-fg);
+  color: #ffffff;
+}
+
+.zogo-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.zogo-icon-button {
+  inline-size: 2.5rem;
+  padding: 0;
+}
+
+.zogo-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem var(--zogo-space-3);
+  border-radius: var(--zogo-radius-pill);
+  font-size: var(--zogo-text-sm);
+  font-weight: 650;
+  background: var(--zogo-tone-neutral-bg);
+  color: var(--zogo-tone-neutral-fg);
+}
+
+.zogo-badge[data-tone="success"] {
+  background: var(--zogo-tone-success-bg);
+  color: var(--zogo-tone-success-fg);
+}
+.zogo-badge[data-tone="warning"] {
+  background: var(--zogo-tone-warning-bg);
+  color: var(--zogo-tone-warning-fg);
+}
+.zogo-badge[data-tone="danger"] {
+  background: var(--zogo-tone-danger-bg);
+  color: var(--zogo-tone-danger-fg);
+}
+.zogo-badge[data-tone="info"] {
+  background: var(--zogo-tone-info-bg);
+  color: var(--zogo-tone-info-fg);
+}
+
+/* ---------- Forms ---------- */
+.zogo-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-1);
+}
+
+.zogo-field__label {
+  font-weight: 600;
+}
+
+.zogo-field__hint {
+  font-size: var(--zogo-text-sm);
+  color: var(--zogo-text-muted);
+}
+
+.zogo-field__error {
+  font-size: var(--zogo-text-sm);
+  font-weight: 600;
+  color: var(--zogo-tone-danger-fg);
+}
+
+.zogo-control {
+  inline-size: 100%;
+  min-block-size: 2.5rem;
+  padding: var(--zogo-space-2) var(--zogo-space-3);
+  font: inherit;
+  color: var(--zogo-text);
+  background: var(--zogo-control-bg);
+  border: 1px solid var(--zogo-control-border);
+  border-radius: var(--zogo-radius-md);
+}
+
+.zogo-control[aria-invalid="true"] {
+  border-color: var(--zogo-tone-danger-fg);
+  border-width: 2px;
+}
+
+/* ---------- States, status region ---------- */
+.zogo-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--zogo-space-3);
+  padding: var(--zogo-space-5);
+}
+
+.zogo-state__title {
+  font-size: var(--zogo-text-lg);
+  font-weight: 650;
+}
+
+.zogo-state[data-kind="error"] {
+  border-inline-start: 4px solid var(--zogo-tone-danger-fg);
+}
+
+.zogo-state__meta {
+  font-family: var(--zogo-font-mono);
+  font-size: var(--zogo-text-sm);
+  color: var(--zogo-text-muted);
+}
+
+.zogo-skeleton {
+  min-block-size: 7rem;
+  border-radius: var(--zogo-radius-lg);
+  background: linear-gradient(
+    90deg,
+    rgba(15, 27, 45, 0.06),
+    rgba(15, 27, 45, 0.12),
+    rgba(15, 27, 45, 0.06)
+  );
+  background-size: 200% 100%;
+  animation: zogo-shimmer 1.4s linear infinite;
+}
+
+@keyframes zogo-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.zogo-toasts {
+  position: fixed;
+  inset-block-end: var(--zogo-space-4);
+  inset-inline-end: var(--zogo-space-4);
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: var(--zogo-space-2);
+  max-inline-size: min(26rem, calc(100vw - 2rem));
+}
+
+.zogo-toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--zogo-space-3);
+  padding: var(--zogo-space-3) var(--zogo-space-4);
+  background: var(--zogo-glass-bg-strong);
+}
+
+.zogo-toast[data-tone="success"] {
+  border-inline-start: 4px solid var(--zogo-tone-success-fg);
+}
+.zogo-toast[data-tone="danger"] {
+  border-inline-start: 4px solid var(--zogo-tone-danger-fg);
+}
+.zogo-toast[data-tone="warning"] {
+  border-inline-start: 4px solid var(--zogo-tone-warning-fg);
+}
+
+.zogo-notice {
+  padding: var(--zogo-space-3) var(--zogo-space-4);
+  border-radius: var(--zogo-radius-md);
+  background: var(--zogo-tone-warning-bg);
+  color: var(--zogo-tone-warning-fg);
+  font-weight: 600;
+}
+
+.zogo-notice[data-tone="danger"] {
+  background: var(--zogo-tone-danger-bg);
+  color: var(--zogo-tone-danger-fg);
+}
+
+.zogo-notice[data-tone="info"] {
+  background: var(--zogo-tone-info-bg);
+  color: var(--zogo-tone-info-fg);
+}

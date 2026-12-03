@@ -33,6 +33,7 @@ from platform_core.registry import (
 )
 from platform_core.registry.loader import Discover
 from policy.policy_startup import StartupCheckReport
+from zogo_api.app_registration import AppRegistries, build_app_registries, register_loaded_apps
 from zogo_api.main import run_policy_startup_checks
 from zogo_api.settings import Settings, load_settings_or_exit, validate_app_settings_or_exit
 from zogo_observability import configure_logging, configure_tracing, reset_tracing
@@ -65,6 +66,7 @@ class WorkerRuntime:
     load_result: AppLoadResult
     engines: AppEngines
     policy_startup: StartupCheckReport
+    registries: AppRegistries
 
 
 def default_assembler_factory(runtime: WorkerRuntime) -> RunnerAssembler:
@@ -102,6 +104,9 @@ def build_runtime(
 
     registry, load_result = load_registry(composition_root_definitions(), discover=discover)
     exit_on_load_failures(load_result, _logger)
+    # After ``load_apps`` and before the first claim: every loaded app registers its
+    # components (Home: R1.7). A failed registration exits non-zero here.
+    registries = register_loaded_apps(registry, build_app_registries(), logger=_logger)
     validate_app_settings_or_exit(registry.app_ids(), settings, source)
     try:
         engines = create_engines(source, registry.app_ids())
@@ -115,11 +120,13 @@ def build_runtime(
         raise
     # Before the first claim: approval self-check and TTL ceiling (R25.5, R11.13).
     try:
-        report = run_policy_startup_checks(settings, source)
+        report = run_policy_startup_checks(settings, source, registry=registries.tools)
     except BaseException:
         engines.dispose()
         raise
-    return WorkerRuntime(settings, registry, load_result, engines, report)
+    return WorkerRuntime(
+        settings, registry, load_result, engines, report, registries
+    )
 
 
 def build_poller(

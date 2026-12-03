@@ -19,32 +19,32 @@ No task in this plan is complete. Nothing here claims a hosted demo, a live prov
 
 The user accepted every decision of `design.md` section "Resolved Decisions". No task is blocked by a decision. Two steps need a person, and one conflict with platform-foundation is open.
 
-| Id   | Resolution                                                                                                                              | Tasks affected                                 |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| OD-1 | Apps are discovered through `zogo.apps` entry points read by the platform-foundation App_Loader (PF R8.17 to R8.21). This plan writes no loader. | 5.1 to 5.6, 6.1, 6.4, 6.10, 6.13, 6.14, 13.5   |
-| OD-2 | `platform.tenant.is_demo` and the Tenant_Factory exist (PF R14.11 to R14.13). This plan writes no migration.                             | 14.1 to 14.4                                   |
-| OD-3 | Three path classes (allowed, neutral, core) read from `scripts/reuse_boundary_paths.json`; neutral is checked before core.               | 2.1 to 2.8                                     |
-| OD-4 | Invented thresholds are accepted as defaults in `thresholds.py` and `acceptance-table.json`.                                            | none                                           |
-| OD-5 | `--commit` may be an ancestor with only neutral changes; artifacts may carry companions; the release status may name such an ancestor.   | 15.2, 15.4, 15.10                              |
-| OD-6 | No import exception for Cloud or Home; rule B1a is a note.                                                                              | 3.1, 3.5                                       |
-| D3   | The Status Desk publish tool is registered `db_writing` and writes through `ToolContext.fenced_tx_factory`.                             | 6.9, 6.12, 17.1, 17.2                          |
-| N-1  | Tool names use underscores and match `^[a-zA-Z0-9_-]{1,64}$`.                                                                           | 6.7, 6.9                                       |
-| I-1  | Requesters, approvers and demo accounts are Identity_Keys (issuer, subject).                                                            | 14.2, 15.16, 19.1                              |
-| T-1  | Approval TTL is per app: Home 300 s, Cloud 900 s.                                                                                       | 13.1, 13.5, 19.2                               |
-| Z-1  | Z-003 keeps its topology requirement; if hosting cannot run one API instance per unit, Z-003 stays failed until the user changes the spec. | 13.1, 13.5                                     |
+| Id   | Resolution                                                                                                                                       | Tasks affected                               |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| OD-1 | Apps are discovered through `zogo.apps` entry points read by the platform-foundation App_Loader (PF R8.17 to R8.21). This plan writes no loader. | 5.1 to 5.6, 6.1, 6.4, 6.10, 6.13, 6.14, 13.5 |
+| OD-2 | `platform.tenant.is_demo` and the Tenant_Factory exist (PF R14.11 to R14.13). This plan writes no migration.                                     | 14.1 to 14.4                                 |
+| OD-3 | Three path classes (allowed, neutral, core) read from `scripts/reuse_boundary_paths.json`; neutral is checked before core.                       | 2.1 to 2.8                                   |
+| OD-4 | Invented thresholds are accepted as defaults in `thresholds.py` and `acceptance-table.json`.                                                     | none                                         |
+| OD-5 | `--commit` may be an ancestor with only neutral changes; artifacts may carry companions; the release status may name such an ancestor.           | 15.2, 15.4, 15.10                            |
+| OD-6 | No import exception for Cloud or Home; rule B1a is a note.                                                                                       | 3.1, 3.5                                     |
+| D3   | The Status Desk publish tool is registered `db_writing` and writes through `ToolContext.fenced_tx_factory`.                                      | 6.9, 6.12, 17.1, 17.2                        |
+| N-1  | Tool names use underscores and match `^[a-zA-Z0-9_-]{1,64}$`.                                                                                    | 6.7, 6.9                                     |
+| I-1  | Requesters, approvers and demo accounts are Identity_Keys (issuer, subject).                                                                     | 14.2, 15.16, 19.1                            |
+| T-1  | Approval TTL is per app: Home 300 s, Cloud 900 s.                                                                                                | 13.1, 13.5, 19.2                             |
+| Z-1  | Z-003 keeps its topology requirement; if hosting cannot run one API instance per unit, Z-003 stays failed until the user changes the spec.       | 13.1, 13.5                                   |
 
 Steps that need a person, and the open conflict:
 
-| Id   | Item                                                                                                                                                                  | Tasks affected |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| OD-7 | CI action commit SHAs are looked up and recorded by a person with version, source, name and date. No script or model writes them.                                      | 11.6, 11.7     |
-| OD-8 | Hosting figures are entered by a person who read the provider terms, with `verified_by`, `verified_on` and `source_url`.                                               | 18.3           |
-| C-1  | PF Requirement 2 criterion 5 requires `.env.example` to list per-app names, which would be a core edit for Status Desk. Unresolved. No task edits `.env.example`.     | 5.4            |
+| Id   | Item                                                                                                                                                              | Tasks affected |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| OD-7 | CI action commit SHAs are looked up and recorded by a person with version, source, name and date. No script or model writes them.                                 | 11.6, 11.7     |
+| OD-8 | Hosting figures are entered by a person who read the provider terms, with `verified_by`, `verified_on` and `source_url`.                                          | 18.3           |
+| C-1  | PF Requirement 2 criterion 5 requires `.env.example` to list per-app names, which would be a core edit for Status Desk. Unresolved. No task edits `.env.example`. | 5.4            |
 
 ## Tasks
 
 - [ ] 1. Build the shared script library and exit-code convention
-  - [ ] 1.1 Create the `scripts/zogo_release/` package
+  - [x] 1.1 Create the `scripts/zogo_release/` package
     - Create `exitcodes.py` (`Exit` IntEnum 0, 1, 2; `combine` where 2 wins over 1), `jsonio.py` (`write_json` with sorted keys, UTF-8, LF, trailing newline, atomic temp-file rename; `read_json` raising `MalformedInput` mapped to exit 2), `gitutil.py` (typed wrappers over `git diff --name-status --no-renames`, `cat-file -e`, `merge-base --is-ancestor`, `status --porcelain=v1 -z`), `textnorm.py` (`normalise_text`: CRLF to LF, NFC), `thresholds.py` (values of OD-4), and the `Finding` dataclass
     - Create empty subpackages with `__init__.py` for `reuse`, `imports`, `docs`, `scaffold`, `evidence`, `claims`, `hosting`, `hosted`, `setup`, `security`, `tenancy` so later tasks never edit an `__init__.py`
     - Add `tests/unit/release_tools/conftest.py` with the Hypothesis profile (at least 100 examples, seed printed)
@@ -52,7 +52,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q`
     - _Requirements: Intro (exit codes), 2.1, 20.14_
 
-  - [ ] 1.2 Add JSON schemas and the schema validation helper
+  - [x] 1.2 Add JSON schemas and the schema validation helper
     - Create `docs/evidence/schema/` files `evidence-entry`, `conformance-report`, `transcript`, `hosted-run`, `check-report` and `reuse-proof` as `*.schema.json` with `additionalProperties` false everywhere, including the optional `artifact.companions` list and the optional `storage_isolation_level` field
     - Create `scripts/zogo_release/evidence/schema.py` (`validate(obj, schema_name)` returning findings; malformed schema or file maps to exit 2)
     - Write unit tests with one valid and one invalid example per schema, including an unknown field and an Acceptance_ID that does not match the pattern
@@ -67,23 +67,23 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/contract/test_markers_complete.py tests/unit/release_tools -q`
     - _Requirements: 22.1, 1.14_
 
-  - [ ]* 1.4 Write property test for marker minimums
+  - [ ]\* 1.4 Write property test for marker minimums
     - **Property 37: Marker minimums**
     - **Validates: Requirements 22.1, 1.14**
 
-  - [ ]* 1.5 Write property test for schema round trips
+  - [ ]\* 1.5 Write property test for schema round trips
     - **Property 28: Schemas round-trip valid objects and reject unknown fields**
     - **Validates: Requirements 20.2, 20.3, 20.4, 21.3, 2.7, 8.9, 7.5, 19.2**
 
 - [ ] 2. Implement the core-edit guard with baseline, path classes and recorded fixes
-  - [ ] 2.1 Implement path classification
+  - [x] 2.1 Implement path classification
     - Create `scripts/reuse_boundary_paths.json` with the `core`, `allowed`, `core_carve_outs` and `neutral` entries of the design (slug and app id templates)
     - Create `scripts/zogo_release/reuse/paths.py`: `normalise_path` (posix, rejects `..`), `PathClass`, `PathSets`, `classify` with precedence allowed, neutral, core, unclassified (neutral before core because `.kiro/specs/*/tasks.md` lies below `.kiro/specs/`)
     - Write unit tests for slug versus app id substitution (`status_desk` and `status-desk`) and for the three mutation paths of the guard test
     - Verification: `uv run pytest tests/unit/release_tools -q -k reuse_paths`
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.17_
 
-  - [ ]* 2.2 Write property test for path classification
+  - [ ]\* 2.2 Write property test for path classification
     - **Property 1: Path classification is total and exclusive**
     - **Validates: Requirements 2.1, 2.2, 2.4, 2.5**
 
@@ -94,11 +94,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k "records or lockdiff"`
     - _Requirements: 2.3, 2.7, 2.8, 2.9, 2.10_
 
-  - [ ]* 2.4 Write property test for the lockfile rule
+  - [ ]\* 2.4 Write property test for the lockfile rule
     - **Property 3: Lockfile changes are accepted only when additive and scoped to the app**
     - **Validates: Requirements 2.3**
 
-  - [ ]* 2.5 Write property test for record ranges
+  - [ ]\* 2.5 Write property test for record ranges
     - **Property 4: Core_Change_Record ranges decide accepted core edits**
     - **Validates: Requirements 2.8, 2.9, 2.10**
 
@@ -110,7 +110,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k guard`
     - _Requirements: 2.1, 2.4, 2.5, 2.6, 2.7, 2.15, 2.16_
 
-  - [ ]* 2.7 Write property test for the guard verdict
+  - [ ]\* 2.7 Write property test for the guard verdict
     - **Property 2: The guard verdict is monotonic in the change set**
     - **Validates: Requirements 2.1, 2.4, 2.5, 2.11, 2.12**
 
@@ -135,11 +135,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k tsscan`
     - _Requirements: 3.3, 3.4_
 
-  - [ ]* 3.3 Write property test for Python import violations
+  - [ ]\* 3.3 Write property test for Python import violations
     - **Property 6: Python import violations are reported if and only if a forbidden import statement exists**
     - **Validates: Requirements 1.9, 1.10, 3.1, 3.2, 3.5, 3.8**
 
-  - [ ]* 3.4 Write property test for TypeScript import violations
+  - [ ]\* 3.4 Write property test for TypeScript import violations
     - **Property 7: TypeScript import violations follow resolved specifiers**
     - **Validates: Requirements 3.3, 3.4**
 
@@ -175,7 +175,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/platform_core -q -k "app_env or role or approval_ttl"`
     - _Requirements: 10.8, 10.9, 10.13, PF 2, PF 9_
 
-  - [ ]* 5.5 Write property test for loader order independence
+  - [ ]\* 5.5 Write property test for loader order independence
     - **Property 5: App registration is independent of discovery order and isolated per app**
     - **Validates: Requirements 2.13, 1.9**
 
@@ -196,11 +196,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k "scaffold or archive"`
     - _Requirements: 6.2, 6.3, 6.6, 6.7, 6.8_
 
-  - [ ]* 6.3 Write property test for scaffolding
+  - [ ]\* 6.3 Write property test for scaffolding
     - **Property 11: Scaffolding substitutes every placeholder and rejects invalid ids**
     - **Validates: Requirements 6.2, 6.3**
 
-  - [ ] 6.4 Scaffold the Status Desk package skeleton
+  - [x] 6.4 Scaffold the Status Desk package skeleton
     - Run `scripts/new_app.py` for `status_desk`, then add `domains/status-desk/pyproject.toml` (entry point `status_desk = "zogo_status_desk.app:get_app"` in the group `zogo.apps`), `manifest.yaml` (six names prefixed `status_desk_`, storage prefix `status_desk/`), `zogo_status_desk/settings.py` using `app_env`, `alembic.ini` with `alembic_version_status_desk`, and `migrations/env.py` that creates the schema before configuring Alembic
     - Verification: `uv run python -c "import zogo_status_desk"` and `uv run pytest tests/unit/status_desk -q`
     - _Requirements: 1.1, 1.15, 4.1, 4.2, 4.3, 6.5_
@@ -274,7 +274,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k samples`
     - _Requirements: 5.2, 5.3, 5.4, 5.5, 5.6_
 
-  - [ ]* 8.2 Write property test for doc samples
+  - [ ]\* 8.2 Write property test for doc samples
     - **Property 8: Doc sample extraction and validation**
     - **Validates: Requirements 5.3, 5.4, 5.5**
 
@@ -288,11 +288,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/contract/test_interface_snapshots.py -q`
     - _Requirements: 5.8, 5.9_
 
-  - [ ]* 8.5 Write property test for interface drift
+  - [ ]\* 8.5 Write property test for interface drift
     - **Property 9: Interface drift needs a contract version bump**
     - **Validates: Requirements 5.9**
 
-  - [ ]* 8.6 Write property test for generated-file determinism
+  - [ ]\* 8.6 Write property test for generated-file determinism
     - **Property 10: Generated files are deterministic**
     - **Validates: Requirements 5.7, 6.6, 6.7**
 
@@ -333,11 +333,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run python scripts/run_contract_suites.py --report build/conformance-report.json`
     - _Requirements: 7.4, 7.5, 7.8_
 
-  - [ ]* 9.7 Write property test for report consistency
+  - [ ]\* 9.7 Write property test for report consistency
     - **Property 12: Conformance reports are internally consistent**
     - **Validates: Requirements 7.4, 7.5, 7.8**
 
-  - [ ]* 9.8 Write property test for adapter equivalence
+  - [ ]\* 9.8 Write property test for adapter equivalence
     - **Property 13: Real and fake adapters are equivalent under the shared cases**
     - **Validates: Requirements 7.2, 7.6**
 
@@ -362,7 +362,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k envfilter`
     - _Requirements: 8.4, 8.11_
 
-  - [ ]* 10.3 Write property test for the environment filter
+  - [ ]\* 10.3 Write property test for the environment filter
     - **Property 14: The fresh-clone environment is minimal and Docker-free**
     - **Validates: Requirements 8.4, 8.11**
 
@@ -387,11 +387,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k "junit or merge"`
     - _Requirements: 9.3, 9.12, 20.5, 20.6_
 
-  - [ ]* 11.2 Write property test for artifact counting
+  - [ ]\* 11.2 Write property test for artifact counting
     - **Property 16: Artifact counting and the pass rule**
     - **Validates: Requirements 9.3, 20.5, 20.6**
 
-  - [ ]* 11.3 Write property test for JUnit merge
+  - [ ]\* 11.3 Write property test for JUnit merge
     - **Property 17: JUnit merge adds counts and fails on a bad input**
     - **Validates: Requirements 9.12**
 
@@ -400,7 +400,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k security_report`
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9_
 
-  - [ ]* 11.5 Write property test for the security report
+  - [ ]\* 11.5 Write property test for the security report
     - **Property 27: Security report verdict and allowlist expiry**
     - **Validates: Requirements 19.3, 19.4, 19.9**
 
@@ -420,7 +420,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/contract/test_workflow_pins.py tests/contract/test_workflow_docs.py -q`
     - _Requirements: 9.7, 9.9, 9.11_
 
-  - [ ]* 11.9 Write property test for the workflow checker
+  - [ ]\* 11.9 Write property test for the workflow checker
     - **Property 18: Workflow pin and permission check**
     - **Validates: Requirements 9.7, 9.9**
 
@@ -438,7 +438,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run python scripts/check_env_separation.py` and `uv run pytest tests/unit/release_tools -q -k env_separation`
     - _Requirements: 10.4, 10.5_
 
-  - [ ]* 13.3 Write property test for env separation
+  - [ ]\* 13.3 Write property test for env separation
     - **Property 19: Environment templates stay separated**
     - **Validates: Requirements 10.4, 10.5**
 
@@ -479,7 +479,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/integration -q -k demo_data`
     - _Requirements: 13.2_
 
-  - [ ]* 14.4 Write property test for repeated runs
+  - [ ]\* 14.4 Write property test for repeated runs
     - **Property 15: Repeated runs of setup and provisioning commands are idempotent**
     - **Validates: Requirements 1.13, 4.5, 13.1**
 
@@ -505,19 +505,19 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/contract/test_record_evidence.py -q`
     - _Requirements: 20.5, 20.6, 20.7, 20.8, 20.9, 20.10, 20.13, 25.2_
 
-  - [ ]* 15.5 Write property test for recorded test ids
+  - [ ]\* 15.5 Write property test for recorded test ids
     - **Property 29: Recorded test ids are the sorted union**
     - **Validates: Requirements 20.9**
 
-  - [ ]* 15.6 Write property test for staleness
+  - [ ]\* 15.6 Write property test for staleness
     - **Property 33: Staleness follows changes outside the neutral paths**
     - **Validates: Requirements 21.6, 21.7, 20.7**
 
-  - [ ]* 15.7 Write property test for banned claims
+  - [ ]\* 15.7 Write property test for banned claims
     - **Property 34: Banned claims are detected wherever they hide**
     - **Validates: Requirements 12.9, 16.9, 19.10, 22.9, 22.10**
 
-  - [ ]* 15.8 Write property test for required statements
+  - [ ]\* 15.8 Write property test for required statements
     - **Property 35: Required statements and headings are checked after normalisation**
     - **Validates: Requirements 23.1, 23.3, 23.10, 23.11**
 
@@ -531,19 +531,19 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k gate`
     - _Requirements: 2.8, 2.10, 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.9, 21.10, 21.11, 21.12, 21.17_
 
-  - [ ]* 15.11 Write property test for completion words
+  - [ ]\* 15.11 Write property test for completion words
     - **Property 36: Completion words need a passing release status**
     - **Validates: Requirements 21.15, 21.16**
 
-  - [ ]* 15.12 Write property test for gate soundness
+  - [ ]\* 15.12 Write property test for gate soundness
     - **Property 30: The gate is sound and complete**
     - **Validates: Requirements 20.1, 21.1, 21.2, 21.4, 21.11, 21.12, 10.11**
 
-  - [ ]* 15.13 Write property test for gate monotonicity
+  - [ ]\* 15.13 Write property test for gate monotonicity
     - **Property 31: The gate is monotone in evidence quality**
     - **Validates: Requirements 21.4, 21.13**
 
-  - [ ]* 15.14 Write property test for tamper detection
+  - [ ]\* 15.14 Write property test for tamper detection
     - **Property 32: Digest and recount tampering is always detected**
     - **Validates: Requirements 21.5, 16.6**
 
@@ -558,11 +558,11 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k hosted`
     - _Requirements: 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10_
 
-  - [ ]* 15.17 Write property test for the hosted client
+  - [ ]\* 15.17 Write property test for the hosted client
     - **Property 21: The hosted client never leaves its allowlist and never prints a token**
     - **Validates: Requirements 13.8, 13.11, 8.10**
 
-  - [ ]* 15.18 Write property test for the hosted verdict
+  - [ ]\* 15.18 Write property test for the hosted verdict
     - **Property 22: Hosted verdict and latency percentile**
     - **Validates: Requirements 13.6, 13.7, 13.9, 13.10**
 
@@ -571,7 +571,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/contract/test_verify_hosted.py -q`
     - _Requirements: 13.8, 13.11_
 
-  - [ ]* 15.20 Write property test for hosted evidence acceptance
+  - [ ]\* 15.20 Write property test for hosted evidence acceptance
     - **Property 23: Hosted evidence is accepted only when current, distinct and live**
     - **Validates: Requirements 13.12, 13.13, 13.14, 10.11**
 
@@ -619,15 +619,15 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest -m "z005 or z006 or z008 or z009 or z010 or z011" -q`
     - _Requirements: 22.2, 22.3, 22.4, 22.5, 22.6, 22.7_
 
-  - [ ]* 17.8 Write property test for duplicate submissions
+  - [ ]\* 17.8 Write property test for duplicate submissions
     - **Property 24: Duplicate submissions produce one provider write per action hash**
     - **Validates: Requirements 15.9, 15.7**
 
-  - [ ]* 17.9 Write property test for tenant registry coverage
+  - [ ]\* 17.9 Write property test for tenant registry coverage
     - **Property 25: Tenant registry coverage**
     - **Validates: Requirements 17.3, 17.4, 17.8**
 
-  - [ ]* 17.10 Write property test for observability evidence
+  - [ ]\* 17.10 Write property test for observability evidence
     - **Property 26: Observability evidence counts and thresholds**
     - **Validates: Requirements 18.3, 18.5, 18.7**
 
@@ -637,7 +637,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k hosting`
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7_
 
-  - [ ]* 18.2 Write property test for hosting matrix rules
+  - [ ]\* 18.2 Write property test for hosting matrix rules
     - **Property 20: Hosting matrix rules**
     - **Validates: Requirements 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7**
 
@@ -669,7 +669,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k demo_scenario`
     - _Requirements: 24.7, 24.8, 24.10_
 
-  - [ ]* 19.4 Write property test for runbook headings and duration
+  - [ ]\* 19.4 Write property test for runbook headings and duration
     - **Property 38: Runbook headings match the scenario, and the duration budget is exact**
     - **Validates: Requirements 24.3, 24.10**
 
@@ -684,7 +684,7 @@ Steps that need a person, and the open conflict:
     - Verification: `uv run pytest tests/unit/release_tools -q -k validate_workspace`
     - _Requirements: 25.1, 25.2, 25.4, 25.5_
 
-  - [ ]* 20.2 Write property test for done tasks
+  - [ ]\* 20.2 Write property test for done tasks
     - **Property 39: Done tasks need evidence**
     - **Validates: Requirements 25.2, 25.4**
 

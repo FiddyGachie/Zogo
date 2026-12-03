@@ -30,6 +30,7 @@ them.
 | `globals` | 16.5.0 | Root `pnpm-lock.yaml` |
 | `@playwright/test` | 1.65.1 | Root `pnpm-lock.yaml`; Chromium browser tests passed for Cloud and Home |
 | `@axe-core/playwright` | 4.14.0 | Root `pnpm-lock.yaml`; axe scans reported zero serious or critical violations |
+| `material-symbols` | 0.49.0 | `packages/ui` (`pnpm-lock.yaml`); self-hosted Material Symbols Outlined variable font, no third-party font origin in the CSP |
 | `pip-audit` | 2.10.1 | `uv.lock`; CI scans the exported locked dependency set |
 | `strands-agents` | 1.65.0 (pin only) | `uv.lock`; **compatibility NOT established**. Probes C1-C8 are not real behavioural probes yet (agent-runtime 16.1 is reopened). No model provider or quota was tested |
 | `lodash` | 4.17.20 | Synthetic seeded Cloud fixture only; not production dependency |

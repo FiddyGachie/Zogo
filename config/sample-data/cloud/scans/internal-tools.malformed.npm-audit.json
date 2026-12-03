@@ -1,0 +1,4 @@
+{
+  "auditReportVersion": 1,
+  "vulnerabilities": ["this should be an object keyed by package name"]
+}

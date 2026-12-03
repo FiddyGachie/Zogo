@@ -106,7 +106,7 @@ Ownership and coordination with agent-runtime. The agent-runtime package owns `t
     - Assert `tool_invocation.agent_run_id` links to its run
     - _Requirements: 28.2, 28.3, 28.4, 28.5, 23.6_
 
-- [ ] 2. Pure state machine, hashing, plan validation and scheduling
+- [x] 2. Pure state machine, hashing, plan validation and scheduling
   - [x] 2.1 Implement the transition table and `transition()`
     - In `mission_core/domain/transitions.py` encode M1 to M20 as a module-level `TRANSITION_TABLE` with guard predicates over `GuardInputs`
     - Implement `transition()` and `allowed_pairs()` with no clock, database or network access; `now` is an argument
@@ -404,7 +404,7 @@ Ownership and coordination with agent-runtime. The agent-runtime package owns `t
     - **Property 24: Ingestion accepts valid text and rejects the rest**
     - **Validates: Requirements 17.1, 17.2, 17.3, 17.4**
 
-- [ ] 10. Audit and observability
+- [x] 10. Audit and observability
   - [x] 10.1 Complete audit coverage, redaction and payload limits
     - Define the `AuditAction` enum for every action in the audit list and ensure each emitter exists in the services (including `terminal_hook_failed`)
     - Enforce the 16384-byte payload limit by storing larger content as an Evidence_Item with `content_ref`, and pass every payload through the Redactor
@@ -469,7 +469,7 @@ Ownership and coordination with agent-runtime. The agent-runtime package owns `t
 - [x] 13. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 14. Proof-carrying report and mission UI
+- [x] 14. Proof-carrying report and mission UI
   - [x] 14.1 Implement the report builder and route
     - Implement the pure `build_report` and `render_report` (RFC 8785 bytes) from a repeatable-read snapshot filtered by `as_of_event_sequence`, with grouped evidence, `uncertainties`, `source_of_truth = false` on `narrative`, `FindingWithoutEvidenceError` and `InconsistentReportError`
     - Add `GET /api/v1/missions/{mission_id}/report` mapping `InconsistentReportError` to 500 `internal_error`
@@ -536,7 +536,7 @@ Ownership and coordination with agent-runtime. The agent-runtime package owns `t
     - Assert that events written through the agent-runtime package carry issuer `zogo-system` and `actor_kind` `agent_runtime`, and that the Worker `ToolInvoker` and the agent-runtime `ToolBroker` share one `FencedTxProvider`
     - _Requirements: 11.12, 11.13, 11.14, 11.15, 12.1, 13.14, 14.13, 25.5, 25.7, 26.4, 26.9, 26.10, 27.5, 27.9, 29.2, 29.7_
 
-- [-] 16. Final checkpoint - Ensure all tests pass
+- [ ] 16. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

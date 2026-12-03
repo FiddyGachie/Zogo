@@ -1,0 +1,39 @@
+{
+  "dependencies": [
+    {
+      "name": "sample-web-framework",
+      "version": "1.0.0",
+      "vulns": [
+        {"id": "ZOGO-SAMPLE-0001", "fix_versions": ["1.0.1"], "severity": "critical", "description": "Synthetic sample advisory. Not a real vulnerability."},
+        {"id": "ZOGO-SAMPLE-0002", "fix_versions": ["1.0.2"], "severity": "high", "description": "Synthetic sample advisory. Not a real vulnerability."}
+      ]
+    },
+    {
+      "name": "sample-http-client",
+      "version": "2.0.0",
+      "vulns": [
+        {"id": "ZOGO-SAMPLE-0003", "fix_versions": ["2.0.1"], "severity": "medium", "description": "Synthetic sample advisory. Not a real vulnerability."},
+        {"id": "ZOGO-SAMPLE-0003", "fix_versions": ["2.0.1"], "severity": "medium", "description": "Duplicate of the entry above on purpose."}
+      ]
+    },
+    {
+      "name": "sample-yaml-parser",
+      "version": "0.5.0",
+      "vulns": [
+        {"id": "ZOGO-SAMPLE-0004", "fix_versions": ["0.5.1"], "severity": "low", "description": "Synthetic sample advisory. Not a real vulnerability."}
+      ]
+    },
+    {
+      "name": "sample-yaml-parser",
+      "version": "0.5.0",
+      "vulns": [
+        {"id": "ZOGO-SAMPLE-0004", "fix_versions": ["0.5.1"], "severity": "low", "description": "Duplicate dependency entry on purpose."}
+      ]
+    },
+    {
+      "name": "sample-clean-lib",
+      "version": "3.1.0",
+      "vulns": []
+    }
+  ]
+}

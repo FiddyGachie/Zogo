@@ -1,1 +1,38 @@
-{"$schema":"https://json-schema.org/draft/2020-12/schema","additionalProperties":false,"type":"object","required":["commit","steps"],"properties":{"commit":{"type":"string"},"steps":{"type":"array"}}}
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Setup transcript",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "platform", "commit_sha", "docker_on_path", "tool_versions", "steps"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "platform": {"enum": ["win32", "linux"]},
+    "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "docker_on_path": {"type": "boolean"},
+    "tool_versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["python", "node", "pnpm", "uv", "psql"],
+      "properties": {
+        "python": {"type": "string"}, "node": {"type": "string"}, "pnpm": {"type": "string"},
+        "uv": {"type": "string"}, "psql": {"type": "string"}
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["step_id", "command", "started_at", "finished_at", "exit_code", "output_tail"],
+        "properties": {
+          "step_id": {"type": "string", "minLength": 1},
+          "command": {"type": "string", "minLength": 1},
+          "started_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
+          "finished_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
+          "exit_code": {"type": "integer"},
+          "output_tail": {"type": "array", "maxItems": 200, "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

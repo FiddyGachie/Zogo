@@ -2,7 +2,7 @@
 
 ## Overview
 
-This plan implements the `home` app of ZOGO from `requirements.md` (21 requirements) and `design.md` (36 correctness properties, 15 resolved decisions). The implementation language is Python for `domains/home/` and the API, and React with strict TypeScript for `apps/home-web/`. Both come from the design, so no language question applies.
+This plan implements the `home` app of ZOGO from `requirements.md` (31 requirements) and `design.md` (42 correctness properties, 15 resolved decisions and decisions D16 to D24 of the document amendment). Requirements 1 to 21 are the simulator-first hazard feature (sections 1 to 25). Requirements 22 to 31 are the utility document ingestion amendment (sections 26 to 42), which handles real user data and is not simulated. The implementation language is Python for `domains/home/` and the API, and React with strict TypeScript for `apps/home-web/`. Both come from the design, so no language question applies.
 
 Everything is simulator-first. No task operates, connects to, or claims to operate a physical device. Every record, action, receipt and verification produced here is labelled `simulated`, and verification of a simulated closure verifies only the simulated world state. Thresholds are demonstration values and make no claim of conformity with any safety standard.
 
@@ -42,9 +42,23 @@ All decisions of `design.md` are accepted as proposed and no task is blocked by 
 | RD-14 | Identity_Key (issuer, subject) for requesters, approvers and actors                                                          | 14.4, 19.1, 22.4                                                 |
 | RD-15 | `zogo.apps` entry point, no Composition_Root, per-app names                                                                  | 1.2, 1.3                                                         |
 
+### Utility document ingestion (Requirements 22 to 31)
+
+Sections 26 to 42 implement the amendment of Requirements 22 to 31 and the design section `Utility Document Ingestion and Consumption`. They are appended after section 25 so that no existing task id or checkbox changes. They depend on the earlier sections as follows: 26 on 2.1, 27 on 3.x and 4.x, 29 and 33 on the Storage_Adapter, 30 on 16 (mission types) and on the agent-runtime `FakeRuntime`, 34 on 18.1, 37 on 22.1. No in-memory shortcut replaces the database for documents (conflict C9 of the design). Live extraction (42.1) is blocked on an owner-configured vision profile and on prerequisites P5 to P8 of the design.
+
+| Requirement | Tasks                    | Requirement | Tasks                          |
+| ----------- | ------------------------ | ----------- | ------------------------------ |
+| 22          | 28.1 to 28.5, 29.2, 34.1 | 27          | 26.1, 26.2, 27.2, 34.2         |
+| 23          | 29.1, 29.3, 34.1, 38.1   | 28          | 27.4, 32.1 to 32.3, 34.2, 37.4 |
+| 24          | 30.1, 30.4, 38.3, 42.1   | 29          | 26.2, 33.1 to 33.3, 35.1, 38.1 |
+| 25          | 30.2 to 30.6, 38.2, 42.1 | 30          | 27.1, 34.3, 35.1, 40.2         |
+| 26          | 26.3, 31.1 to 31.3, 34.1 | 31          | 37.1 to 37.5                   |
+
+Open questions of the owner (design section `Open questions for the owner`, Q1 to Q10) do not block any task except 42.1. Q1 sets the retention defaults, Q7 and Q8 are settled by tasks 28.1 and 30.3.
+
 ## Tasks
 
-- [ ] 1. Home domain skeleton, settings, manifest and import-boundary checks
+- [x] 1. Home domain skeleton, settings, manifest and import-boundary checks
   - [x] 1.1 Create the `domains/home/zogo_home/` package skeleton and primitives
     - Create the package layout of the design with empty modules and `__init__.py` files for registry, readings, rules, incidents, simulator, devices, agent, claims, tools, verifiers, missions, report, services, routes and migrations_support
     - Implement `clock.py` (`Clock` Protocol, `SystemClock`, `VirtualClock` that never moves backwards and rejects `seconds` below 1), `prng.py` (`derive_noise` from SHA-256 of `{seed}:{sensor_ref}:{step_index}` mapped to 4 decimal places) and `namespace.py` (`ZOGO_HOME_NAMESPACE`)
@@ -60,14 +74,14 @@ All decisions of `design.md` are accepted as proposed and no task is blocked by 
     - Define no approval TTL variable (the default policy rule carries `approval_ttl_seconds` 300, at most the per-app Effective_Approval_TTL `ZOGO_APPROVAL_TTL_SECONDS_HOME`) and validate the per-app variables `ZOGO_DATABASE_URL_HOME`, `ZOGO_STORAGE_ACCESS_KEY_HOME` and `ZOGO_STORAGE_SECRET_KEY_HOME` through the platform naming function
     - _Requirements: 3.1, 11.2, 21.1, 21.2_
 
-  - [ ] 1.3 Implement the `home` App_Manifest and `register_home`
+  - [x] 1.3 Implement the `home` App_Manifest and `register_home`
     - Create `manifest.py` with the seven modules, `storage_prefix` `home/`, the six `required_permissions`, `HOME_MODULES` for the Module_Allowlist and `get_app_definition` as the entry point target
     - Implement `register_home(registries)` with explicit ordered calls (Tools, AgentDefinition, Mission_Types and required rules, Verifiers, default policy rules) that exits non-zero on any failure before a port is bound
     - Declare the `zogo.apps` entry point `home` in `domains/home/pyproject.toml` returning the Home App_Definition (manifest and module mapping), create no composition-root file for Home, add no Home import under `services/api/`, and call `register_home` from the API and Worker startup after `load_apps` has loaded it
     - Write a test that the App_Registry resolves all seven module names, that a failing registration exits non-zero, and that the generic loader registers `home` with zero changed files under `packages/` and `services/api/`
     - _Requirements: 1.6, 1.7, 1.13, 1.14, 1.15_
 
-  - [ ] 1.4 Implement static boundary checks H1 to H10
+  - [x] 1.4 Implement static boundary checks H1 to H10
     - Add checks H1 to H10 to `scripts/validate_workspace.py` and `tests/unit/test_home_boundaries.py`, each printing the offending path and exiting non-zero, with one failing and one passing fixture per rule
     - Include the `eval` and `exec` check (H5), the Tool_Registry sensitivity check (H6), the route-database-import check (H7), the Tool name set check (H8), the file and fixture patterns (H9) and the bundle and docs banned-phrase scan (H10)
     - Create an initial `docs/HOME-REAL-DEVICE-GATE.md` and add the Disclaimer_Text to `README.md` so that H9 passes; task 24.1 finalises both
@@ -75,7 +89,7 @@ All decisions of `design.md` are accepted as proposed and no task is blocked by 
     - Resolved decision RD-4: H8 asserts six read Tools plus `home_valve_close`
     - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.8, 1.9, 1.10, 1.15, 2.10, 11.3, 17.5, 21.10_
 
-  - [ ] 1.5 Write unit tests for settings, manifest and primitives
+  - [x] 1.5 Write unit tests for settings, manifest and primitives
     - Test out-of-range and cross-field settings exit non-zero with the variable name and no value, and that every setting appears in `.env.example`
     - Test that `ZOGO_HOME_ACTION_PROVIDER` other than `simulator` exits with `provider_not_supported`
     - _Requirements: 11.2, 21.1, 21.2_
@@ -121,7 +135,7 @@ All decisions of `design.md` are accepted as proposed and no task is blocked by 
     - **Validates: Requirements 2.6, 2.7**
 
 - [ ] 4. Privacy validators and registry service
-  - [ ] 4.1 Implement privacy validators
+  - [x] 4.1 Implement privacy validators
     - Implement `find_forbidden_field` at any nesting depth, `detect_personal_data` (email, 7 or more digits, street address) and `sanitise_text` (control characters to U+FFFD, bidi overrides rejected, length limit)
     - _Requirements: 2.2, 2.3, 2.8_
 
@@ -629,11 +643,267 @@ All decisions of `design.md` are accepted as proposed and no task is blocked by 
 - [ ] 25. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [ ] 26. Utility documents: database migration, RLS and grants
+  - [ ] 26.1 Create Alembic revision `home_safety_0002` for the document and consumption tables
+    - Depends on `home_safety_0001`. Create `home_document`, `home_document_page`, `home_extraction_proposal`, `home_meter`, `home_consumption_reading`, `home_consumption_decision` and `home_doc_rate_window` in `app_home` with `tenant_id`, `app_id` CHECK equal to `home`, composite keys, forced RLS using `platform.current_tenant()` and `platform.current_app()`, and add `document_extraction_enabled boolean NOT NULL DEFAULT false` to the Household table
+    - Add the CHECKs of the design: discarded proposal has no values, `extracted_*` entry methods carry provenance, every reading carries `confirmed_by_*` and `confirmed_at`, `identifier_last4` pattern, `epoch` at least 1, the register and billing unique keys (confirm `NULLS NOT DISTINCT` against the target PostgreSQL version first and record the result in `docs/compatibility.md`), and no column named `price`, `cost`, `currency`, `account`, `name` or `address`
+    - The upgrade, downgrade to `home_safety_0001` and upgrade sequence must give a zero-line schema dump difference
+    - _Requirements: 21.3, 26.11, 27.1, 27.2, 27.3, 27.5, 29.9_
+
+  - [ ] 26.2 Grant privileges and register the tenant tables
+    - Grant `SELECT`, `INSERT` and `DELETE` on the new tables to `zogo_app_home` and the migration role only, `UPDATE` only on the columns listed in the design data-model section (Document `review_state`, `reviewed_at`, `mission_id`, `purged_at`, `purge_failed_at`, `extraction_attempts`, `extraction_kind`, `extraction_profile_id`, proposal `status`, Meter `unit`, `epoch`, `status`, rate window), no `UPDATE` on `home_consumption_reading`, and no `TRUNCATE`
+    - Register every new table in the tenant-table registry and update the exact-grant test of R21.5 to the extended list
+    - _Requirements: 21.5, 27.4, 29.4, 29.9_
+
+  - [ ] 26.3 Write migration and grant tests
+    - Integration tests for the schema dump difference, the CHECKs (a discarded proposal with a value, an `extracted_confirmed` reading without a proposal id, a reading without `confirmed_at`), the unique keys, the exact grant list, and SQLSTATE `42501` for `zogo_app_cloud` on each new table
+    - _Requirements: 26.11, 27.5, 29.4, 29.10_
+
+- [ ] 27. Utility documents: settings, models, repositories, manifest and static checks
+  - [ ] 27.1 Add the document and consumption settings
+    - Add the 20 variables of the R30 table to `HomeSettings` with ranges and the three cross-field rules, list them in `.env.example` and extend the test that fails for a variable missing from `.env.example`
+    - Invalid values exit non-zero before a port is bound, with one log record per variable that names it and omits its value
+    - _Requirements: 21.1, 21.2, 30.6_
+
+  - [ ] 27.2 Implement the Pydantic models and the unit and decimal rules
+    - Create `Document`, `DocumentPage`, `Candidate`, `Region`, `DocumentPageInput`, `DocumentPageProposals`, `Decision`, `FinalValues`, `Meter`, `ConsumptionReading`, the utility to unit allowlists and the per-unit plausible maxima, all with `extra="forbid"`, decimals as strings with at most 4 fractional digits and no float
+    - Response models expose `identifier_masked` only and no storage key, file name or extracted text
+    - _Requirements: 23.6, 25 (schema), 26.2, 27.1, 27.2, 27.6_
+
+  - [ ] 27.3 Implement the repositories
+    - Create tenant-scoped repositories for Document, DocumentPage, Proposal, Meter, ConsumptionReading, ConsumptionDecision and the document rate window on `TenantRepository` with the tenant and app predicate on every statement, no caller-supplied scope, and the Household and Document row locks used by upload and confirmation
+    - _Requirements: 22.11, 26.14, 29.9_
+
+  - [ ] 27.4 Update the manifest, banned phrases and static checks
+    - Add `home.documents.process` to the `home` manifest `required_permissions` (R1.13) and keep the Tool count at 7
+    - Append the 5 patterns of R28.6 to `banned_phrases.json` after the existing 11 without changing their indices, add `\b` after the noun and the whole-string exemption for the Observation_Limit_Text, and add 5 violating and 5 acceptable phrases per new pattern
+    - Add checks H11 (no import of `consumption` or `documents` from `rules`, `incidents`, `devices`, `containment`, `verifiers`, `simulator`), H12 (the only `INSERT` into `home_consumption_reading` is in `consumption/review.py`) and H13 (no logger call with a content-named variable in the three new packages) to `scripts/validate_workspace.py` and `tests/unit/test_home_boundaries.py`
+    - _Requirements: 1.13, 26.11, 28.4, 28.6_
+
+- [ ] 28. Utility documents: upload validation pipeline
+  - [ ] 28.1 Run the PDF and image library compatibility probe
+    - Compare the options of the design (pypdf or pikepdf, pypdfium2, Pillow) on the Windows and Linux runners: wheel availability with no system binary, a killable render worker under `ProcessPoolExecutor`, the `NULLS NOT DISTINCT` result of 26.1, known advisories and licences, and the behaviour on each fixture of 28.5
+    - Record versions, results and advisories in `docs/compatibility.md` as probes P5 to P8 (gateway image part, `vision` feature, runtime image input, Storage_Adapter `list_prefix` and system context) and pin versions only after the probe passes
+    - Decide Q7 (synchronous versus asynchronous render) from the result and record it in the design decisions
+    - _Requirements: 22.7, 22.9, 30.8_
+
+  - [ ] 28.2 Implement magic-byte sniffing and the ordered pipeline
+    - Implement `sniff_media_type` over the leading bytes, the size and emptiness checks, and `validate_document` that returns the first failing code in the order of the design table, ignoring file name and client type
+    - Cover the 4 accepted types and the rejection of SVG, HTML, GIF, TIFF, HEIC, Office files and archives
+    - _Requirements: 22.2, 22.3, 22.4, 22.15_
+
+  - [ ] 28.3 Implement PDF structure and active-content inspection
+    - Implement `inspect_pdf` that rejects encrypted PDFs (including an empty password), counts pages, and walks every resolvable object including object streams for the keys and annotation kinds of the design (plus D19 hardening), without executing content
+    - _Requirements: 22.7, 22.8_
+
+  - [ ] 28.4 Implement rendering and metadata-free re-encoding
+    - Implement `render_pdf_pages` and `reencode_image` with header-only pixel checks, frame count, EXIF orientation, resize to the long-edge cap, PNG output with no ancillary chunks, a killable worker process and the total render timeout
+    - _Requirements: 22.6, 22.9, 22.16, 22.18_
+
+  - [ ] 28.5 Create synthetic fixtures and write the upload validation tests
+    - Create the fixtures listed in the design testing section with obviously fake names and addresses and no real account number, e-mail address or run of 7 or more digits, and verify the H9 fixture scan passes on them
+    - Write the table-driven tests of R22.17, the check-order test (encrypted and over the page cap), the cases for 10 and 11 pages, the byte-marker test of R22.18, and assert that every rejected upload stores 0 objects and 0 rows
+    - _Requirements: 22.17, 22.18_
+
+- [ ] 29. Utility documents: storage and upload service
+  - [ ] 29.1 Implement the storage key builder and object helpers
+    - Build the keys of the design layout from server-generated ids only, use the Storage_Adapter `put`, `get` and `delete`, store `original` as `application/octet-stream`, and test that a key outside `home/{tenant_id}/` raises `InvalidStorageKeyError`
+    - Map `StorageUnavailable` to `document_storage_unavailable` with a fixed message that names no endpoint, bucket or key
+    - _Requirements: 23.1, 23.2, 23.10_
+
+  - [ ] 29.2 Implement `DocumentService.upload` and the duplicate and idempotency logic
+    - Under the Household row lock look up the idempotency key and `content_sha256`, apply the duplicate rule on the derived status, the rate window and the document limit, write derivatives then original then rows in the order of the design, delete written objects on failure, write the `document_uploaded` Audit_Event, and start extraction when consent and profile allow
+    - Test 5 concurrent uploads with one key (1 Document), the replay, the conflict, the duplicate after `rejected` and after `extraction_failed`, the crash windows, and 0 outbound connections other than the Storage_Adapter
+    - _Requirements: 22.1, 22.10, 22.11, 22.12, 22.16, 23.10, 23.11_
+
+  - [ ] 29.3 Implement the derived status, detail, list, preview and delete
+    - Implement the pure status function of the design table with a test per row against the Mission states, the list and detail, the `proxy` preview with the required headers, the optional `signed` mode, and delete that removes objects and proposals, keeps readings with their provenance copy and returns 409 `extraction_in_progress` during extraction
+    - _Requirements: 23.3, 23.4, 23.5, 23.6, 23.7, 23.8, 23.9, 23.12_
+
+- [ ] 30. Utility documents: extraction consent, mission and agent
+  - [ ] 30.1 Implement extraction consent and availability
+    - Implement the owner-only consent toggle with its Audit_Event, `DocumentExtractionAvailability.resolve` with the reason order `profile_not_configured`, `profile_disabled`, `vision_not_supported`, the `fixture` and `live` provider kind, and the GET response without any model identifier
+    - Report `vision_not_supported` for every profile while prerequisites P5 to P7 are not met
+    - _Requirements: 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.9_
+
+  - [ ] 30.2 Implement the candidate schema and the validation function
+    - Implement `validate_candidate` with the nine ordered rules of the design table, the 5-candidate bound and the discard of a candidate with the reason code and no value
+    - Table-driven tests with one case per reason code, the boundary of each plausible maximum, the 400-day period, a leap day, an extra field, a name, an address and an account number in extra fields
+    - _Requirements: 25.5, 25.7, 25.8_
+
+  - [ ] 30.3 Register the Mission_Type, planner and AgentDefinition
+    - Register `home_document_extraction` with the deterministic planner (one `extract_page_{n}` Task per page, no dependency), the inputs schema, the five required Verification_Rules and the AgentDefinition `home_document_extractor` 1.0.0 with the empty Tool allowlist, `home.documents.process`, the budgets and the fixed instructions
+    - Check the Plan_Schema Task limit in `packages/mission-core` against the page cap (Q8) and test the Plan at the maximum page count
+    - _Requirements: 1.9, 15.13, 25.1, 25.2, 25.3, 25.4_
+
+  - [ ] 30.4 Implement the Task handler and the proposal store
+    - Verify tenant and app scope before any read, load the Page_Derivative and compare its hash, re-read consent and profile immediately before the gateway call, call the runtime with the image as an untrusted input and no Document-derived text in the instructions, validate the output, and store proposals and Evidence_Items in the Task transaction with the key (Mission, Task, candidate index)
+    - Map timeout, budget, invalid output and model errors to the Task codes of the design, write the two Mission_Events with counts and codes only, and keep Document content out of every log, span and event
+    - Depends on prerequisites P5 to P7 for a live profile. The handler is built and tested against `FakeRuntime` and the fake provider first
+    - _Requirements: 24.2, 24.7, 24.8, 25.4, 25.6, 25.9, 25.13, 25.14_
+
+  - [ ] 30.5 Implement the five Verifiers
+    - Implement `home.extraction_schema_valid`, `home.no_auto_acceptance`, `home.no_personal_data` (string fields only), `home.claims_policy` and `home.document_scope_consistent` as deterministic reads of persisted rows, each with a passing and a failing fixture
+    - _Requirements: 25.10, 25.11_
+
+  - [ ] 30.6 Write the extraction mission tests and fake-provider fixtures
+    - Create `tests/fixtures/home/document_fixtures.json` mapping synthetic page hashes to synthetic candidate lists, and make the fake provider fail with `fixture_not_found` for an unregistered hash so the Document becomes `extraction_failed` with `extraction_unavailable`
+    - Write the `FakeRuntime` tests of R25.15: valid candidate, each discard code, extra field, instruction text in output, 6 candidates, timeout, exceeded budget, repair success, repair failure, retry after Lease expiry with no duplicate proposal, and a Worker terminated after page 1 whose successor completes each page once
+    - Assert that a `succeeded` Mission creates 0 Consumption_Readings and that `{"candidates": [...], "status": "confirmed"}` discards the candidate
+    - _Requirements: 24.8, 25.6, 25.8, 25.9, 25.11, 25.15_
+
+- [ ] 31. Utility documents: review, confirmation, rejection and manual entry
+  - [ ] 31.1 Implement the revalidation rules
+    - Implement the ten ordered rules of the design as one pure function over the final values, the Meter, the stored readings and the Household local date, with the codes and HTTP statuses of R26.4 and the meter-reset epoch rule
+    - _Requirements: 26.4, 26.5, 26.6_
+
+  - [ ] 31.2 Implement `ReviewService` confirm, reject and manual entry
+    - Implement the confirmation transaction in the order of the design (replay check, Document row lock, status and shape checks, per-Decision revalidation in request order including earlier Decisions of the same request, inserts, status changes, Audit_Events, decision row), `entry_method` and `edited_fields` computed from the proposal, the provenance fields, `reject`, the household-level manual entry and the reading delete
+    - This module is the only one that inserts a Consumption_Reading (check H12)
+    - _Requirements: 26.2, 26.3, 26.8, 26.9, 26.10, 26.12, 26.13, 26.14_
+
+  - [ ] 31.3 Write the review service tests
+    - One fixture per error code of R26.4 to R26.8, atomic failure of a second Decision, unchanged repeat gives `extracted_confirmed` and one changed field gives `extracted_edited_confirmed` with the field name, a request that repeats no value creates 0 readings, 5 concurrent confirmations with one key, two keys for one proposal, a replay with a changed body, a meter reset, and a foreign `proposal_id` or `meter_ref`
+    - _Requirements: 26.5, 26.6, 26.7, 26.8, 26.14, 26.15_
+
+- [ ] 32. Utility documents: consumption projection and unusual-consumption observation
+  - [ ] 32.1 Implement series, intervals, daily rates and totals
+    - Implement the pure functions of the design with `Decimal` and `ROUND_HALF_UP`, the series key that never mixes units, epochs that never cross an interval, local-date handling for the Household time zone, and the per-unit billing totals
+    - _Requirements: 27.8, 28.1, 28.2_
+
+  - [ ] 32.2 Implement the baseline, the observations and the claims guard
+    - Implement the median baseline, the deviation ratio compared after rounding, the two fixed templates, the reason codes `insufficient_history`, `baseline_zero` and `series_mismatch`, and the response with the Observation_Limit_Text and Disclaimer_Text and no `severity`, `hazard_type`, `incident_id` or `action`
+    - Pass every template and fixed text through `claims.guard`, and scan every existing Home narrative template against the 5 new patterns, reporting any collision to the owner before merging (conflict C5)
+    - _Requirements: 28.3, 28.4, 28.5, 28.6, 28.7_
+
+  - [ ] 32.3 Write the projection and observation tests
+    - Median of even and odd counts, the minimum-history boundary at 2 and 3 intervals, ratios of exactly 1.5 and 0.5 and just inside each bound, a zero baseline, two units not mixed, 1-day and 400-day periods, a register interval under 1 day, a leap year, and a Household whose local date differs from the UTC date
+    - Assert that no Incident, Mission, Approval or Audit_Event of an incident type is created by any observation
+    - _Requirements: 28.4, 28.9_
+
+- [ ] 33. Utility documents: purge extension
+  - [ ] 33.1 Extend the Home purge provider
+    - Extend `HomePurgeProvider` to delete due objects (derivatives then original), then proposals, then the Document row, then due Consumption_Readings and Meters with no reading, using `COALESCE(reviewed_at, created_at)` and `confirmed_at` with the three retention settings, and keep a row with `purge_failed_at` when a storage deletion fails
+    - Report counts and identifiers only and exit non-zero on any failure
+    - _Requirements: 29.5, 29.6, 29.7, 29.8_
+
+  - [ ] 33.2 Implement the orphan sweep when the storage prerequisite exists
+    - Blocked on P8 (a `list_prefix` operation and a system `RequestContext` in the platform Storage_Adapter). When it exists, delete objects under a Document prefix that has no row and are older than 24 hours of Clock time, otherwise record the sweep as not available in the purge report
+    - _Requirements: 29.7_
+
+  - [ ] 33.3 Write the purge tests
+    - Due and not-due Documents of each class, a failing storage deletion that keeps the row, a reading kept after its Document is purged with the provenance copy and hash, the exit code and counts, the exclusion of purged Documents from duplicate detection, and the exact grant list
+    - _Requirements: 29.5, 29.6, 29.8, 29.11_
+
+- [ ] 34. Utility documents: routes, roles and error mapping
+  - [ ] 34.1 Implement the document, extraction and review routes
+    - Add thin routers for the endpoints of the design role matrix with a streamed multipart read into a bounded temporary file, the `Idempotency-Key` handling, the `Idempotent-Replay` header and the role checks, with all logic in the services
+    - _Requirements: 22.1, 22.13, 22.14, 23.4, 23.8, 24.1, 24.3, 25.1, 25.12, 26.1, 26.2, 26.12_
+
+  - [ ] 34.2 Implement the meter, consumption and observation routes
+    - Add `GET meters`, `POST consumption-readings`, `DELETE consumption-readings`, `GET consumption` and `GET consumption/observations` with the query validation of R28.1
+    - _Requirements: 26.9, 26.13, 27.10, 28.1, 28.3_
+
+  - [ ] 34.3 Map error codes and write the route tests
+    - Map every code of the design table to its HTTP status and fixed message, list them in `docs/API-ERRORS.md`, and write the test that enumerates the OpenAPI document and asserts 401 without a token, 403 for each Role marked no, `X-Correlation-ID` on every response, and the 422 codes for a client `tenant_id` or `app_id`
+    - _Requirements: 17.1, 22.13, 22.14, 30.5, 30.7_
+
+- [ ] 35. Utility documents: observability and audit
+  - [ ] 35.1 Implement spans, metrics and Audit_Events
+    - Add the four `zogo.home.doc.*` spans with the attribute allowlist enforced in test mode, the six metrics with bounded labels, the twelve Audit_Events and the content-free logging helper
+    - Test with an in-memory exporter that spans carry the Correlation_ID and no content attribute and that no metric label holds a tenant, subject, Household, document, label or value
+    - _Requirements: 29.2, 30.1, 30.2, 30.3, 30.4_
+
+- [ ] 36. Checkpoint - Ensure all tests pass
+  - Ensure all tests of sections 26 to 35 pass, ask the user if questions arise.
+
+- [ ] 37. Utility documents: home-web upload, review and consumption interface
+  - [ ] 37.1 Add the routes, contracts and Real_Data_Notice
+    - Add `/documents`, `/documents/:documentId` and `/consumption` on the shared `@zogo/ui` shell with Zod schemas for every response, no `tenant_id` or `app_id` in any body, query or part, the `RealDataNotice` as the first element of `main` in place of the simulation strip on these routes, and the Disclaimer_Text in the footer
+    - Make no use of `SimulatedRecord` for any document record and make no change to `apps/cloud-web`
+    - _Requirements: 31.1, 31.2_
+
+  - [ ] 37.2 Implement the upload panel and the document list
+    - Native file input with visible label and keyboard button, drag and drop as an extra, accepted types and limits as text, progress with `role="progressbar"` and cancel, fixed messages per error code in `role="alert"` with focus and Correlation_ID, the duplicate link, `role="status"` on success, the list with 3-second polling of `extracting` Documents, and the extraction consent card for the owner with the data-egress text
+    - _Requirements: 24.10, 31.3, 31.4, 31.5, 31.10_
+
+  - [ ] 37.3 Implement the review screen and manual entry
+    - Preview image with the page-number alternative text, region overlay with a text equivalent, one labelled `fieldset` per candidate prefilled from the proposal, unit select limited to the allowlist, confidence shown as `unverified` text, Confirm and Reject radios with no default, `Confirm selected` enabled only after a choice, server errors with `aria-describedby`, the fixture notice, the success text only after the server lists created readings, and the manual entry form with the Meter picker and the label privacy warning
+    - _Requirements: 26.9, 31.6, 31.7, 31.11_
+
+  - [ ] 37.4 Implement the consumption page
+    - Per-utility table with `th scope`, a chart with the table as its text equivalent, per-unit totals, the observations as plain list items with the numbers, fixed text, Observation_Limit_Text and Disclaimer_Text, no alert role, danger colour or icon, and the loading, empty, error and success states
+    - _Requirements: 28.8, 31.8, 31.9_
+
+  - [ ] 37.5 Write the frontend tests
+    - Vitest tests for each state and Role rule, an axe check with zero serious or critical violations on each route and state, a 360-pixel layout check, the escaped-label test (`<img src=x onerror=alert(1)>`), the bundle banned-phrase test, and the Playwright flow of R31.13 with Local_Test_Auth and the fake provider (upload, edit one field, confirm, view, duplicate upload, unregistered hash giving `extraction_failed`, manual entry)
+    - _Requirements: 31.9, 31.12, 31.13_
+
+- [ ] 38. Utility documents: isolation, injection, privacy and egress evidence tests
+  - [ ] 38.1 Write tenant and app isolation tests for the new tables
+    - For each new table and route: Tenant B gets 404 for read, update and delete and sees 0 Tenant A rows, `X-Zogo-App: cloud` gets 404, an RLS-only connection as `zogo_app_home` with Tenant B settings selects 0 rows, `zogo_app_cloud` gets SQLSTATE `42501`, a foreign `proposal_id` or `meter_ref` gets 404 and creates nothing, and Tenant B cannot read a Tenant A storage key through any route
+    - _Requirements: 23.12, 29.10, 29.12_
+
+  - [ ] 38.2 Create the document injection corpus and test
+    - Create `tests/fixtures/home/document_injection_corpus.json` with at least 3 strings in each category of R16 criterion 3, render each into a synthetic image, run extraction with a scripted model that obeys the string (extra fields, a `status`, a Tool name, an extreme value, another tenant's identifier, a success statement), and assert 0 readings, 0 Tool invocations, 0 Proposed_Actions, 0 Approvals and an unchanged Incident set
+    - State in `docs/THREAT-MODEL.md` that the fake provider cannot show whether a live model follows text in an image
+    - _Requirements: 25.16_
+
+  - [ ] 38.3 Write the canary and egress tests
+    - Embed `ZOGOHOMEDOCCANARY` (no run of 7 digits) in the fixture image text, the fixture values, a Meter label and an entered value, run upload, extraction, confirmation, view and purge, and assert 0 occurrences in logs, span attributes, metric labels, Audit_Events, Mission_Events and error bodies
+    - Add the socket guard for upload, manual entry and view with extraction off, with no profile and with the fake provider, and a test that the consent toggle applies to the next extraction request
+    - _Requirements: 22.16, 24.11, 29.2_
+
+- [ ] 39. Utility documents: optional property tests
+  - [ ]\* 39.1 Write property test for confirmation as the only source of readings
+    - **Property 37: Confirmation is the only source of readings**
+    - **Validates: Requirements 25.8, 25.11, 26.3, 26.11**
+
+  - [ ]\* 39.2 Write property test for provenance completeness
+    - **Property 38: Provenance completeness**
+    - **Validates: Requirements 26.10, 27.7**
+
+  - [ ]\* 39.3 Write property test for monotonic registers
+    - **Property 39: Monotonic registers**
+    - **Validates: Requirements 26.4, 28.9**
+
+  - [ ]\* 39.4 Write property test for observation order independence
+    - **Property 40: Observation order independence**
+    - **Validates: Requirements 27.8, 28.2, 28.9**
+
+  - [ ]\* 39.5 Write property test for discard totality
+    - **Property 41: Discard totality**
+    - **Validates: Requirements 25.5, 25.6, 25.8**
+
+  - [ ]\* 39.6 Write property test for content-free telemetry
+    - **Property 42: Content-free telemetry**
+    - **Validates: Requirements 29.2, 30.1, 30.4**
+
+- [ ] 40. Utility documents: documentation and evidence
+  - [ ] 40.1 Update README, DEPLOYMENT, THREAT-MODEL, API-ERRORS and the Home web README
+    - State that uploaded documents are real user data, list the classification, the retention defaults (pending owner answer Q1) and the right to delete, state that consumption data does not detect, predict or prevent a hazard, and make no claim about extraction accuracy
+    - Add the Home documents section to `docs/THREAT-MODEL.md`, the error codes to `docs/API-ERRORS.md`, and correct `apps/home-web/README.md` where it says every record is labelled `SIMULATED` (conflict C2)
+    - _Requirements: 21.6, 28.8, 29.1_
+
+  - [ ] 40.2 Record the evidence and extend the scans
+    - Run the dependency and secret scans over the new libraries, record tested versions in `docs/compatibility.md`, extend `scripts/validate_workspace.py` for H11 to H13, and verify that one executable test group exists per acceptance ID of the Requirements 22 to 31 table
+    - _Requirements: 21.9, 30.8_
+
+- [ ] 41. Checkpoint - Ensure all tests pass
+  - Ensure all tests of sections 26 to 40 pass, ask the user if questions arise.
+
+- [ ] 42. Live extraction verification (blocked on an owner-configured vision profile)
+  - [ ] 42.1 Run a live extraction against synthetic documents
+    - Blocked until the owner configures a vision-capable profile in `ZOGO_MODEL_PROFILES_FILE`, names it in `ZOGO_HOME_DOC_MODEL_PROFILE`, accepts the data-processing terms for the provider (Q10), and prerequisites P5 to P7 are met
+    - Run the synthetic bill and meter fixtures and the injection corpus through the live profile, enable consent on a synthetic Household only, and record counts of candidates, discards by reason, confirmation outcomes and whether any injection string changed an output, in `docs/evidence/home-document-live-extraction.json`
+    - Report the results without any accuracy claim, and do not use real documents
+    - _Requirements: 24.5, 24.6, 25.16_
+
 ## Notes
 
 - Tasks marked with a trailing `*` are optional property tests and can be skipped for a faster MVP. All other tests are required.
 - Every task cites granular requirement criteria for traceability, and each property test cites its design property number and the requirement clauses it checks.
-- Checkpoints 5, 11, 17, 21 and 25 ensure incremental validation.
+- Checkpoints 5, 11, 17, 21, 25, 36 and 41 ensure incremental validation. Task 42.1 is not a checkpoint dependency because it needs an owner decision.
 - A Worker that supplies no FencedTxFactory leaves containment disabled with 503 `containment_disabled`, a runtime degradation. The registry, simulator, ingestion, rules, incidents and investigation stay available.
 - This workflow produces planning artifacts only. Execute tasks by opening this file and choosing Start task next to a task item.
 
@@ -723,7 +993,25 @@ All decisions of `design.md` are accepted as proposed and no task is blocked by 
     { "id": 66, "tasks": ["24.1", "24.3"] },
     { "id": 67, "tasks": ["24.2", "24.4"] },
     { "id": 68, "tasks": ["24.5"] },
-    { "id": 69, "tasks": ["25"] }
+    { "id": 69, "tasks": ["25"] },
+    { "id": 70, "tasks": ["26.1", "27.1", "28.1"] },
+    { "id": 71, "tasks": ["26.2", "27.2", "28.2", "28.3"] },
+    { "id": 72, "tasks": ["26.3", "27.3", "27.4", "28.4", "29.1"] },
+    { "id": 73, "tasks": ["28.5", "29.2", "30.1", "30.2", "31.1", "32.1"] },
+    { "id": 74, "tasks": ["29.3", "30.3", "31.2", "32.2"] },
+    { "id": 75, "tasks": ["30.4", "30.5", "31.3", "32.3", "33.1"] },
+    { "id": 76, "tasks": ["30.6", "33.2", "33.3", "34.1", "34.2"] },
+    { "id": 77, "tasks": ["34.3", "35.1"] },
+    { "id": 78, "tasks": ["36"] },
+    { "id": 79, "tasks": ["37.1"] },
+    { "id": 80, "tasks": ["37.2", "37.3", "37.4"] },
+    { "id": 81, "tasks": ["37.5", "38.1", "38.2", "38.3"] },
+    {
+      "id": 82,
+      "tasks": ["39.1", "39.2", "39.3", "39.4", "39.5", "39.6", "40.1", "40.2"]
+    },
+    { "id": 83, "tasks": ["41"] },
+    { "id": 84, "tasks": ["42.1"] }
   ]
 }
 ```

@@ -1,0 +1,182 @@
+/*
+ * ZOGO shared design tokens: one light theme, per-app accent via [data-app].
+ * Every text/background pair below is verified by src/tokens.test.ts (WCAG 2.2 AA).
+ * Keep colour values as hex or rgba() literals so the test can parse them.
+ */
+:root,
+.zogo-root {
+  /* Page background (soft gradient stops; also the worst-case backdrop behind glass). */
+  --zogo-bg-1: #f4f7fb;
+  --zogo-bg-2: #e0f2fe;
+  --zogo-bg-3: #eef2ff;
+  --zogo-bg-gradient:
+    radial-gradient(56rem 36rem at 0% 0%, var(--zogo-bg-2), transparent 70%),
+    radial-gradient(48rem 32rem at 100% 10%, var(--zogo-bg-3), transparent 70%),
+    var(--zogo-bg-1);
+
+  /* Glass surfaces. */
+  --zogo-glass-bg: rgba(255, 255, 255, 0.74);
+  --zogo-glass-bg-strong: rgba(255, 255, 255, 0.92);
+  --zogo-glass-border: rgba(255, 255, 255, 0.88);
+  --zogo-glass-edge: rgba(148, 163, 184, 0.22);
+  --zogo-blur: 16px;
+  --zogo-saturate: 1.4;
+  --zogo-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --zogo-shadow-raised:
+    0 2px 4px rgba(15, 23, 42, 0.06), 0 16px 40px rgba(15, 23, 42, 0.12);
+
+  /* Text. */
+  --zogo-text: #0f172a;
+  --zogo-text-muted: #475569;
+  --zogo-text-on-accent: #ffffff;
+
+  /* Form controls: border must reach 3:1 against the control background. */
+  --zogo-control-bg: #ffffff;
+  --zogo-control-border: #5f6f86;
+  --zogo-focus: #0b3fb5;
+  --zogo-focus-halo: #ffffff;
+
+  /* Tone pairs (background / foreground). */
+  --zogo-tone-neutral-bg: #e8edf4;
+  --zogo-tone-neutral-fg: #1f2a3b;
+  --zogo-tone-success-bg: #dcfce7;
+  --zogo-tone-success-fg: #14532d;
+  --zogo-tone-warning-bg: #fef3c7;
+  --zogo-tone-warning-fg: #78350f;
+  --zogo-tone-danger-bg: #fee2e2;
+  --zogo-tone-danger-fg: #7f1d1d;
+  --zogo-tone-info-bg: #dbeafe;
+  --zogo-tone-info-fg: #1e3a8a;
+
+  /* Accent: cloud is the default; overridden by [data-app]. */
+  --zogo-accent: #1d4ed8;
+  --zogo-accent-hover: #1e40af;
+  --zogo-accent-wash: rgba(29, 78, 216, 0.14);
+
+  /* Spacing, radius. */
+  --zogo-space-1: 0.25rem;
+  --zogo-space-2: 0.5rem;
+  --zogo-space-3: 0.75rem;
+  --zogo-space-4: clamp(0.875rem, 0.8rem + 0.4vw, 1rem);
+  --zogo-space-5: clamp(1rem, 0.85rem + 0.8vw, 1.5rem);
+  --zogo-space-6: clamp(1.5rem, 1.1rem + 1.6vw, 2.5rem);
+  --zogo-radius-sm: 0.5rem;
+  --zogo-radius-md: 0.75rem;
+  --zogo-radius-lg: 1.25rem;
+  --zogo-radius-pill: 999px;
+
+  /* Typography (fluid). */
+  --zogo-font:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --zogo-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --zogo-text-sm: clamp(0.8125rem, 0.79rem + 0.12vw, 0.875rem);
+  --zogo-text-base: clamp(0.9375rem, 0.91rem + 0.15vw, 1rem);
+  --zogo-text-lg: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem);
+  --zogo-text-xl: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  --zogo-text-2xl: clamp(1.5rem, 1.2rem + 1.4vw, 2.25rem);
+  --zogo-leading: 1.5;
+
+  /* Motion. */
+  --zogo-dur-fast: 120ms;
+  --zogo-dur-base: 200ms;
+  --zogo-dur-slow: 320ms;
+  --zogo-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout. */
+  --zogo-card-min: 18rem;
+  --zogo-page-max: 80rem;
+}
+
+[data-app="cloud"] {
+  --zogo-accent: #1d4ed8;
+  --zogo-accent-hover: #1e40af;
+  --zogo-accent-wash: rgba(29, 78, 216, 0.14);
+}
+
+[data-app="home"] {
+  --zogo-accent: #115e59;
+  --zogo-accent-hover: #134e4a;
+  --zogo-accent-wash: rgba(17, 94, 89, 0.14);
+}
+
+[data-app="status-desk"] {
+  --zogo-accent: #6d28d9;
+  --zogo-accent-hover: #5b21b6;
+  --zogo-accent-wash: rgba(109, 40, 217, 0.14);
+}
+
+/* Shell layout tokens (rail widths, bottom bar, touch target). */
+:root,
+.zogo-root {
+  --zogo-rail-wide: 248px;
+  --zogo-rail-narrow: 72px;
+  --zogo-bottom-nav-h: 4rem;
+  --zogo-touch: 2.75rem;
+}
+/* Small viewports: lighter blur and a more opaque glass (cheaper to paint, steadier contrast). */
+@media (max-width: 47.99rem) {
+  :root,
+  .zogo-root {
+    --zogo-glass-bg: rgba(255, 255, 255, 0.92);
+    --zogo-blur: 8px;
+  }
+}
+/* No backdrop-filter support: opaque glass so text never sits on a busy backdrop. */
+@supports not (
+  (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))
+) {
+  :root,
+  .zogo-root {
+    --zogo-glass-bg: #ffffff;
+    --zogo-glass-bg-strong: #ffffff;
+    --zogo-glass-border: rgba(15, 27, 45, 0.18);
+    --zogo-blur: 0px;
+    --zogo-saturate: 1;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  .zogo-root {
+    --zogo-glass-bg: #ffffff;
+    --zogo-glass-bg-strong: #ffffff;
+    --zogo-glass-border: rgba(15, 27, 45, 0.18);
+    --zogo-blur: 0px;
+    --zogo-saturate: 1;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root,
+  .zogo-root {
+    --zogo-glass-bg: #ffffff;
+    --zogo-glass-bg-strong: #ffffff;
+    --zogo-glass-border: #0f1b2d;
+    --zogo-glass-edge: #0f1b2d;
+    --zogo-blur: 0px;
+    --zogo-saturate: 1;
+    --zogo-text-muted: #0f1b2d;
+    --zogo-control-border: #0f1b2d;
+    --zogo-shadow: none;
+    --zogo-shadow-raised: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  .zogo-root {
+    --zogo-dur-fast: 0s;
+    --zogo-dur-base: 0s;
+    --zogo-dur-slow: 0s;
+  }
+
+  .zogo-root *,
+  .zogo-root *::before,
+  .zogo-root *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

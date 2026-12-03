@@ -1,0 +1,13 @@
+{
+  "name": "ZOGO",
+  "short_name": "ZOGO",
+  "description": "Project homepage for ZOGO, a foundation for agents that do bounded work and produce verifiable outcomes.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#f4f7fb",
+  "theme_color": "#f4f7fb",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/apple-touch-icon.svg", "sizes": "180x180", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

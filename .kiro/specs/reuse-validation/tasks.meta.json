@@ -1,0 +1,67 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "2.1 Implement path classification": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796207853425
+      }
+    ],
+    "6.4 Scaffold the Status Desk package skeleton": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796207856358
+      }
+    ],
+    "1.1 Create the `scripts/zogo_release/` package": [
+      {
+        "executionId": "5493af55-94ef-4940-a97b-3e63b413edbb",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796281406570
+      },
+      {
+        "executionId": "5493af55-94ef-4940-a97b-3e63b413edbb",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796282617693
+      }
+    ],
+    "1.2 Add JSON schemas and the schema validation helper": [
+      {
+        "executionId": "5493af55-94ef-4940-a97b-3e63b413edbb",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796282632393
+      },
+      {
+        "executionId": "0652d7b4-bcc7-47f5-b97f-8f92494f7e19",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796283866921
+      },
+      {
+        "executionId": "0652d7b4-bcc7-47f5-b97f-8f92494f7e19",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796284664723
+      }
+    ],
+    "3.1 Implement the Python scanner, rule table and script": [
+      {
+        "executionId": "5493af55-94ef-4940-a97b-3e63b413edbb",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796282635884
+      },
+      {
+        "executionId": "0652d7b4-bcc7-47f5-b97f-8f92494f7e19",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796284682576
+      }
+    ],
+    "1.3 Register pytest markers and the marker minimum check": [
+      {
+        "executionId": "0652d7b4-bcc7-47f5-b97f-8f92494f7e19",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796284677628
+      }
+    ]
+  }
+}

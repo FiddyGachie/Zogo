@@ -1,0 +1,11 @@
+{
+  "app_id": "status_desk",
+  "schema_version": 1,
+  "components": [
+    {"component_id": "10000000-0000-0000-0000-000000000001", "name": "API", "status": "operational"},
+    {"component_id": "10000000-0000-0000-0000-000000000002", "name": "Worker", "status": "operational"},
+    {"component_id": "10000000-0000-0000-0000-000000000003", "name": "Database", "status": "operational"}
+  ],
+  "probe": {"subject": "alice", "tenant": "tenant_alpha", "path": "/status-desk/components"},
+  "empty_view": {"subject": "carol", "tenant": "tenant_beta", "note": "tenant_beta has no Status Desk installation; any view is empty or refused"}
+}

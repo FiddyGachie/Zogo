@@ -1,0 +1,6 @@
+{
+  "2.1": "tests/unit/release_tools/test_reuse_paths.py passed 2026-11-19 (uv run pytest, 31 passed total run incl. status-desk files)",
+  "6.4": "tests/unit/status_desk/test_status_desk.py + test_status_desk_migration.py passed 2026-11-19 (same run)",
+  "1.1": "tests/unit/release_tools passed (8 passed), ruff/mypy clean, validate_workspace exit 0",
+  "1.2": "tests/unit/release_tools/test_evidence_schema.py + tests/unit/release_tools passed (85 passed), ruff/mypy clean"
+}

@@ -60,7 +60,7 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - Create the directory layout from the design: `zogo_agent_runtime/` (`schemas/`, `run/`, `tools/`, `strands_adapter/`), `model_gateway/` (`providers/`), `config/`, `tests/{unit,integration,contract,e2e}/` and `tests/fixtures/`
     - Make `model-gateway` independent of `agent-runtime` (the dependency points from agent-runtime to model-gateway only)
     - _Requirements: 1.1, 1.4_
-  - [ ] 1.2 Implement import-boundary rules B1 to B6 and B8 as AST checks
+  - [x] 1.2 Implement import-boundary rules B1 to B6 and B8 as AST checks
     - Add the rules to `scripts/validate_workspace.py` and `tests/unit/test_import_boundaries.py`, each printing the offending path and exiting non-zero
     - B1 `strands` import outside `strands_adapter/`, B2 forbidden imports from mission-core, policy, evidence, workers, API and domains, B3 `strands-agents-tools` dependency, B4 `eval`, `exec`, dynamic import and `subprocess`, B5 references to action_intent, action_receipt or approval creation, B6 provider model identifier literals, B8 references to `fenced_tx_factory` outside `tools/broker.py` and `tools/invoker_ports.py`
     - Add a failing fixture and a passing fixture per rule
@@ -122,17 +122,17 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - Create `usage.py` with `estimate_tokens` (ceiling of UTF-8 bytes over 3) and integer-arithmetic `cost_micro_usd`
     - Add unit tests for provider-supplied and estimated usage
     - _Requirements: 16.5, 16.6_
-  - [x] 4.3 Implement `FakeModelGateway`
+  - [ ] 4.3 Implement `FakeModelGateway`
     - Create `fake.py` with scripted steps (text, structured, tool call, virtual delay, injected `ModelGatewayError`), missing usage and malformed JSON variants, request recording, a virtual clock and `ScriptExhaustedError`
     - Add a test that a 100-step script runs in under 2 seconds of real time
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
-  - [ ] 4.4 Implement `ModelProfile`, profile loading and endpoint rules
+  - [x] 4.4 Implement `ModelProfile`, profile loading and endpoint rules
     - Create `profiles.py` with `ModelProfile`, `ProfileStatus`, `ProfileRegistry`, loading from `ZOGO_MODEL_PROFILES_FILE`, the recursive secret and `model_id` key scan, the `model_id_env` `ZOGO_` prefix rule, and the URL scheme rule (`https://` everywhere, `http://` only for `localhost` and `127.0.0.1` in `local` and `test`)
     - Unset model id or credential variables raise `provider_not_enabled` and log the variable name only
     - Support the optional `base_url_env` and `api_key_env` fields, whose names must match `^ZOGO_[A-Z0-9_]+$`
     - Add unit tests for each rule
     - _Requirements: 17.1, 17.2, 17.4, 17.5, 17.12, 17.16_
-  - [x] 4.5 Implement `ResilientGateway`, retry budget and rate limiter
+  - [ ] 4.5 Implement `ResilientGateway`, retry budget and rate limiter
     - Create `resilient.py` with profile status gating, per-run `RetryBudget` via `bind`, retry only on connection error, timeout, 429 and 5xx, jittered backoff from an injectable random source, per-profile `TokenBucket` on the injected clock, request timeout and required-feature rejection before any network call
     - Add unit tests with `FakeModelGateway` and a fixed random source
     - _Requirements: 16.8, 16.9, 17.11, 18.1, 18.2, 18.6, 18.7_
@@ -160,11 +160,11 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - The fallback profile gets one attempt with no retry (R18.13), `model_feature_unsupported` maps to `agent_model_request_invalid` (R16.12), and `granted_permissions` comes from the mission engine (R6.12)
     - Add unit tests for each validation step, each model failure mapping and fallback conditions
     - _Requirements: 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 3.11, 13.2, 17.11, 18.3, 18.4, 18.5, 18.8, 18.9, 18.10, 18.11, 18.13, 16.12, 6.12_
-  - [x] 6.2 Implement `FakeRuntime` and shared in-memory port fakes
+  - [ ] 6.2 Implement `FakeRuntime` and shared in-memory port fakes
     - Extend the minimal `AgentRuntime`, `AgentRequest`, `AgentResult` and `FakeRuntime` created by mission-engine task 6.1 (do not recreate them): complete `fake_runtime.py` driven by scripted steps (output, tool call, delegation, delay, failure) over `RunSession` and `FakeModelGateway`, and `tests/support/fake_ports.py`
     - Validate scripted outputs through the same output schema path as the real runtime, with no `strands` import
     - _Requirements: 5.6, 1.10_
-  - [x] 6.3 Implement the `AgentRuntime` contract suite harness
+  - [ ] 6.3 Implement the `AgentRuntime` contract suite harness
     - Create `tests/contract/test_agent_runtime_contract.py` parameterised over runtime implementations, with initial cases for input validation and provider failure
     - Later tasks (7.6, 9.3, 10.2, 10.3, 10.4, 16.5) append their cases to this file
     - Request-count assertions use `steps` (which includes repair requests) plus delegated steps (R1.8)
@@ -189,7 +189,7 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - Extend `tools/invoker_ports.py`, the types-only stub created by mission-engine task 1.1 (move and rename nothing), with the broker-side members (`ToolContext` with `fenced_tx_factory: FencedTxFactory | None` excluded from serialisation and `repr`, `ToolOutcome`, `ToolResult`, `DefinitiveAdapterError`, `ToolAdapter`, `describe_target` hook, `ToolScopeViolation`; the types the stub already declares stay as they are), shaped as in the mission-engine design, a counting fake adapter, the socket-guard fixture, and the test that enumerates every registration in the test configuration and each `domains/` package
     - Add a fake `FencedTxProvider` for unit tests
     - _Requirements: 6.2, 7.8, 7.9, 7.14, 7.15_
-  - [x] 7.3 Implement the seven-step `ToolBroker`
+  - [ ] 7.3 Implement the seven-step `ToolBroker`
     - Create `tools/broker.py` with the fixed pipeline order, one tool at a time under an `asyncio.Lock`, tool-call budget charge through `BudgetCharger`, denied counter and limit, `deny_unlisted`, scope violation handling with identical messages, timeout, output schema and size checks, redacted input summary and SHA-256 input hash, `tool_denied` events and `exposed_declarations`
     - Add one unit test per failing step with the counting adapter, and the lowest-failing-step rule
     - Step 2 uses `granted_permissions` from the Runtime_Context (R6.12)
@@ -207,7 +207,7 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - Set `provider_call_made` true from the moment a request is sent and raise `DefinitiveAdapterError` only before it (R8.11)
     - Add tests with a fake MCP server that adds a tool, changes a schema and returns an injected description
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 8.11_
-  - [x] 7.6 Wire the broker into `RunSession` and `FakeRuntime`
+  - [ ] 7.6 Wire the broker into `RunSession` and `FakeRuntime`
     - Merge proposals into `AgentResult.proposed_actions` in order, pass tool results onward as data for later wrapping, and add the Z-005 denied-tool test (`tool_denied` event, zero executions, run not completed by the model's say-so)
     - Add tenant-isolation tool cases: foreign ids give identical `tool_scope_violation`, wrong `app_id` reaches no adapter
     - Append tool cases to the runtime contract suite
@@ -241,7 +241,7 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - Create `run/prompt.py` with a pure `instructions` function, the fixed data-not-instructions statement, per-block delimiters, `source` sanitising, `choose_boundary` with 3 retries and `BoundaryCollision`, message ordering (system, user, untrusted, then turns), and tool results wrapped as `tool_output` blocks after redaction
     - Add unit tests for byte-identical instructions with and without blocks, and for boundary collision
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
-  - [x] 9.2 Implement `OutputValidator`, `RepairPlanner` and `EvidenceRefResolver`
+  - [ ] 9.2 Implement `OutputValidator`, `RepairPlanner` and `EvidenceRefResolver`
     - Create `run/output.py` with JSON parse, size cap, boundary and delimiter detection, schema validation, scoped evidence reference resolution (foreign and missing ids identical), first-appearance ordered unique `evidence_refs`, and repair messages of at most 20 `path: error_type` entries with no values
     - Add unit tests for valid output, invalid JSON, missing field, extra field, oversized output, unresolved, cross-tenant and cross-mission references
     - Runtime-owned validation (decision 1)
@@ -297,7 +297,7 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Persistence against the mission-engine schema and repositories
-  - [x] 12.1 Add the schema contract fixture for `mission_engine_0002`
+  - [ ] 12.1 Add the schema contract fixture for `mission_engine_0002`
     - Add no Alembic revision and do not edit `migrations/`
     - Add an integration fixture that migrates a test database to the mission-engine head `mission_engine_0002` and fails with a message naming the missing object when `agent_id`, `agent_name`, `parent_run_id`, `usage`, `error_code`, `tool_invocation.agent_run_id`, the update-once trigger or the column-level `UPDATE` grant is absent
     - _Requirements: 20.3, 22.3_
@@ -356,7 +356,7 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - Run the same scripted mission with a `fake` profile and with a second provider id served by the stub server, changing only environment and the profile file, and assert equal terminal states and equal report sections other than `narrative`
     - This is contract-level evidence only
     - _Requirements: 19.6_
-  - [x] 15.7 Implement the gated live provider subset
+  - [ ] 15.7 Implement the gated live provider subset
     - Add a live subset of at most 6 requests per provider that runs only when `ZOGO_LIVE_PROVIDER_TESTS` is `1` and credentials are set, writes `docs/evidence/model-gateway-live.json` only from real runs, and is otherwise skipped with a visible reason
     - Do not create or hand-edit the evidence file
     - _Requirements: 19.3, 19.4_
@@ -420,11 +420,11 @@ The amended mission-engine spec resolves the earlier coordination items, and no 
     - **Validates: Requirements 16.7, 17.13, 20.4, 21.3, 21.9**
 
 - [ ] 19. Documentation and evidence checks
-  - [x] 19.1 Create config examples and the compatibility record
+  - [ ] 19.1 Create config examples and the compatibility record
     - Add `config/model-profiles.example.json` (placeholders only), `config/mcp-tools.json`, and `docs/compatibility.md` with Strands version, Python version and provider rows as not yet tested until real results exist, and the Portability_Claim_Level set to `contract_level` only after 15.4 has executed
     - Transcribe probe results from `docs/evidence/strands-probe-results.json`, never invent values
     - _Requirements: 17.14, 19.4, 22.7_
-  - [x] 19.2 Extend `scripts/validate_workspace.py` with docs and evidence checks
+  - [ ] 19.2 Extend `scripts/validate_workspace.py` with docs and evidence checks
     - Exit non-zero on a missing compatibility field for an enabled non-fake profile, a Strands version mismatch, `live_level` without passing results for two distinct `provider_id` values in `docs/evidence/model-gateway-live.json`, or a README or docs statement that Z-013 is satisfied by a second live provider while the level is not `live_level`
     - Add passing and failing fixture tests
     - _Requirements: 1.9, 17.14, 19.4, 19.5, 19.8_

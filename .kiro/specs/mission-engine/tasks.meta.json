@@ -460,6 +460,11 @@
         "executionId": "ebcd5b76-43f1-40bb-98b1-28f0f9f2b264",
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1795734468755
+      },
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796208175645
       }
     ],
     "1. Schemas, migrations and database triggers": [
@@ -567,6 +572,61 @@
         "executionId": "7c4cf680-a409-4423-a3f4-4612a868c813",
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1795573497707
+      }
+    ],
+    "2. Pure state machine, hashing, plan validation and scheduling": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194859479
+      }
+    ],
+    "10. Audit and observability": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194861386
+      }
+    ],
+    "14.3 Add the typed mission API client for the frontend": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194862637
+      },
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796208207292
+      },
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796228639415
+      }
+    ],
+    "14.4 Build the mission detail, timeline and report views": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194863909
+      },
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796228646416
+      },
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796229551037
+      }
+    ],
+    "14. Proof-carrying report and mission UI": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796229554888
       }
     ]
   }

@@ -7,13 +7,19 @@ dependencies = [
     "pydantic",
     "pydantic-settings",
     "uvicorn>=0.54.0",
+    "zogo-agent-runtime",
+    "zogo-mission-core",
     "zogo-observability",
     "zogo-platform-core",
+    "zogo-policy",
 ]
 
 [tool.uv.sources]
-zogo-platform-core = { workspace = true }
+zogo-agent-runtime = { workspace = true }
+zogo-mission-core = { workspace = true }
 zogo-observability = { workspace = true }
+zogo-platform-core = { workspace = true }
+zogo-policy = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

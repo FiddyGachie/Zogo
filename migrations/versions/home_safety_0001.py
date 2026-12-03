@@ -1,7 +1,11 @@
-"""Simulator-first ZOGO Home tables with tenant/app isolation.
+"""Simulator-first ZOGO Home tables, keys, CHECKs, triggers and indexes (task 2.1).
 
 Revision ID: home_safety_0001
 Revises: cloud_security_0001
+
+Tables and constraints only. Every application role is left with no privilege on the
+new tables (deny by default). RLS policies, the application-role grants and the
+platform.current_app() helper are added by home_safety_0002 (task 2.2).
 """
 
 from __future__ import annotations
@@ -365,27 +369,15 @@ _HOME_TABLES = (
 
 
 def upgrade() -> None:
+    # Tables and constraints only. The RLS policies, the role grants and the
+    # platform.current_app() helper land in home_safety_0002 (task 2.2).
     op.execute(sa.text("CREATE SCHEMA IF NOT EXISTS app_home"))
-    op.execute(sa.text("GRANT USAGE ON SCHEMA app_home TO zogo_app_home"))
-    op.execute(sa.text("REVOKE ALL ON SCHEMA app_home FROM zogo_app_cloud"))
     op.create_index(
         "mission_tenant_app_scope_key",
         "mission",
         ["tenant_id", "app_id", "mission_id"],
         unique=True,
         schema="platform",
-    )
-    op.execute(
-        sa.text(
-            """
-            CREATE OR REPLACE FUNCTION platform.current_app() RETURNS text
-            LANGUAGE sql STABLE PARALLEL SAFE
-            AS $fn$ SELECT NULLIF(current_setting('zogo.app_id', true), '') $fn$;
-            REVOKE ALL ON FUNCTION platform.current_app() FROM PUBLIC;
-            GRANT EXECUTE ON FUNCTION platform.current_app()
-              TO zogo_platform, zogo_app_cloud, zogo_app_home;
-            """
-        )
     )
     # Tables first: CREATE CONSTRAINT TRIGGER ... ON app_home.home_incident needs the table.
     for statement in _TABLES:
@@ -462,47 +454,7 @@ def upgrade() -> None:
         )
     )
     for table in _HOME_TABLES:
-        op.execute(sa.text(f"ALTER TABLE app_home.{table} ENABLE ROW LEVEL SECURITY"))
-        op.execute(sa.text(f"ALTER TABLE app_home.{table} FORCE ROW LEVEL SECURITY"))
-        op.execute(
-            sa.text(
-                f"""
-                CREATE POLICY tenant_app_isolation ON app_home.{table}
-                USING (
-                  tenant_id = platform.current_tenant()
-                  AND app_id = platform.current_app()
-                )
-                WITH CHECK (
-                  tenant_id = platform.current_tenant()
-                  AND app_id = platform.current_app()
-                )
-                """
-            )
-        )
         op.execute(sa.text(f"REVOKE ALL ON app_home.{table} FROM zogo_app_home, zogo_app_cloud"))
-        op.execute(sa.text(f"GRANT SELECT, INSERT ON app_home.{table} TO zogo_app_home"))
-
-    for table, columns in (
-        ("home_household", "status, simulation_mode"),
-        ("home_device", "status"),
-        (
-            "home_incident",
-            "severity, status, assessment_basis, ambiguity_codes, "
-            "reopen_count, limitations, updated_at",
-        ),
-        ("home_simulation", "status, virtual_now"),
-        ("home_sim_device_state", "valve_state, updated_at"),
-        ("home_containment", "receipt_id, applied_at"),
-        (
-            "home_sensor_state",
-            "last_seen_at, last_value, last_quality, last_source, last_simulated, last_event_id",
-        ),
-        ("home_rule_state", "state, since, last_event_id"),
-        ("home_rate_window", "count"),
-    ):
-        op.execute(sa.text(f"GRANT UPDATE ({columns}) ON app_home.{table} TO zogo_app_home"))
-    op.execute(sa.text("GRANT DELETE ON app_home.home_reading TO zogo_app_home"))
-
     op.execute(
         sa.text(
             """
@@ -529,11 +481,6 @@ def upgrade() -> None:
                 tables=_HOME_TABLES,
                 functions=("require_incident_signal", "reject_non_simulated_incident"),
             )
-        )
-    )
-    op.execute(
-        sa.text(
-            revoke_provider_access_sql("platform", functions=("current_app",)),
         )
     )
 
@@ -570,7 +517,5 @@ def downgrade() -> None:
         "home_household",
     ):
         op.execute(sa.text(f"DROP TABLE IF EXISTS app_home.{table} CASCADE"))
-    # app_home is created by platform_0001, which also drops it. Only undo this revision's grants.
-    op.execute(sa.text("REVOKE USAGE ON SCHEMA app_home FROM zogo_app_home"))
+    # app_home is created by platform_0001, which also drops it. Only undo this revision's objects.
     op.execute(sa.text("DROP INDEX IF EXISTS platform.mission_tenant_app_scope_key"))
-    op.execute(sa.text("DROP FUNCTION IF EXISTS platform.current_app()"))

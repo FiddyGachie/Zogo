@@ -1,5 +1,21 @@
 # ZOGO Milestones
 
+## Task reconciliation (2026-11-19, supersedes the audit below)
+
+Every `tasks.md` checkbox was re-checked against code and tests. A task is checked only when every sub-bullet is implemented and an existing test covers it. Database tasks without an executed run stay unchecked ("DB run pending"). No tests were run during this pass; it is evidence-on-disk only.
+
+| Spec | Checked | Total | Report |
+|---|---:|---:|---|
+| Platform foundation | 59 | 102 | `docs/verification/platform-foundation-reconciliation.md` |
+| Mission engine | 57 | 98 | `docs/verification/mission-engine-reconciliation.md` |
+| Agent runtime | 7 | 102 | `docs/verification/agent-runtime-reconciliation.md` |
+| Cloud security | 4 | 116 | `docs/verification/cloud-security-reconciliation.md` |
+| Home safety | 13 | 143 | `docs/verification/home-safety-reconciliation.md` |
+| Reuse validation | 2 | 146 | `docs/verification/reuse-validation-reconciliation.md` |
+| **All specs** | **142** | **707** | |
+
+Many unchecked tasks are partial (code exists, tests or DB evidence missing); each report lists them separately.
+
 ## Verification audit (2026-11-19)
 
 Six read-only audits, one per spec, re-checked every checked task against code, tests and recorded runs. Full reports are in `docs/verification/<spec>.md`. This section supersedes the claims further down where they disagree.

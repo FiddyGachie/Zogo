@@ -1,0 +1,16 @@
+/* Home-only additions on top of @zogo/ui tokens. */
+.home-page { display: grid; gap: var(--zogo-space-5); }
+.home-section { display: grid; gap: var(--zogo-space-3); }
+.home-section > h2, .home-zone > h3 { margin: 0; font-size: var(--zogo-text-xl); }
+.home-zone { display: grid; gap: var(--zogo-space-3); }
+.home-banner .zogo-scope { border-inline-start: 4px solid var(--zogo-tone-warning-fg); }
+.home-banner .zogo-scope__items { font-weight: 600; }
+.home-sim-tag { display: inline-block; margin-block-end: var(--zogo-space-2); }
+.home-facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; margin: 0; }
+.home-facts dt { color: var(--zogo-text-muted); }
+.home-facts dd { margin: 0; overflow-wrap: anywhere; }
+.home-muted { color: var(--zogo-text-muted); font-size: var(--zogo-text-sm); }
+.home-row { display: flex; flex-wrap: wrap; gap: var(--zogo-space-3); }
+.home-form { display: grid; gap: var(--zogo-space-3); max-width: 28rem; }
+.home-timeline { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--zogo-space-2); overflow-wrap: anywhere; }
+.home-disclaimer { margin: 0; }

@@ -22,7 +22,9 @@ export const ErrorBodySchema = z
   .strict();
 export type ErrorBody = z.infer<typeof ErrorBodySchema>;
 
-export const ErrorEnvelopeSchema = z.object({ error: ErrorBodySchema }).strict();
+export const ErrorEnvelopeSchema = z
+  .object({ error: ErrorBodySchema })
+  .strict();
 export type ErrorEnvelope = z.infer<typeof ErrorEnvelopeSchema>;
 
 /** `GET /api/v1/me`. `issuer` and `subject` together form the identity key. */
@@ -52,7 +54,9 @@ export const AppListSchema = z.array(AppSummarySchema);
 export type AppList = z.infer<typeof AppListSchema>;
 
 /** `GET /api/v1/health`. */
-export const HealthResponseSchema = z.object({ status: z.literal("ok") }).strict();
+export const HealthResponseSchema = z
+  .object({ status: z.literal("ok") })
+  .strict();
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 export const CheckValueSchema = z.enum(["ok", "fail"]);
@@ -116,7 +120,9 @@ export const MissionEvidenceResponseSchema = z
     evidence: z.array(z.unknown()),
   })
   .strict();
-export type MissionEvidenceResponse = z.infer<typeof MissionEvidenceResponseSchema>;
+export type MissionEvidenceResponse = z.infer<
+  typeof MissionEvidenceResponseSchema
+>;
 
 export interface IdentityKey {
   readonly issuer: string;
@@ -130,3 +136,5 @@ export interface IdentityKey {
 export function sameIdentity(a: IdentityKey, b: IdentityKey): boolean {
   return a.issuer === b.issuer && a.subject === b.subject;
 }
+
+export * from "./missions";

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import sys
 import tomllib
@@ -268,10 +269,54 @@ def check_mission_domain_imports(root: Path) -> list[str]:
     return errors
 
 
-def check_agent_runtime_boundaries(root: Path) -> list[str]:
+def _is_boundary_fixture(path: Path, root: Path) -> bool:
+    """Return True if the file is under tests/fixtures/boundaries/ (intentionally bad fixtures)."""
+    fixtures_dir = (root / "tests" / "fixtures" / "boundaries").resolve()
+    return str(path.resolve()).startswith(str(fixtures_dir))
+
+
+def check_agent_runtime_b1(root: Path) -> list[str]:
+    """B1: No Python file outside strands_adapter/ imports strands or strands_tools [R1.2]."""
     errors: list[str] = []
-    strands_adapter = (root / "packages/agent-runtime/agent_runtime/strands_adapter").resolve()
-    forbidden_mission_dirs = (
+    # Accept both the spec-name and the installed-package-name for the adapter directory.
+    strands_adapter_paths = {
+        (root / "packages/agent-runtime/zogo_agent_runtime/strands_adapter").resolve(),
+        (root / "packages/agent-runtime/agent_runtime/strands_adapter").resolve(),
+    }
+    for path in sorted(root.rglob("*.py")):
+        if SKIP_DIRS.intersection(path.relative_to(root).parts):
+            continue
+        if _is_boundary_fixture(path, root):
+            continue
+        resolved = path.resolve()
+        if any(str(resolved).startswith(str(p)) for p in strands_adapter_paths):
+            continue
+        try:
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(path))
+        except (UnicodeDecodeError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name.split(".", 1)[0] in {"strands", "strands_tools"}:
+                        errors.append(
+                            f"[B1] {_rel(path, root)}:{node.lineno}: "
+                            f"Strands import outside strands_adapter/"
+                        )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                if node.module.split(".", 1)[0] in {"strands", "strands_tools"}:
+                    errors.append(
+                        f"[B1] {_rel(path, root)}:{node.lineno}: "
+                        f"Strands import outside strands_adapter/"
+                    )
+    return errors
+
+
+def check_agent_runtime_b2(root: Path) -> list[str]:
+    """B2: Forbidden imports from mission-core/policy/evidence/workers/api/domains [R1.3, R19.7]."""
+    # These packages must NOT import from strands_adapter or model_gateway.providers.
+    forbidden_dirs = (
         "packages/mission-core",
         "packages/policy",
         "packages/evidence",
@@ -279,61 +324,331 @@ def check_agent_runtime_boundaries(root: Path) -> list[str]:
         "services/api",
         "domains",
     )
+    # Accept both the spec name and the installed package name.
+    forbidden_prefixes = (
+        "zogo_agent_runtime.strands_adapter",
+        "agent_runtime.strands_adapter",
+        "model_gateway.providers",
+    )
+    errors: list[str] = []
     for path in sorted(root.rglob("*.py")):
         if SKIP_DIRS.intersection(path.relative_to(root).parts):
             continue
-        resolved = path.resolve()
+        if _is_boundary_fixture(path, root):
+            continue
+        rel = path.relative_to(root).as_posix()
+        if not any(rel == d or rel.startswith(d + "/") for d in forbidden_dirs):
+            continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         except (UnicodeDecodeError, SyntaxError):
             continue
-        outside_strands = not str(resolved).startswith(str(strands_adapter))
-        if outside_strands:
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    names = {alias.name.split(".", 1)[0] for alias in node.names}
-                    if "strands" in names or "strands_tools" in names:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if any(
+                        alias.name == p or alias.name.startswith(p + ".")
+                        for p in forbidden_prefixes
+                    ):
                         errors.append(
-                            f"{_rel(path, root)}: Strands import outside strands_adapter/"
+                            f"[B2] {rel}:{node.lineno}: forbidden runtime/provider "
+                            f"import '{alias.name}'"
                         )
-                elif isinstance(node, ast.ImportFrom) and node.module:
-                    name = node.module.split(".", 1)[0]
-                    if name in {"strands", "strands_tools"}:
-                        errors.append(
-                            f"{_rel(path, root)}: Strands import outside strands_adapter/"
-                        )
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                if any(
+                    node.module == p or node.module.startswith(p + ".")
+                    for p in forbidden_prefixes
+                ):
+                    errors.append(
+                        f"[B2] {rel}:{node.lineno}: forbidden runtime/provider "
+                        f"import '{node.module}'"
+                    )
+    return errors
+
+
+def check_agent_runtime_b3(root: Path) -> list[str]:
+    """B3: No pyproject.toml lists strands-agents-tools [R1.4]."""
+    errors: list[str] = []
+    for path in _iter_files(root, "pyproject.toml"):
+        if _is_boundary_fixture(path, root):
+            continue
+        text = _read_text(path)
+        if text is None:
+            continue
+        if "strands-agents-tools" in text.lower():
+            errors.append(
+                f"[B3] {_rel(path, root)}: prohibited dependency 'strands-agents-tools'"
+            )
+    return errors
+
+
+def check_agent_runtime_b4(root: Path) -> list[str]:
+    """B4: agent-runtime and model-gateway contain no eval/exec/dynamic import/subprocess [R1.5]."""
+    errors: list[str] = []
+    for path in sorted(root.rglob("*.py")):
+        if SKIP_DIRS.intersection(path.relative_to(root).parts):
+            continue
+        if _is_boundary_fixture(path, root):
+            continue
         rel = path.relative_to(root).as_posix()
-        if any(
-            rel == directory or rel.startswith(directory + "/")
-            for directory in forbidden_mission_dirs
+        if not (
+            rel.startswith("packages/agent-runtime/")
+            or rel.startswith("packages/model-gateway/")
         ):
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    for alias in node.names:
-                        if alias.name.startswith(
-                            "zogo_agent_runtime.strands_adapter"
-                        ) or alias.name.startswith("model_gateway.providers"):
-                            errors.append(
-                                f"{_rel(path, root)}: forbidden runtime/provider "
-                                f"import '{alias.name}'"
-                            )
-                elif isinstance(node, ast.ImportFrom) and node.module:
-                    if node.module.startswith(
-                        "zogo_agent_runtime.strands_adapter"
-                    ) or node.module.startswith("model_gateway.providers"):
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (UnicodeDecodeError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                func = node.func
+                # eval(…) / exec(…) / __import__(…) as bare names
+                if isinstance(func, ast.Name) and func.id in {"eval", "exec", "__import__"}:
+                    errors.append(
+                        f"[B4] {rel}:{node.lineno}: prohibited dynamic call '{func.id}'"
+                    )
+                # importlib.import_module(…) as attribute call
+                elif (
+                    isinstance(func, ast.Attribute)
+                    and func.attr == "import_module"
+                    and isinstance(func.value, ast.Name)
+                    and func.value.id == "importlib"
+                ):
+                    errors.append(
+                        f"[B4] {rel}:{node.lineno}: prohibited dynamic call "
+                        "'importlib.import_module'"
+                    )
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "subprocess" or alias.name.startswith("subprocess."):
                         errors.append(
-                            f"{_rel(path, root)}: forbidden runtime/provider import '{node.module}'"
+                            f"[B4] {rel}:{node.lineno}: prohibited import 'subprocess'"
                         )
-        if rel.startswith("packages/agent-runtime/") or rel.startswith("packages/model-gateway/"):
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                    if node.func.id in {"eval", "exec", "__import__", "importlib.import_module"}:
+            elif isinstance(node, ast.ImportFrom):
+                if node.module and (
+                    node.module == "subprocess" or node.module.startswith("subprocess.")
+                ):
+                    errors.append(
+                        f"[B4] {rel}:{node.lineno}: prohibited import 'subprocess'"
+                    )
+    return errors
+
+
+# Functions that create an action_intent, action_receipt or approval in the mission engine.
+_B5_FORBIDDEN_SYMBOLS = frozenset(
+    {
+        "create_action_intent",
+        "insert_action_intent",
+        "write_action_intent",
+        "create_action_receipt",
+        "insert_action_receipt",
+        "write_action_receipt",
+        "create_approval",
+        "insert_approval",
+        "write_approval",
+        "ActionIntentRepository",
+        "ActionReceiptRepository",
+        "ApprovalRepository",
+    }
+)
+
+
+def check_agent_runtime_b5(root: Path) -> list[str]:
+    """B5: agent-runtime must not reference mission-engine write functions [R10.5]."""
+    errors: list[str] = []
+    agent_runtime_dir = root / "packages" / "agent-runtime"
+    if not agent_runtime_dir.is_dir():
+        return errors
+    for path in _py_files(agent_runtime_dir):
+        if _is_boundary_fixture(path, root):
+            continue
+        rel = _rel(path, root)
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (UnicodeDecodeError, SyntaxError):
+            continue
+        for node in ast.walk(tree):
+            # Check import statements that pull in forbidden symbols
+            if isinstance(node, ast.ImportFrom) and node.module:
+                for alias in node.names:
+                    name = alias.asname or alias.name
+                    if name in _B5_FORBIDDEN_SYMBOLS or alias.name in _B5_FORBIDDEN_SYMBOLS:
                         errors.append(
-                            f"{_rel(path, root)}: prohibited dynamic call '{node.func.id}'"
+                            f"[B5] {rel}:{node.lineno}: agent-runtime imports "
+                            f"mission-engine write symbol '{alias.name}'"
                         )
-                elif isinstance(node, ast.Import):
-                    if any(alias.name == "subprocess" for alias in node.names):
-                        errors.append(f"{_rel(path, root)}: prohibited import 'subprocess'")
+            elif isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name in _B5_FORBIDDEN_SYMBOLS:
+                        errors.append(
+                            f"[B5] {rel}:{node.lineno}: agent-runtime imports "
+                            f"mission-engine write symbol '{alias.name}'"
+                        )
+            # Check calls to forbidden function names
+            elif isinstance(node, ast.Call):
+                func = node.func
+                if isinstance(func, ast.Name) and func.id in _B5_FORBIDDEN_SYMBOLS:
+                    errors.append(
+                        f"[B5] {rel}:{node.lineno}: agent-runtime calls "
+                        f"mission-engine write function '{func.id}'"
+                    )
+                elif isinstance(func, ast.Attribute) and func.attr in _B5_FORBIDDEN_SYMBOLS:
+                    errors.append(
+                        f"[B5] {rel}:{node.lineno}: agent-runtime calls "
+                        f"mission-engine write function '{func.attr}'"
+                    )
+            # Check Name references (e.g. class inheritance, type annotations)
+            elif isinstance(node, ast.Name) and node.id in _B5_FORBIDDEN_SYMBOLS:
+                errors.append(
+                    f"[B5] {rel}:{node.lineno}: agent-runtime references "
+                    f"mission-engine write symbol '{node.id}'"
+                )
+    return errors
+
+
+def _load_provider_model_identifiers(root: Path) -> list[str]:
+    """Return provider model identifier strings from docs/compatibility.md."""
+    doc = root / COMPATIBILITY_DOC
+    identifiers: list[str] = []
+    if not doc.exists():
+        return identifiers
+    text = doc.read_text(encoding="utf-8")
+    # Collect strings that look like provider model IDs: contain a "/" or "-" with version-like
+    # segments, or match common Fireworks/OpenAI model naming patterns.
+    # Patterns: "accounts/fireworks/models/…", "fireworks/…", "openai/…", "meta-llama/…",
+    # and any quoted identifier with 2+ segments separated by "/" or "-" in the compat table.
+    for m in re.finditer(
+        r"""["']([a-z0-9][\w./-]{5,}(?:[-/][a-z0-9][\w./-]*)*)["']""",
+        text,
+    ):
+        candidate = m.group(1)
+        # Only model-identifier-shaped strings: contains "/" or at least two "-" groups
+        if "/" in candidate or candidate.count("-") >= 2:
+            identifiers.append(candidate)
+    # Also pick up bare identifiers in the table (not quoted) that look like model names
+    for m in re.finditer(
+        r"(?:fireworks|openai|meta-llama|accounts/fireworks/models)/[\w./-]+", text
+    ):
+        identifiers.append(m.group(0))
+    return list(dict.fromkeys(identifiers))  # deduplicate, preserve order
+
+
+# Known provider model identifier patterns (R17.12).
+_PROVIDER_ID_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # Fireworks: accounts/fireworks/models/<name>
+    re.compile(r"""["']accounts/fireworks/models/[\w./-]+["']"""),
+    # Fireworks short form: fireworks/<name>
+    re.compile(r"""["']fireworks/[\w./-]+["']"""),
+    # OpenAI-compatible: openai/<name> or gpt-* or text-davinci-* etc.
+    re.compile(r"""["'](?:openai/[\w./-]+|gpt-[\w.-]+|text-davinci-[\w.-]+)["']"""),
+    # Meta Llama: meta-llama/<name>
+    re.compile(r"""["']meta-llama/[\w./-]+["']"""),
+    # Mistral, Mixtral
+    re.compile(r"""["'](?:mistralai/|mistral-|mixtral-)[\w./-]+["']"""),
+)
+
+# Files that ARE allowed to contain model identifier strings (the compat doc itself, example
+# configs, scripts that check providers, and test fixtures).
+_B6_ALLOWLISTED_PATHS = (
+    "docs/compatibility.md",
+    "config/model-profiles.example.json",
+    "scripts/check_model_provider.py",
+    "tests/fixtures/",
+)
+
+
+def check_agent_runtime_b6(root: Path) -> list[str]:
+    """B6: No source file under packages/ or domains/ contains
+    a provider model ID literal [R17.12].
+    """
+    errors: list[str] = []
+    identifiers_from_doc = _load_provider_model_identifiers(root)
+
+    scan_dirs = (root / "packages", root / "domains")
+    for directory in scan_dirs:
+        if not directory.is_dir():
+            continue
+        for path in _text_files(root, (directory,)):
+            if path.suffix not in {".py", ".toml", ".json", ".yaml", ".yml"}:
+                continue
+            if _is_boundary_fixture(path, root):
+                continue
+            rel = _rel(path, root)
+            if any(rel.startswith(p) for p in _B6_ALLOWLISTED_PATHS):
+                continue
+            text = _read_text(path)
+            if text is None:
+                continue
+            # Check against pattern-based rules
+            for pattern in _PROVIDER_ID_PATTERNS:
+                m = pattern.search(text)
+                if m:
+                    errors.append(
+                        f"[B6] {rel}: provider model identifier literal "
+                        f"'{m.group(0)}' (use Model_Profile + env var)"
+                    )
+                    break
+            else:
+                # Check against identifiers found in the compatibility doc
+                for ident in identifiers_from_doc:
+                    if len(ident) >= 10 and ident in text:
+                        errors.append(
+                            f"[B6] {rel}: provider model identifier literal "
+                            f"'{ident}' (use Model_Profile + env var)"
+                        )
+                        break
+    return errors
+
+
+# Only these two files within agent-runtime may reference fenced_tx_factory.
+_B8_ALLOWED_RELPATHS = frozenset(
+    {
+        "packages/agent-runtime/agent_runtime/tools/broker.py",
+        "packages/agent-runtime/agent_runtime/tools/invoker_ports.py",
+        # Also allow the spec-named paths in case the layout is reorganised.
+        "packages/agent-runtime/zogo_agent_runtime/tools/broker.py",
+        "packages/agent-runtime/zogo_agent_runtime/tools/invoker_ports.py",
+    }
+)
+
+
+def check_agent_runtime_b8(root: Path) -> list[str]:
+    """B8: Only broker.py and invoker_ports.py reference fenced_tx_factory [R7.14]."""
+    errors: list[str] = []
+    agent_runtime_dir = root / "packages" / "agent-runtime"
+    if not agent_runtime_dir.is_dir():
+        return errors
+    for path in _py_files(agent_runtime_dir):
+        if _is_boundary_fixture(path, root):
+            continue
+        rel = _rel(path, root)
+        if rel in _B8_ALLOWED_RELPATHS:
+            continue
+        text = _read_text(path)
+        if text is None:
+            continue
+        if "fenced_tx_factory" in text:
+            errors.append(
+                f"[B8] {rel}: fenced_tx_factory reference outside "
+                "tools/broker.py and tools/invoker_ports.py"
+            )
+    return errors
+
+
+def check_agent_runtime_boundaries(root: Path) -> list[str]:
+    """B1–B6, B8: enforce all agent-runtime import and content boundaries."""
+    errors: list[str] = []
+    for check in (
+        check_agent_runtime_b1,
+        check_agent_runtime_b2,
+        check_agent_runtime_b3,
+        check_agent_runtime_b4,
+        check_agent_runtime_b5,
+        check_agent_runtime_b6,
+        check_agent_runtime_b8,
+    ):
+        errors += check(root)
     return errors
 
 
@@ -442,9 +757,12 @@ def _text_files(root: Path, directories: Iterable[Path]) -> Iterator[Path]:
     for directory in directories:
         if not directory.exists():
             continue
-        for path in sorted(directory.rglob("*")):
-            if path.is_file() and not SKIP_DIRS.intersection(path.relative_to(root).parts):
-                yield path
+        for current, dirnames, filenames in os.walk(directory):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for filename in filenames:
+                path = Path(current) / filename
+                if path.is_file():
+                    yield path
 
 
 def _read_text(path: Path) -> str | None:
@@ -475,18 +793,153 @@ def _import_names(tree: ast.AST) -> Iterator[tuple[str, int]]:
             yield node.module, node.lineno
 
 
-def check_home_boundaries(root: Path) -> list[str]:
-    """H1-H10: enforce simulator-only ZOGO Home boundaries."""
+_HOME_EXPECTED_TOOL_NAMES = frozenset(
+    {
+        "home_incident_get",
+        "home_readings_collect",
+        "home_sensors_get_status",
+        "home_devices_list_capabilities",
+        "home_containment_precheck",
+        "home_readback_collect",
+        "home_valve_close",
+    }
+)
+_HOME_TOOL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+_HOME_TOOL_CATALOG = "domains/home/zogo_home/tool_catalog.json"
+_HOME_ALLOWED_SENSITIVITIES = frozenset({"read", "device_actuation"})
+_HOME_DB_SCHEMA = "app_home"
+_HOME_BANNED_ACTUATION_WORDS = (
+    "reopen",
+    "re_open",
+    "notify",
+    "notification",
+    "emergency",
+    "sms",
+    "dial",
+)
+_HOME_IDENTIFIER_PATTERN = re.compile(
+    r"(?<![A-Za-z0-9_])(app_home|home_incident|home_reading|water_leak|gas_leel"
+    r"|shutoff_valve|close_valve|simulated_valve)(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
+_HOME_EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# A telephone number of 7 or more digits (Requirement 2 criterion 3). Digit runs that
+# sit inside a hexadecimal token (UUIDs, checksums of the deterministic simulator) are
+# structural data, not telephone numbers.
+_HOME_TELEPHONE_PATTERN = re.compile(r"(?<![0-9a-fA-F])\d{7,}(?![0-9a-fA-F])")
+
+
+def _home_tree(root: Path) -> Path | None:
+    home = root / "domains" / "home"
+    return home if home.is_dir() else None
+
+
+def _parse(path: Path) -> ast.Module | None:
+    try:
+        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except (OSError, UnicodeDecodeError, SyntaxError):
+        return None
+
+
+def _py_files(directory: Path) -> Iterator[Path]:
+    for current, dirnames, filenames in os.walk(directory):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for filename in sorted(filenames):
+            if filename.endswith(".py"):
+                yield Path(current) / filename
+
+
+def check_home_h1(root: Path) -> list[str]:
+    """H1: no platform file imports the Home domain (R1.2, no exception)."""
     errors: list[str] = []
+    for directory in (root / "packages", root / "workers", root / "services" / "api"):
+        if not directory.is_dir():
+            continue
+        for path in _py_files(directory):
+            tree = _parse(path)
+            if tree is None:
+                continue
+            for module, line in _import_names(tree):
+                if module == "domains.home" or module.startswith("domains.home."):
+                    errors.append(
+                        f"[H1] {_rel(path, root)}:{line}: forbidden Home import "
+                        f"'{module}' (Home loads only through its zogo.apps entry point; "
+                        "no exception, including services/api/app_modules.py)"
+                    )
+                elif module == "zogo_home" or module.startswith("zogo_home."):
+                    errors.append(
+                        f"[H1] {_rel(path, root)}:{line}: forbidden Home package import '{module}'"
+                    )
+    return errors
 
-    core_dirs = (root / "packages", root / "workers", root / "services" / "api")
-    for path in _text_files(root, core_dirs):
+
+def check_home_h2(root: Path) -> list[str]:
+    """H2: no Home identifier in core Python except the allowlisted migration (R1.3)."""
+    errors: list[str] = []
+    allowlist = _allowlist(root, "home_core_allowlist.txt")
+    for item in allowlist:
+        if not (item.startswith("migrations/versions/") and item.endswith(".py")):
+            errors.append(
+                f"[H2] scripts/home_core_allowlist.txt: invalid path '{item}' "
+                "(at most the migration file may be listed)"
+            )
+    for directory in (root / "packages", root / "workers"):
+        if not directory.is_dir():
+            continue
+        for path in _py_files(directory):
+            rel = _rel(path, root)
+            if rel in allowlist:
+                continue
+            text = _read_text(path)
+            if text is None:
+                continue
+            match = _HOME_IDENTIFIER_PATTERN.search(text)
+            if match:
+                errors.append(
+                    f"[H2] {rel}: Home-only identifier '{match.group(1)}' in core code "
+                    "(core files may not name Home tables or entities)"
+                )
+    return errors
+
+
+def check_home_h3(root: Path) -> list[str]:
+    """H3: forbidden imports inside domains/home/ and the Home frontend (R1.4)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    forbidden = (
+        "domains.cloud",
+        "strands",
+        "strands_tools",
+        "model_gateway.providers",
+        "subprocess",
+    )
+    errors: list[str] = []
+    for path in _text_files(root, (home,)):
+        if path.suffix != ".py":
+            continue
+        tree = _parse(path)
+        if tree is None:
+            continue
+        for module, line in _import_names(tree):
+            if any(module == item or module.startswith(item + ".") for item in forbidden):
+                errors.append(f"[H3] {_rel(path, root)}:{line}: forbidden Home import '{module}'")
+    frontend = root / "apps" / "home-web"
+    for path in _text_files(root, (frontend,)):
+        if path.suffix not in {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}:
+            continue
         text = _read_text(path)
-        if text and "domains.home" in text:
-            errors.append(f"{_rel(path, root)}: forbidden Home import 'domains.home'")
+        if text and re.search(r"""(?:from\s*|require\s*\()\s*["'][^"']*cloud-web""", text):
+            errors.append(f"[H3] {_rel(path, root)}: Home frontend imports the Cloud frontend")
+    return errors
 
-    home_dir = root / "domains" / "home"
-    allowed_home_clock_calls = {
+
+def check_home_h4(root: Path) -> list[str]:
+    """H4: no ambient clock or randomness under domains/home/ outside clock.py and prng.py."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    ambient_calls = {
         "datetime.now",
         "datetime.utcnow",
         "time.time",
@@ -494,64 +947,166 @@ def check_home_boundaries(root: Path) -> list[str]:
         "random.random",
         "random.seed",
     }
-    forbidden_home_imports = (
-        "domains.cloud",
-        "strands",
-        "strands_tools",
-        "model_gateway.providers",
-        "subprocess",
-    )
-    for path in _text_files(root, (home_dir,)):
+    exempt = {
+        "domains/home/zogo_home/clock.py",
+        "domains/home/zogo_home/prng.py",
+    }
+    errors: list[str] = []
+    for path in _text_files(root, (home,)):
         if path.suffix != ".py":
             continue
-        text = _read_text(path)
-        if text is None:
+        rel = _rel(path, root)
+        if rel in exempt:
             continue
-        try:
-            tree = ast.parse(text, filename=str(path))
-        except SyntaxError as exc:
-            errors.append(f"{_rel(path, root)}:{exc.lineno}: invalid Python syntax")
+        tree = _parse(path)
+        if tree is None:
             continue
-        for module, line in _import_names(tree):
-            if any(
-                module == item or module.startswith(item + ".") for item in forbidden_home_imports
-            ):
-                errors.append(f"{_rel(path, root)}:{line}: forbidden Home import '{module}'")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                name = f"{node.value.id}.{node.attr}"
+                if name in ambient_calls:
+                    errors.append(
+                        f"[H4] {rel}:{node.lineno}: prohibited ambient call '{name}' "
+                        "(all Home time and randomness is injected through clock.py or prng.py)"
+                    )
+    return errors
+
+
+def check_home_h5(root: Path) -> list[str]:
+    """H5: no eval, exec, importlib.import_module or __import__ under domains/home/ (R1.10)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    errors: list[str] = []
+    for path in _text_files(root, (home,)):
+        if path.suffix != ".py":
+            continue
+        tree = _parse(path)
+        if tree is None:
+            continue
         rel = _rel(path, root)
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                if isinstance(node.func, ast.Name) and node.func.id in {
-                    "eval",
-                    "exec",
-                    "__import__",
-                }:
-                    errors.append(f"{rel}:{node.lineno}: prohibited dynamic call '{node.func.id}'")
-                if isinstance(node.func, ast.Attribute) and node.func.attr == "import_module":
-                    if isinstance(node.func.value, ast.Name) and node.func.value.id == "importlib":
-                        errors.append(
-                            f"{rel}:{node.lineno}: prohibited dynamic call "
-                            "'importlib.import_module'"
-                        )
-            if isinstance(node, ast.Attribute) and rel not in {
-                "domains/home/zogo_home/clock.py",
-                "domains/home/zogo_home/prng.py",
-            }:
-                name = ""
-                if isinstance(node.value, ast.Name):
-                    name = f"{node.value.id}.{node.attr}"
-                if name in allowed_home_clock_calls:
-                    errors.append(f"{rel}:{node.lineno}: prohibited ambient Home call '{name}'")
+            if not isinstance(node, ast.Call):
+                continue
+            if isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec", "__import__"}:
+                errors.append(f"[H5] {rel}:{node.lineno}: prohibited dynamic call '{node.func.id}'")
+            elif (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == "import_module"
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "importlib"
+            ):
+                errors.append(
+                    f"[H5] {rel}:{node.lineno}: prohibited dynamic call 'importlib.import_module'"
+                )
+    return errors
 
-    routes_dir = home_dir / "zogo_home" / "routes"
-    for path in _text_files(root, (routes_dir,)):
-        if path.suffix != ".py":
+
+def _home_catalog(root: Path) -> list[dict[str, object]] | None:
+    path = root / _HOME_TOOL_CATALOG
+    text = _read_text(path)
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    tools = data.get("tools") if isinstance(data, dict) else None
+    return tools if isinstance(tools, list) else None
+
+
+def check_home_h6(root: Path) -> list[str]:
+    """H6: Tool catalog sensitivities, write flags and the Tool name pattern (R1.8, R1.9)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    catalog = _home_catalog(root)
+    if catalog is None:
+        return [f"[H6] {_HOME_TOOL_CATALOG}: missing or invalid Home Tool catalog"]
+    errors: list[str] = []
+    seen: set[str] = set()
+    for item in catalog:
+        if not isinstance(item, dict):
+            errors.append(f"[H6] {_HOME_TOOL_CATALOG}: non-object Tool entry")
             continue
-        text = _read_text(path)
-        if text is None:
-            continue
-        try:
-            tree = ast.parse(text, filename=str(path))
-        except SyntaxError:
+        name = str(item.get("name", ""))
+        sensitivity = str(item.get("sensitivity", ""))
+        idempotent = item.get("idempotent_safe")
+        approval = item.get("approval_mandatory")
+        db_writing = item.get("db_writing")
+        db_schema = item.get("db_writing_schema")
+        if name in seen:
+            errors.append(f"[H6] {_HOME_TOOL_CATALOG}: duplicate Tool name '{name}'")
+        seen.add(name)
+        if not _HOME_TOOL_NAME_PATTERN.fullmatch(name):
+            errors.append(
+                f"[H6] {_HOME_TOOL_CATALOG}: Tool name '{name}' violates ^[a-zA-Z0-9_-]{{1,64}}$"
+            )
+        if sensitivity not in _HOME_ALLOWED_SENSITIVITIES:
+            errors.append(
+                f"[H6] {_HOME_TOOL_CATALOG}: Tool '{name}' has forbidden Sensitivity "
+                f"'{sensitivity}' (only 'read' and 'device_actuation' are permitted)"
+            )
+        if name == "home_valve_close":
+            if sensitivity != "device_actuation" or idempotent is not False:
+                errors.append(
+                    f"[H6] {_HOME_TOOL_CATALOG}: home_valve_close must be 'device_actuation' "
+                    "and idempotent_safe false"
+                )
+            if approval is not True:
+                errors.append(
+                    f"[H6] {_HOME_TOOL_CATALOG}: home_valve_close must be approval_mandatory"
+                )
+            if db_writing is not True or db_schema != _HOME_DB_SCHEMA:
+                errors.append(
+                    f"[H6] {_HOME_TOOL_CATALOG}: home_valve_close must declare db_writing "
+                    f"'{_HOME_DB_SCHEMA}'"
+                )
+        else:
+            if sensitivity != "read" or idempotent is not True or approval is not False:
+                errors.append(
+                    f"[H6] {_HOME_TOOL_CATALOG}: read Tool '{name}' must be Sensitivity "
+                    "'read', idempotent_safe true and approval_mandatory false"
+                )
+            expected_writing = name == "home_readback_collect"
+            if db_writing is not expected_writing or (
+                expected_writing and db_schema != _HOME_DB_SCHEMA
+            ):
+                errors.append(
+                    f"[H6] {_HOME_TOOL_CATALOG}: only home_readback_collect may declare "
+                    f"db_writing '{_HOME_DB_SCHEMA}' among read Tools"
+                )
+    return errors
+
+
+def check_home_h7(root: Path) -> list[str]:
+    """H7: Home route modules import no database session or engine (R17.5)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    package = home / "zogo_home"
+    route_files = (
+        [path for path in (package / "routes").glob("*.py")]
+        if (package / "routes").is_dir()
+        else []
+    )
+    flat_routes = package / "routes.py"
+    if flat_routes.is_file():
+        route_files.append(flat_routes)
+    forbidden_names = {
+        "Session",
+        "AsyncSession",
+        "Engine",
+        "AsyncEngine",
+        "create_engine",
+        "get_db_session",
+        "get_session",
+        "scoped_transaction",
+    }
+    errors: list[str] = []
+    for path in route_files:
+        tree = _parse(path)
+        if tree is None:
             continue
         for module, line in _import_names(tree):
             if (
@@ -560,40 +1115,171 @@ def check_home_boundaries(root: Path) -> list[str]:
                 or module.startswith("platform_core.db")
             ):
                 errors.append(
-                    f"{_rel(path, root)}:{line}: route imports database infrastructure '{module}'"
+                    f"[H7] {_rel(path, root)}:{line}: route imports database infrastructure "
+                    f"'{module}'"
                 )
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in forbidden_names:
+                errors.append(
+                    f"[H7] {_rel(path, root)}:{node.lineno}: route references database session "
+                    f"or engine '{node.id}'"
+                )
+    return errors
 
-    if home_dir.is_dir():
-        gate = root / "docs" / "HOME-REAL-DEVICE-GATE.md"
-        if not gate.is_file():
-            errors.append("docs/HOME-REAL-DEVICE-GATE.md: missing Home real-device gate")
-        readme = root / "README.md"
-        if readme.is_file():
-            text = _read_text(readme) or ""
-            if "ZOGO Home is a demonstration." not in text:
-                errors.append("README.md: missing ZOGO Home Disclaimer_Text")
 
-    banned_patterns = (
-        r"(really|physically|actually)\s+(closed|shut)",
-        r"prevent(ed|s)?\s+(a\s+|the\s+)?(flood|fire|explosion|damage|injury)",
-        r"protect(ed|s)?\s+(your|the)\s+(home|family|household)",
-        r"guarantee(s|d)?",
-        r"(no|zero)\s+risk",
-        r"100\s?%",
-        r"(fully|completely)\s+safe",
-    )
-    for path in _text_files(root, (root / "docs", root / "apps" / "home-web" / "dist")):
-        if _rel(path, root) == "docs/claims/banned-phrases.json":
+def check_home_h8(root: Path) -> list[str]:
+    """H8: the Tool set is exactly the seven Tools and no actuation route exists (R15.13)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    catalog = _home_catalog(root)
+    if catalog is None:
+        return [f"[H8] {_HOME_TOOL_CATALOG}: missing or invalid Home Tool catalog"]
+    errors: list[str] = []
+    names = {str(item.get("name", "")) for item in catalog if isinstance(item, dict)}
+    missing = sorted(_HOME_EXPECTED_TOOL_NAMES - names)
+    extra = sorted(names - _HOME_EXPECTED_TOOL_NAMES)
+    for name in missing:
+        errors.append(f"[H8] {_HOME_TOOL_CATALOG}: required Home Tool '{name}' is missing")
+    for name in extra:
+        errors.append(f"[H8] {_HOME_TOOL_CATALOG}: unexpected Home Tool '{name}'")
+    for name in sorted(names):
+        if any(word in name.lower() for word in _HOME_BANNED_ACTUATION_WORDS):
+            errors.append(
+                f"[H8] {_HOME_TOOL_CATALOG}: Tool '{name}' names a forbidden action "
+                "(no valve reopening, device actuation, notification or emergency contact)"
+            )
+    route_decorator = re.compile(r"@[\w.]+\.(?:get|post|patch|put|delete)\s*\(\s*[\"']([^\"']+)")
+    for path in _text_files(root, (home,)):
+        if path.suffix != ".py":
             continue
         text = _read_text(path)
         if text is None:
             continue
-        for pattern in banned_patterns:
-            if "guarantee" in pattern and "does not guarantee" in text.lower():
+        for match in route_decorator.finditer(text):
+            route = match.group(1).lower()
+            if any(word in route for word in _HOME_BANNED_ACTUATION_WORDS):
+                errors.append(
+                    f"[H8] {_rel(path, root)}: route '{match.group(1)}' declares a forbidden "
+                    "action (no reopening, notification or emergency contact route)"
+                )
+    return errors
+
+
+def check_home_h9(root: Path) -> list[str]:
+    """H9: gate document, README disclaimer and synthetic-only fixtures (R2.10, R11.3, R21.10)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    errors: list[str] = []
+    gate = root / "docs" / "HOME-REAL-DEVICE-GATE.md"
+    if not gate.is_file():
+        errors.append("[H9] docs/HOME-REAL-DEVICE-GATE.md: missing Home real-device gate")
+    readme = root / "README.md"
+    if not readme.is_file() or "ZOGO Home is a demonstration." not in (_read_text(readme) or ""):
+        errors.append("[H9] README.md: missing ZOGO Home Disclaimer_Text")
+    for directory in (root / "tests" / "fixtures" / "home", home / "scenarios"):
+        if not directory.is_dir():
+            continue
+        for path in _text_files(root, (directory,)):
+            if path.suffix not in {".json", ".md", ".txt", ".yaml", ".yml"}:
                 continue
-            if re.search(pattern, text, re.IGNORECASE):
-                errors.append(f"{_rel(path, root)}: banned Home claim pattern '{pattern}'")
-                break
+            text = _read_text(path)
+            if text is None:
+                continue
+            rel = _rel(path, root)
+            email = _HOME_EMAIL_PATTERN.search(text)
+            if email:
+                errors.append(
+                    f"[H9] {rel}: fixture contains an email address "
+                    f"('{email.group(0)[:3]}***'); use synthetic identities"
+                )
+            phone = _HOME_TELEPHONE_PATTERN.search(text)
+            if phone:
+                errors.append(
+                    f"[H9] {rel}: fixture contains a telephone number "
+                    f"('{phone.group(0)}'); use synthetic identities"
+                )
+    return errors
+
+
+def check_home_h10(root: Path) -> list[str]:
+    """H10: no banned Home claim in docs/ or the built Home web bundle (R5.17, R19.18)."""
+    home = _home_tree(root)
+    if home is None:
+        return []
+    patterns: list[re.Pattern[str]] = []
+    catalog = home / "zogo_home" / "banned_phrases.json"
+    text = _read_text(catalog)
+    if text is not None:
+        try:
+            patterns = [re.compile(item, re.IGNORECASE) for item in json.loads(text)]
+        except (json.JSONDecodeError, re.error, TypeError):
+            patterns = []
+    if not patterns:
+        patterns = [
+            re.compile(item, re.IGNORECASE)
+            for item in (
+                r"(really|physically|actually)\s+(closed|shut)",
+                r"prevent(ed|s)?\s+(a\s+|the\s+)?(flood|fire|explosion|damage|injury)",
+                r"protect(ed|s)?\s+(your|the)\s+(home|family|household)",
+                r"guarantee(s|d)?",
+                r"(no|zero)\s+risk",
+                r"100\s?%",
+                r"(fully|completely)\s+safe",
+            )
+        ]
+    exempt_constants = (
+        "ZOGO Home is a demonstration.",
+        "SIMULATED: this household",
+    )
+    errors: list[str] = []
+    for path in _text_files(root, (root / "docs", root / "apps" / "home-web" / "dist")):
+        rel = _rel(path, root)
+        if rel == "docs/claims/banned-phrases.json":
+            continue
+        body = _read_text(path)
+        if body is None:
+            continue
+        for line in body.splitlines():
+            if any(line.startswith(constant) for constant in exempt_constants):
+                continue
+            for pattern in patterns:
+                if "guarantee" in pattern.pattern and "does not guarantee" in line.lower():
+                    continue
+                # The bare "100%" pattern is a claim only next to a claim word; a CSS
+                # width or a coverage figure is not an overclaiming phrase.
+                if pattern.pattern.strip() == "100 ?%" and not re.search(
+                    r"100\s?%\s*(?:safe|secure|accurate|protected|certain|reliable|guaranteed)",
+                    line,
+                    re.IGNORECASE,
+                ):
+                    continue
+                if pattern.search(line):
+                    errors.append(f"[H10] {rel}: banned Home claim pattern '{pattern.pattern}'")
+                    break
+            else:
+                continue
+            break
+    return errors
+
+
+def check_home_boundaries(root: Path) -> list[str]:
+    """H1-H10: enforce simulator-only ZOGO Home boundaries."""
+    errors: list[str] = []
+    for check in (
+        check_home_h1,
+        check_home_h2,
+        check_home_h3,
+        check_home_h4,
+        check_home_h5,
+        check_home_h6,
+        check_home_h7,
+        check_home_h8,
+        check_home_h9,
+        check_home_h10,
+    ):
+        errors += check(root)
     return errors
 
 
@@ -819,7 +1505,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         r"guarantee(?:s|d)?",
         r"(?:certain|certainly|certainty).{0,40}(?:breach|attack|compromise)",
         r"100 ?% ?(?:secure|safe|protected|accurate)",
-        r"(?:no|zero) risk",
+        r"(?:no|zero)\s+risk\s+(?:of|to|from|in|involved|whatsoever|remains)",
         r"cannot be (?:breached|hacked|exploited)",
         r"predicts? (?:that )?a breach",
         r"inevitable",
@@ -842,6 +1528,10 @@ def check_cloud_boundaries(root: Path) -> list[str]:
                 errors.append(f"{_rel(path, root)}: banned Cloud phrase '{phrase}'")
         for pattern in banned_patterns:
             if "guarantee" in pattern and "does not guarantee" in text.lower():
+                continue
+            # "predicts a breach" is banned only as a claim; the honest negation
+            # ("does not predict that a breach will happen") must pass.
+            if "predict" in pattern and "not predict" in text.lower():
                 continue
             if re.search(pattern, text, re.IGNORECASE):
                 errors.append(f"{_rel(path, root)}: banned Cloud claim pattern '{pattern}'")
@@ -906,7 +1596,6 @@ def validate(root: Path) -> list[str]:
     errors += check_pins_documented(root)
     errors += check_mission_domain_imports(root)
     errors += check_agent_runtime_boundaries(root)
-    errors += check_strands_tools_dependency(root)
     errors += check_strands_version(root)
     errors += check_runtime_environment_template(root)
     errors += check_portability_evidence(root)

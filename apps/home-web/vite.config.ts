@@ -1,14 +1,22 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { guardAuthMode } from "@zogo/ui/vite/guardAuthMode";
+import { headersFromEnv } from "@zogo/ui/vite/securityHeaders";
+import { defineConfig, loadEnv } from "vite";
 
 // Dev server proxies /api to the local API so no CORS configuration is needed locally.
-export default defineConfig({
-  plugins: [react()],
-  server: {
-    port: 5174,
-    strictPort: true,
-    proxy: { "/api": "http://127.0.0.1:8000" },
-  },
-  preview: { port: 5174 },
-  build: { outDir: "dist", sourcemap: false },
+// guardAuthMode refuses `vite build` with local-test auth (docs/DEPLOYMENT.md). Dev serves a relaxed
+// CSP (Vite's React preamble and HMR need it); preview serves the strict one used in hosted builds.
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, ".", "VITE_");
+  return {
+    plugins: [react(), guardAuthMode()],
+    server: {
+      port: 5174,
+      strictPort: true,
+      proxy: { "/api": "http://127.0.0.1:8001" },
+      headers: headersFromEnv(env, { port: 5174 }),
+    },
+    preview: { port: 5174, headers: headersFromEnv(env) },
+    build: { outDir: "dist", sourcemap: false },
+  };
 });

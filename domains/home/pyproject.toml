@@ -3,14 +3,25 @@ name = "zogo-home"
 version = "0.0.0"
 requires-python = ">=3.12"
 dependencies = [
+    "zogo-agent-runtime",
+    "zogo-api",
+    "zogo-mission-core",
     "zogo-platform-core",
+    "zogo-policy",
 ]
 
 [project.entry-points."zogo.apps"]
 home = "zogo_home.manifest:get_app_definition"
 
+[project.entry-points."zogo.purge"]
+home = "zogo_home.purge:build_purge_provider"
+
 [tool.uv.sources]
+zogo-agent-runtime = { workspace = true }
+zogo-api = { workspace = true }
+zogo-mission-core = { workspace = true }
 zogo-platform-core = { workspace = true }
+zogo-policy = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

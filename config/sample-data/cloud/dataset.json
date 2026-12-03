@@ -1,0 +1,33 @@
+{
+  "app_id": "cloud",
+  "schema_version": 1,
+  "repositories": [
+    {"key": "payments-api", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/payments-api", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "critical"},
+    {"key": "web-storefront", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/web-storefront", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "high"},
+    {"key": "internal-tools", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/internal-tools", "credential_ref": "sample-local-fixture", "default_branch": "develop", "criticality": "low"},
+    {"key": "ledger-service", "tenant": "tenant_beta", "actor": "carol", "provider_id": "local_fixture", "full_name": "sample-org-beta/ledger-service", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "high"},
+    {"key": "docs-site", "tenant": "tenant_beta", "actor": "carol", "provider_id": "local_fixture", "full_name": "sample-org-beta/docs-site", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "medium"}
+  ],
+  "scan_imports": [
+    {"repository": "payments-api", "actor": "bob", "file": "scans/payments-api.pip-audit.json", "format": "pip_audit", "expect": "accepted"},
+    {"repository": "payments-api", "actor": "bob", "file": "scans/payments-api.sarif.json", "format": "sarif", "expect": "accepted"},
+    {"repository": "web-storefront", "actor": "alice", "file": "scans/web-storefront.npm-audit.json", "format": "npm_audit", "expect": "accepted"},
+    {"repository": "internal-tools", "actor": "alice", "file": "scans/internal-tools.empty.sarif.json", "format": "sarif", "expect": "accepted"},
+    {"repository": "internal-tools", "actor": "alice", "file": "scans/internal-tools.malformed.npm-audit.json", "format": "npm_audit", "expect": "rejected"},
+    {"repository": "ledger-service", "actor": "carol", "file": "scans/ledger-service.sarif.json", "format": "sarif", "expect": "accepted"},
+    {"repository": "ledger-service", "actor": "carol", "file": "scans/ledger-service.pip-audit.json", "format": "pip_audit", "expect": "accepted"},
+    {"repository": "docs-site", "actor": "carol", "file": "scans/docs-site.empty.pip-audit.json", "format": "pip_audit", "expect": "accepted"}
+  ],
+  "assessments": [
+    {"repository": "payments-api", "actor": "alice", "scan_files": ["scans/payments-api.pip-audit.json", "scans/payments-api.sarif.json"]},
+    {"repository": "web-storefront", "actor": "alice", "scan_files": ["scans/web-storefront.npm-audit.json"]},
+    {"repository": "ledger-service", "actor": "carol", "scan_files": ["scans/ledger-service.sarif.json", "scans/ledger-service.pip-audit.json"]}
+  ],
+  "user_views": [
+    {"subject": "alice", "tenant": "tenant_alpha", "expect_repositories": ["payments-api", "web-storefront", "internal-tools"]},
+    {"subject": "bob", "tenant": "tenant_alpha", "expect_repositories": ["payments-api", "web-storefront", "internal-tools"]},
+    {"subject": "dave", "tenant": "tenant_alpha", "expect_repositories": ["payments-api", "web-storefront", "internal-tools"]},
+    {"subject": "dave", "tenant": "tenant_beta", "expect_repositories": ["ledger-service", "docs-site"]},
+    {"subject": "carol", "tenant": "tenant_beta", "expect_repositories": ["ledger-service", "docs-site"]}
+  ]
+}

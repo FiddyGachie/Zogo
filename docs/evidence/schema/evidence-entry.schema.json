@@ -1,10 +1,71 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "additionalProperties": false,
+  "title": "Evidence entry",
   "type": "object",
-  "required": ["acceptance_id", "runs"],
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "title", "required", "evidence_kinds", "test_ids", "runs", "simulated_scope", "limitations", "claim_level"],
   "properties": {
-    "acceptance_id": {"type": "string", "pattern": "^Z-[0-9]{3}$|^DOD-[0-9]{2}$"},
-    "runs": {"type": "array", "items": {"type": "object"}}
+    "schema_version": {"const": 1},
+    "id": {"type": "string", "pattern": "^(Z-0(0[1-9]|1[0-5])|DOD-(0[1-9]|1[01]))$"},
+    "title": {"type": "string", "minLength": 1},
+    "required": {"type": "boolean"},
+    "evidence_kinds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["automated_test", "ci_job", "hosted_run", "document_check"]}
+    },
+    "test_ids": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "runs": {"type": "array", "items": {"$ref": "#/$defs/run"}},
+    "simulated_scope": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"enum": ["model_responses", "home_sensor_events", "home_device_action", "provider_stub", "oidc_stub", "local_test_auth"]}
+    },
+    "limitations": {"type": "array", "items": {"type": "string"}},
+    "claim_level": {"enum": ["contract_level", "live_level", null]},
+    "storage_isolation_level": {"enum": ["provider_prefix_scoped", "adapter_prefix_only"]}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "environment", "tested_commit_sha", "started_at", "finished_at", "tests_executed", "tests_passed", "tests_failed", "tests_skipped", "result", "artifact"],
+      "properties": {
+        "run_id": {"type": "string", "minLength": 1},
+        "environment": {"enum": ["ci_linux", "ci_windows", "local", "hosted"]},
+        "tested_commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "started_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
+        "finished_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"},
+        "tests_executed": {"type": "integer", "minimum": 0},
+        "tests_passed": {"type": "integer", "minimum": 0},
+        "tests_failed": {"type": "integer", "minimum": 0},
+        "tests_skipped": {"type": "integer", "minimum": 0},
+        "result": {"enum": ["passed", "failed"]},
+        "artifact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "sha256", "companions"],
+          "properties": {
+            "path": {"type": "string", "minLength": 1},
+            "sha256": {"$ref": "#/$defs/sha256"},
+            "companions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["role", "path", "sha256"],
+                "properties": {
+                  "role": {"enum": ["injection_summary", "z010_evaluation"]},
+                  "path": {"type": "string", "minLength": 1},
+                  "sha256": {"$ref": "#/$defs/sha256"}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }

@@ -719,6 +719,48 @@
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1795139995799
       }
+    ],
+    "7.5 Write startup-guard and logging tests": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194559982
+      }
+    ],
+    "8.13 Write integration tests for `/me`, tenant selection and audit rows": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194561411
+      }
+    ],
+    "10.7 Write registry example tests": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194562822
+      }
+    ],
+    "11.3 Write property test for key construction": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194564060
+      }
+    ],
+    "11.4 Write property test for storage round trip": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194566221
+      }
+    ],
+    "15.2 Write worker entrypoint tests": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796194567220
+      }
     ]
   }
 }

@@ -24,37 +24,63 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * `GET {baseUrl}/me`. The tenant is conveyed only through the `X-Zogo-Tenant`
- * header; the request has no body, so it cannot carry `tenant_id` or `app_id` (R17.7).
- */
-export async function fetchMe(config: ApiConfig, tenantId: string | undefined): Promise<MeResponse> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+export interface ApiRequestOptions<T> {
+  readonly config: ApiConfig;
+  /** Sent only as the `X-Zogo-Tenant` header, never in the URL or body. */
+  readonly tenantId: string | undefined;
+  /** Path below `config.baseUrl`, starting with `/`. */
+  readonly path: string;
+  readonly method?: string;
+  /** JSON-serialised when present. */
+  readonly body?: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Validates the decoded JSON; throw to reject. Defaults to returning the payload unchecked. */
+  readonly parse?: (payload: unknown) => T;
+}
+
+/** Authenticated JSON request with the shared error mapping. Throws `ApiError` on any failure. */
+export async function apiRequest<T>(options: ApiRequestOptions<T>): Promise<T> {
+  const { config, tenantId, path } = options;
+  const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   const token = await config.auth.getToken();
   if (token !== null) headers["Authorization"] = `Bearer ${token}`;
   if (tenantId !== undefined && tenantId !== "") headers[TENANT_HEADER] = tenantId;
-
-  const doFetch: FetchLike = config.fetchImpl ?? ((input, init) => fetch(input, init));
-  const response = await doFetch(`${config.baseUrl}/me`, { method: "GET", headers });
-
+  const init: RequestInit = { method: options.method ?? "GET", headers };
+  if (options.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(options.body);
+  }
+  const doFetch: FetchLike = config.fetchImpl ?? ((input, requestInit) => fetch(input, requestInit));
+  let response: Response;
+  try {
+    response = await doFetch(`${config.baseUrl}${path}`, init);
+  } catch {
+    throw new ApiError(0, "The server could not be reached.", null);
+  }
   let payload: unknown = null;
   try {
     payload = await response.json();
   } catch {
     payload = null;
   }
-
   if (response.ok) {
-    const parsed = MeResponseSchema.safeParse(payload);
-    if (!parsed.success) {
+    try {
+      return options.parse === undefined ? (payload as T) : options.parse(payload);
+    } catch {
       throw new ApiError(response.status, "The server returned an unexpected response.", null);
     }
-    return parsed.data;
   }
-
   const envelope = ErrorEnvelopeSchema.safeParse(payload);
   if (envelope.success) {
     throw new ApiError(response.status, envelope.data.error.message, envelope.data.error);
   }
   throw new ApiError(response.status, "The request failed.", null);
+}
+
+/**
+ * `GET {baseUrl}/me`. The tenant is conveyed only through the `X-Zogo-Tenant`
+ * header; the request has no body, so it cannot carry `tenant_id` or `app_id` (R17.7).
+ */
+export function fetchMe(config: ApiConfig, tenantId: string | undefined): Promise<MeResponse> {
+  return apiRequest({ config, tenantId, path: "/me", parse: (payload) => MeResponseSchema.parse(payload) });
 }

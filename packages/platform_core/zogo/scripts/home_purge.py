@@ -1,57 +1,56 @@
-"""Retention purge for ZOGO Home readings."""
+"""Generic retention purge driver (home-safety Requirement 21.5 command).
+
+The command ``uv run python -m zogo.scripts.home_purge`` stays domain-neutral: each
+domain registers a ``zogo.purge`` entry point that returns a provider (an ``app_id``,
+a ``retention_env``, ``retention_days()`` and a ``purge(connection, ...)`` callable).
+ZOGO Home registers ``zogo_home.purge:build_purge_provider``. No platform file
+imports a domain package (boundary H1) and no platform file names Home tables
+(boundary H2); the Home SQL lives in ``domains/home``.
+
+Task 24.3 completes the driver: today it reports the configured retention of every
+installed provider and deletes nothing.
+"""
 
 from __future__ import annotations
 
-import os
-from datetime import datetime, timedelta
+from datetime import datetime
+from importlib.metadata import entry_points
+from typing import Protocol
 
-from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 
-def purge_readings(
-    connection: Connection,
-    *,
-    retention_days: int,
-    now: datetime,
-    tenant_id: str | None = None,
-) -> int:
-    if retention_days < 1:
-        raise ValueError("retention_days_must_be_positive")
-    cutoff = now - timedelta(days=retention_days)
-    params: dict[str, object] = {"cutoff": cutoff, "tenant_id": tenant_id}
-    result = connection.execute(
-        text(
-            """
-            DELETE FROM app_home.home_reading r
-            WHERE r.received_at < :cutoff
-              AND NOT EXISTS (
-                SELECT 1
-                FROM app_home.home_incident_signal s
-                JOIN app_home.home_incident i
-                  ON i.tenant_id = s.tenant_id
-                 AND i.app_id = s.app_id
-                 AND i.incident_id = s.incident_id
-                WHERE s.tenant_id = r.tenant_id
-                  AND s.app_id = r.app_id
-                  AND s.sensor_id = r.sensor_id
-                  AND s.event_id = r.event_id
-                  AND i.status IN ('open', 'acknowledged')
-              )
-              AND (
-                CAST(:tenant_id AS uuid) IS NULL
-                OR r.tenant_id = CAST(:tenant_id AS uuid)
-              )
-            """
-        ),
-        params,
-    )
-    return max(result.rowcount, 0)
+class PurgeProvider(Protocol):
+    """The ``zogo.purge`` provider contract every domain satisfies."""
+
+    app_id: str
+    retention_env: str
+
+    def retention_days(self) -> int: ...
+
+    def purge(
+        self,
+        connection: Connection,
+        *,
+        retention_days: int,
+        now: datetime,
+        tenant_id: str | None = None,
+    ) -> int: ...
+
+
+def installed_providers() -> dict[str, PurgeProvider]:
+    """Every installed ``zogo.purge`` provider, by entry point name."""
+    return {ep.name: ep.load()() for ep in entry_points(group="zogo.purge")}
 
 
 def main() -> int:
-    retention = int(os.environ.get("ZOGO_HOME_READING_RETENTION_DAYS", "30"))
-    print(f"ZOGO Home purge is configured for {retention} days.")
+    providers = installed_providers()
+    if not providers:
+        print("No purge provider is installed (zogo.purge entry point).")
+        return 0
+    for name in sorted(providers):
+        provider = providers[name]
+        print(f"{name} purge is configured for {provider.retention_days()} days.")
     return 0
 
 

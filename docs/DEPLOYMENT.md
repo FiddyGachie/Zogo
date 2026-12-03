@@ -145,6 +145,16 @@ with its own `VITE_*` values from `apps/<app>/.env.example`. `VITE_*` values are
 the API base URL and the app ID, never a credential. Do not set `VITE_ZOGO_AUTH_MODE=local-test`
 in a hosted build.
 
+`vite build` refuses `local-test` (and `local_test`) through the `guardAuthMode` plugin in `packages/ui/vite`,
+and each `apps/<app>/amplify.yml` preBuild step fails unless `VITE_ZOGO_AUTH_MODE=oidc`. For a deliberate
+local or CI build only, set `VITE_ZOGO_ALLOW_LOCAL_TEST_BUILD=1`. Dev servers and E2E are not affected.
+
+Security headers: each `amplify.yml` sets `customHeaders` (CSP with `frame-ancestors 'none'`, `nosniff`,
+`Referrer-Policy`, `Permissions-Policy`, HSTS). Before deploying, replace `https://REPLACE-WITH-API-ORIGIN.invalid`
+in `connect-src` with the API origin (remove it if the API is same-origin). Another host must send the same
+headers. `vite preview` sends the strict policy from `VITE_ZOGO_API_BASE_URL`; `vite` dev sends a relaxed one
+(`'unsafe-inline'` scripts and styles, HMR WebSocket) that must not be used in production.
+
 ### Secrets
 
 Database URLs, storage keys, model provider keys and the Cloud HMAC key come from the host's

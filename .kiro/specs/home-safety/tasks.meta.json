@@ -61,6 +61,93 @@
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1795730427346
       }
+    ],
+    "4.1 Implement privacy validators": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796197269568
+      }
+    ],
+    "1.3 Implement the `home` App_Manifest and `register_home`": [
+      {
+        "executionId": "e24512a3-3951-4e9a-b0c3-cba9ef7f3493",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796229573257
+      },
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796255250702
+      },
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796255767648
+      }
+    ],
+    "1.4 Implement static boundary checks H1 to H10": [
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796255776066
+      },
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796259881341
+      }
+    ],
+    "1.5 Write unit tests for settings, manifest and primitives": [
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796260237796
+      },
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796261653067
+      }
+    ],
+    "1. Home domain skeleton, settings, manifest and import-boundary checks": [
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796261656010
+      }
+    ],
+    "2.2 Add RLS, grants, tenant-table registry entries and app seed": [
+      {
+        "executionId": "def089de-c05f-48fa-a8a7-e3e09737026f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796261664387
+      },
+      {
+        "executionId": "205363bb-1a14-4776-8cac-9c8863f321ba",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796264926414
+      },
+      {
+        "executionId": "2dc52999-7b39-4b53-b9cc-109a0fbc82e3",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796268296806
+      },
+      {
+        "executionId": "2ad63ead-6919-4e2c-9f52-8ae3b07a87c4",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796269742040
+      },
+      {
+        "executionId": "3f6e3a44-8e39-42d9-a0da-fc8d623935b9",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796273635603
+      },
+      {
+        "executionId": "3f6e3a44-8e39-42d9-a0da-fc8d623935b9",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796274639712
+      }
     ]
   }
 }

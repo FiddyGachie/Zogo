@@ -1,4 +1,12 @@
-/* Shared shell styles. Apps import "@zogo/ui/styles.css". */
+/* Shared styles. Apps import "@zogo/ui/styles.css". */
+/* Self-hosted icon font (npm `material-symbols`, pinned in package.json; see docs/compatibility.md).
+   Vite bundles the woff2 as a same-origin asset, so the CSP needs no third-party origin. */
+@import "material-symbols/outlined.css";
+@import "./tokens.css";
+@import "./components.css";
+@import "./shell.css";
+
+/* Legacy `Shell` styles (deprecated; replaced by AppShell / ZogoApp). */
 .zogo-shell {
   font-family: system-ui, sans-serif;
   max-width: 60rem;

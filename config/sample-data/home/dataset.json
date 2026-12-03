@@ -1,0 +1,26 @@
+{
+  "app_id": "home",
+  "schema_version": 1,
+  "simulated": true,
+  "households": [
+    {"key": "basement-leak", "tenant": "tenant_alpha", "actor": "alice", "name": "Sample Basement Leak", "timezone": "UTC", "region_code": "US", "scenario_id": "water_leak_basement_v1", "seed": 1001, "failure_mode": "none", "advance_seconds": 60,
+     "sensors": [{"sensor_ref": "leak", "sensor_type": "water_leak"}, {"sensor_ref": "flow", "sensor_type": "flow_rate"}, {"sensor_ref": "valve", "sensor_type": "valve_position"}]},
+    {"key": "basement-ambiguous", "tenant": "tenant_alpha", "actor": "alice", "name": "Sample Basement Ambiguous", "timezone": "UTC", "region_code": "US", "scenario_id": "water_leak_ambiguous_v1", "seed": 1002, "failure_mode": "none", "advance_seconds": 10,
+     "sensors": [{"sensor_ref": "leak", "sensor_type": "water_leak"}, {"sensor_ref": "valve", "sensor_type": "valve_position"}]},
+    {"key": "kitchen-gas", "tenant": "tenant_alpha", "actor": "alice", "name": "Sample Kitchen Gas", "timezone": "UTC", "region_code": "US", "scenario_id": "gas_leak_kitchen_v1", "seed": 1003, "failure_mode": "none", "advance_seconds": 30,
+     "sensors": [{"sensor_ref": "gas_flow", "sensor_type": "gas_flow"}, {"sensor_ref": "gas", "sensor_type": "gas_lel"}]},
+    {"key": "kitchen-cooking", "tenant": "tenant_alpha", "actor": "alice", "name": "Sample Kitchen Cooking", "timezone": "UTC", "region_code": "US", "scenario_id": "smoke_cooking_v1", "seed": 1004, "failure_mode": "none", "advance_seconds": 20,
+     "sensors": [{"sensor_ref": "smoke", "sensor_type": "smoke_obscuration"}, {"sensor_ref": "temperature", "sensor_type": "temperature"}]},
+    {"key": "living-fire", "tenant": "tenant_alpha", "actor": "alice", "name": "Sample Living Room Smoke", "timezone": "UTC", "region_code": "US", "scenario_id": "fire_suspected_v1", "seed": 1005, "failure_mode": "none", "advance_seconds": 30,
+     "sensors": [{"sensor_ref": "smoke", "sensor_type": "smoke_obscuration"}, {"sensor_ref": "temperature", "sensor_type": "temperature"}]},
+    {"key": "basement-stale", "tenant": "tenant_alpha", "actor": "alice", "name": "Sample Basement Stale Sensor", "timezone": "UTC", "region_code": "US", "scenario_id": "stale_sensor_v1", "seed": 1006, "failure_mode": "none", "advance_seconds": 10,
+     "sensors": [{"sensor_ref": "leak", "sensor_type": "water_leak"}, {"sensor_ref": "flow", "sensor_type": "flow_rate"}]}
+  ],
+  "user_views": [
+    {"subject": "alice", "tenant": "tenant_alpha", "expect_households": ["basement-leak", "basement-ambiguous", "kitchen-gas", "kitchen-cooking", "living-fire", "basement-stale"]},
+    {"subject": "bob", "tenant": "tenant_alpha", "expect_households": ["basement-leak", "basement-ambiguous", "kitchen-gas", "kitchen-cooking", "living-fire", "basement-stale"]},
+    {"subject": "dave", "tenant": "tenant_alpha", "expect_households": ["basement-leak", "basement-ambiguous", "kitchen-gas", "kitchen-cooking", "living-fire", "basement-stale"]},
+    {"subject": "carol", "tenant": "tenant_beta", "expect_households": [], "note": "empty-state view: tenant_beta has no sample households"},
+    {"subject": "dave", "tenant": "tenant_beta", "expect_households": [], "note": "empty-state view: same tenant, member role"}
+  ]
+}

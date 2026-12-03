@@ -2,10 +2,17 @@
 name = "zogo-{{package_name}}"
 version = "0.0.0"
 requires-python = ">=3.12"
-dependencies = ["zogo-platform-core"]
+dependencies = [
+    "zogo-platform-core",
+    "pydantic-settings",
+]
 
 [project.entry-points."zogo.apps"]
-{{app_id}} = "{{package_name}}.app:get_app"
+# The key is quoted so this unrendered file is still valid TOML (ruff and uv parse it).
+"{{app_id}}" = "{{package_name}}.app:get_app"
+
+[tool.uv.sources]
+zogo-platform-core = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
@@ -13,3 +20,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["{{package_name}}"]
+
+# A wheel carries the manifest and env template inside the package; a source checkout keeps them
+# beside it. platform_core.registry.definition_from_package finds either.
+[tool.hatch.build.targets.wheel.force-include]
+"manifest.yaml" = "{{package_name}}/manifest.yaml"
+"env.example" = "{{package_name}}/env.example"

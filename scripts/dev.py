@@ -5,7 +5,7 @@ Usage: ``uv run python scripts/dev.py {setup,migrate,seed,start,check,stop} [opt
 * ``setup``    ``uv sync --all-packages`` then ``pnpm install``. Needs no .env and no database.
 * ``migrate``  ``alembic upgrade head`` (root tree, then each ``domains/*/alembic.ini`` tree).
 * ``seed``  the idempotent demo-tenant seed.
-* ``start``    API (uvicorn, 8000), mission worker, Vite for cloud-web (5173) and home-web (5174)
+* ``start``    API (uvicorn, 8001), mission worker, Vite for cloud/home/status-desk/portal (5173-5176)
                as child processes. Logs go to ``build/dev/*.log``. Readiness waits are bounded.
                Ctrl+C kills every process tree (``taskkill /T /F`` on Windows).
 * ``check``    User-view smoke checks over HTTP against the running stack with
@@ -59,10 +59,27 @@ EXIT_FAIL: Final = 1
 EXIT_PRECONDITION: Final = 2
 
 API_HOST: Final = "127.0.0.1"
-API_PORT: Final = 8000
+API_PORT: Final = 8001
 API_BASE: Final = f"http://{API_HOST}:{API_PORT}"
 CLOUD_PORT: Final = 5173
 HOME_PORT: Final = 5174
+STATUS_DESK_PORT: Final = 5175
+PORTAL_PORT: Final = 5176
+# (label, pnpm package, port, app id, suggested subject) of each Vite dev server `start` runs.
+FRONTENDS: Final = (
+    ("cloud-web", "@zogo/cloud-web", CLOUD_PORT, "cloud", "cloud-test"),
+    ("home-web", "@zogo/home-web", HOME_PORT, "home", "home-test"),
+    (
+        "status-desk-web",
+        "@zogo/status-desk-web",
+        STATUS_DESK_PORT,
+        "status-desk",
+        "status-desk-test",
+    ),
+    # Static portal: no sign-in, so the subject is unused (the shared env helper still sets it).
+    ("portal-web", "@zogo/portal-web", PORTAL_PORT, "portal", ""),
+)
+FRONTEND_PORTS: Final = tuple(entry[2] for entry in FRONTENDS)
 ALLOWED_ENVS: Final = frozenset({"local", "test"})
 SETTLED_STATES: Final = frozenset(
     {"succeeded", "failed", "cancelled", "needs_attention", "awaiting_approval"}
@@ -1311,7 +1328,7 @@ def playwright_browsers_installed(environ: Mapping[str, str]) -> bool:
 
 def check_frontends(report: Report, env: Mapping[str, str]) -> None:
     step = "frontend"
-    for label, port in (("cloud-web", CLOUD_PORT), ("home-web", HOME_PORT)):
+    for label, _package, port, _app, _subject in FRONTENDS:
         try:
             response = http("GET", f"http://{API_HOST}:{port}/")
         except (OSError, urllib.error.URLError) as error:
@@ -1461,16 +1478,13 @@ def launch_stack(
     processes.append(worker)
     worker.start()
     if not skip_frontend:
-        for label, package, port, app_id in (
-            ("cloud-web", "@zogo/cloud-web", CLOUD_PORT, "cloud"),
-            ("home-web", "@zogo/home-web", HOME_PORT, "home"),
-        ):
+        for label, package, port, app_id, subject in FRONTENDS:
             frontend = ManagedProcess(
                 label,
                 vite_command(package, port),
                 BUILD_DIR / f"{label}.log",
                 ROOT,
-                vite_env(env, app_id, f"{app_id}-test"),
+                vite_env(env, app_id, subject),
             )
             processes.append(frontend)
             frontend.start()
@@ -1526,7 +1540,7 @@ def await_stack(
             )
             ok = ok and alive
     if not skip_frontend:
-        for label, port in (("cloud-web", CLOUD_PORT), ("home-web", HOME_PORT)):
+        for label, _package, port, _app, _subject in FRONTENDS:
             if wait_until(_frontend_probe(port), timeout=ready_timeout, alive=_always_alive):
                 report.passed("services", f"{label} dev server", f"GET http://{API_HOST}:{port}/")
             else:
@@ -1632,7 +1646,7 @@ def prepare(*, skip_frontend: bool, check_ports: bool) -> Context | None:
     if not preflight(report, env, skip_frontend=skip_frontend):
         return None
     if check_ports:
-        ports = (API_PORT, *(() if skip_frontend else (CLOUD_PORT, HOME_PORT)))
+        ports = (API_PORT, *(() if skip_frontend else FRONTEND_PORTS))
         busy = [p for p in ports if port_in_use(p)]
         if busy:
             report.failed(
@@ -1782,6 +1796,8 @@ def cmd_start(args: argparse.Namespace) -> int:
         if not args.skip_frontend:
             print(f"cloud-web  http://{API_HOST}:{CLOUD_PORT}")
             print(f"home-web   http://{API_HOST}:{HOME_PORT}")
+            print(f"status-desk-web http://{API_HOST}:{STATUS_DESK_PORT}")
+            print(f"portal-web http://{API_HOST}:{PORTAL_PORT}")
         print("Logs: build/dev/*.log. Press Ctrl+C to stop everything.")
         while True:
             time.sleep(1.0)
@@ -1853,14 +1869,16 @@ def cmd_check(args: argparse.Namespace) -> int:
             report.skipped("frontend", "dev servers and Playwright", "--skip-frontend")
         elif all(
             wait_until(_frontend_probe(port), timeout=5, alive=_always_alive)
-            for port in (CLOUD_PORT, HOME_PORT)
+            for port in FRONTEND_PORTS
         ):
             check_frontends(report, context.env)
         else:
             report.failed(
                 "frontend",
                 "dev servers reachable",
-                f"nothing answered on {CLOUD_PORT}/{HOME_PORT}; run `dev.py start` or --boot",
+                "nothing answered on "
+                + "/".join(str(port) for port in FRONTEND_PORTS)
+                + "; run `dev.py start` or --boot",
             )
     except KeyboardInterrupt:
         report.failed("run", "interrupted", "Ctrl+C received; shutting down")
@@ -1888,7 +1906,7 @@ def build_parser() -> argparse.ArgumentParser:
         "start", help="run API, worker and both Vite apps; Ctrl+C stops the process tree"
     )
     start.add_argument("--skip-frontend", action="store_true", help="API and worker only")
-    start.add_argument("--ready-timeout", type=float, default=90.0, help="seconds per service")
+    start.add_argument("--ready-timeout", type=float, default=300.0, help="seconds per service")
     start.set_defaults(func=cmd_start)
     check = sub.add_parser(
         "check", help="user-view smoke checks against the running stack; writes check-report"
@@ -1908,7 +1926,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument(
         "--mission-timeout", type=float, default=60.0, help="seconds to follow a mission"
     )
-    check.add_argument("--ready-timeout", type=float, default=90.0, help="with --boot only")
+    check.add_argument("--ready-timeout", type=float, default=300.0, help="with --boot only")
     check.set_defaults(func=cmd_check)
     sub.add_parser("stop", help="kill the process trees recorded by `start`").set_defaults(
         func=cmd_stop

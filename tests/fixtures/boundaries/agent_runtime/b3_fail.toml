@@ -1,0 +1,6 @@
+[project]
+name = "bad-package"
+version = "0.0.1"
+dependencies = [
+    "strands-agents-tools>=0.1.0",
+]

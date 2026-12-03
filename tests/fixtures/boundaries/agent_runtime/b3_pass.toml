@@ -1,0 +1,6 @@
+[project]
+name = "good-package"
+version = "0.0.1"
+dependencies = [
+    "pydantic>=2.0",
+]

@@ -1,0 +1,21 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Sample Scanner",
+          "version": "0.0.1",
+          "rules": [
+            {"id": "SAMPLE-RULE-005", "shortDescription": {"text": "Sample high code weakness"}, "properties": {"security-severity": "8.0"}},
+            {"id": "SAMPLE-RULE-006", "shortDescription": {"text": "Sample low code weakness"}, "properties": {"security-severity": "1.5"}}
+          ]
+        }
+      },
+      "results": [
+        {"ruleId": "SAMPLE-RULE-005", "level": "error", "message": {"text": "Synthetic high sample finding."}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/ledger/postings.py"}, "region": {"startLine": 88}}}]},
+        {"ruleId": "SAMPLE-RULE-006", "level": "note", "message": {"text": "Synthetic low sample finding."}, "locations": [{"physicalLocation": {"artifactLocation": {"uri": "src/ledger/report.py"}, "region": {"startLine": 15}}}]}
+      ]
+    }
+  ]
+}

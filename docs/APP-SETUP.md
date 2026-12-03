@@ -1,5 +1,10 @@
 # ZOGO app setup: from clone to running and checked
 
+> **Building a new domain app?** Start with [NEW-DOMAIN-GUIDE.md](NEW-DOMAIN-GUIDE.md). It covers
+> the scaffold command, the registration contract, the manifest, settings, routes, tools, mission
+> types, verifiers, database pattern, frontend and the completion checklist. This page covers
+> running the stack that your domain joins.
+
 This guide takes you from a fresh clone to a running local stack that you have checked. It covers
 configuration, migration, start, checks, quality gates and a short section on building for deployment.
 
@@ -14,7 +19,7 @@ All values below are placeholders. Do not put a real secret in a document, a com
 
 | Part                   | What it is                                                                                                                                   | Local address                                       |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| API                    | FastAPI app, `zogo_api.main:create_app_from_env`, run by uvicorn                                                                             | `http://127.0.0.1:8000/api/v1` (OpenAPI at `/docs`) |
+| API                    | FastAPI app, `zogo_api.main:create_app_from_env`, run by uvicorn                                                                             | `http://127.0.0.1:8001/api/v1` (OpenAPI at `/docs`) |
 | Mission worker         | `zogo-mission-worker`, claims and runs missions with a lease                                                                                 | no port                                             |
 | `apps/cloud-web`       | ZOGO Cloud frontend (Vite, React, TypeScript)                                                                                                | `http://127.0.0.1:5173`                             |
 | `apps/home-web`        | ZOGO Home frontend (Vite)                                                                                                                    | `http://127.0.0.1:5174`                             |
@@ -24,8 +29,8 @@ All values below are placeholders. Do not put a real secret in a document, a com
 Sketch:
 
 ```text
-cloud-web :5173 ─┐  (Vite dev proxy: /api -> 127.0.0.1:8000)
-home-web  :5174 ─┴─> API :8000 ──> PostgreSQL (one database, roles per app)
+cloud-web :5173 ─┐  (Vite dev proxy: /api -> 127.0.0.1:8001)
+home-web  :5174 ─┴─> API :8001 ──> PostgreSQL (one database, roles per app)
                       ^
           mission worker ──────────> PostgreSQL
 ```
@@ -171,12 +176,12 @@ cp apps/home-web/.env.example apps/home-web/.env.local
 | Variable                       | Meaning                                                            |
 | ------------------------------ | ------------------------------------------------------------------ |
 | `VITE_ZOGO_APP_ID`             | `cloud` or `home`                                                  |
-| `VITE_ZOGO_API_BASE_URL`       | `/api/v1` (the Vite dev server proxies `/api` to `127.0.0.1:8000`) |
+| `VITE_ZOGO_API_BASE_URL`       | `/api/v1` (the Vite dev server proxies `/api` to `127.0.0.1:8001`) |
 | `VITE_ZOGO_AUTH_MODE`          | `local-test` locally; `oidc` for hosted builds                     |
 | `VITE_ZOGO_LOCAL_TEST_SUBJECT` | the subject sent as `Bearer test:<subject>`                        |
 | `VITE_ZOGO_OIDC_AUTHORIZE_URL` | public authorization endpoint, only with `oidc`                    |
 
-`apps/status-desk-web/.env.example` contains `VITE_API_BASE_URL=http://localhost:8000`. The current
+`apps/status-desk-web/.env.example` contains `VITE_API_BASE_URL=http://localhost:8001`. The current
 `src/main.tsx` of that app does not read it.
 
 ### Local test tokens
@@ -219,13 +224,13 @@ pnpm dev
 
 `pnpm dev` runs `scripts/dev.py start`. Before it starts anything it checks `ZOGO_ENV`, the required
 variable names, the role URL user names and that the ports are free. Then it starts the API, the worker,
-cloud-web and home-web, and waits a bounded time (90 s per service by default) for `/api/v1/health` and
+cloud-web and home-web, and waits a bounded time (300 s per service by default) for `/api/v1/health` and
 `/api/v1/ready`.
 
 | Service   | URL                            |
 | --------- | ------------------------------ |
-| API       | `http://127.0.0.1:8000/api/v1` |
-| API docs  | `http://127.0.0.1:8000/docs`   |
+| API       | `http://127.0.0.1:8001/api/v1` |
+| API docs  | `http://127.0.0.1:8001/docs`   |
 | cloud-web | `http://127.0.0.1:5173`        |
 | home-web  | `http://127.0.0.1:5174`        |
 
@@ -306,28 +311,48 @@ Checks that skip today, and why:
 
 If the mission type is registered but the API answers `503`, the check reports that mission routes are not wired.
 
+### Sample data
+
+To test the apps with data in them, load the synthetic datasets in `config/sample-data/` into the running stack:
+
+```powershell
+pnpm dev:sample-data        # same as: uv run python scripts/load_sample_data.py
+```
+
+The loader goes through the HTTP API with the seeded users (`alice`, `bob`, `carol`, `dave`), so validation, authorization
+and tenant isolation run as they do for a user. It refuses unless `ZOGO_ENV` is `local` or `test`, is safe to run
+again (existing records are `SKIP`), and writes `build/dev/sample-data-report.md` and `.json`. Exit codes match
+`dev.py`: `0` no `FAIL`, `1` a `FAIL`, `2` precondition not met.
+
+It loads 5 Cloud repositories with scan files in SARIF, pip-audit and npm-audit format (including an empty scan
+and a malformed one that must be rejected), 6 simulated Home households, one per hazard scenario, and checks that
+`carol` (tenant_beta) cannot see tenant_alpha data. `carol` has no Home households, which gives an empty-state view.
+Status Desk cannot be loaded yet and is reported as `SKIP`. The Cloud and Home stores are in-memory: restart the API
+to clear them (`--reset` only stops running simulations). Dataset contents, user views and every known gap are in
+[config/sample-data/README.md](../config/sample-data/README.md).
+
 ## 8. Try it by hand
 
 PowerShell. `curl.exe` (not the `curl` alias) shows status lines and error bodies:
 
 ```powershell
-curl.exe -i http://127.0.0.1:8000/api/v1/health
-curl.exe -i http://127.0.0.1:8000/api/v1/ready
-curl.exe -i -H "Authorization: Bearer test:alice" http://127.0.0.1:8000/api/v1/me
+curl.exe -i http://127.0.0.1:8001/api/v1/health
+curl.exe -i http://127.0.0.1:8001/api/v1/ready
+curl.exe -i -H "Authorization: Bearer test:alice" http://127.0.0.1:8001/api/v1/me
 ```
 
 `Invoke-RestMethod` returns parsed JSON and throws on non-2xx responses:
 
 ```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:8000/api/v1/me -Headers @{ Authorization = "Bearer test:alice" }
+Invoke-RestMethod -Uri http://127.0.0.1:8001/api/v1/me -Headers @{ Authorization = "Bearer test:alice" }
 ```
 
 `dave` belongs to two tenants and must say which one. The seed uses these fixed tenant ids:
 `00000000-0000-4000-8000-00000000a001` (alpha) and `00000000-0000-4000-8000-00000000b001` (beta).
 
 ```powershell
-curl.exe -i -H "Authorization: Bearer test:dave" http://127.0.0.1:8000/api/v1/me
-curl.exe -i -H "Authorization: Bearer test:dave" -H "X-Zogo-Tenant: 00000000-0000-4000-8000-00000000a001" http://127.0.0.1:8000/api/v1/me
+curl.exe -i -H "Authorization: Bearer test:dave" http://127.0.0.1:8001/api/v1/me
+curl.exe -i -H "Authorization: Bearer test:dave" -H "X-Zogo-Tenant: 00000000-0000-4000-8000-00000000a001" http://127.0.0.1:8001/api/v1/me
 ```
 
 The first call returns `400` with `tenant_selection_required`. The second returns `200` for tenant alpha.
@@ -335,7 +360,7 @@ The first call returns `400` with `tenant_selection_required`. The second return
 `carol` belongs only to beta, so selecting alpha is denied:
 
 ```powershell
-curl.exe -i -H "Authorization: Bearer test:carol" -H "X-Zogo-Tenant: 00000000-0000-4000-8000-00000000a001" http://127.0.0.1:8000/api/v1/me
+curl.exe -i -H "Authorization: Bearer test:carol" -H "X-Zogo-Tenant: 00000000-0000-4000-8000-00000000a001" http://127.0.0.1:8001/api/v1/me
 ```
 
 Expected: `403` with `tenant_not_permitted`. Linux and macOS use the same `curl` commands.
@@ -415,7 +440,7 @@ host needs one, it would be a deployment-only addition, not a prerequisite.
 | API exits with `invalid configuration variable NAME [code]`                                             | `build/dev/api.log` lists each bad variable by name, without its value. Fix those variables.                                                                                                                                           |
 | `insecure_auth_mode: local_test auth is not allowed in this environment`                                | `ZOGO_ENV` is `staging` or `production` with `ZOGO_AUTH_MODE=local_test`. Use `oidc` there, or `ZOGO_ENV=local` locally.                                                                                                               |
 | `ports free ... already in use: 8000, 5173, 5174`                                                       | A previous run or another program holds the port. Run `pnpm dev:stop`. To find the owner: `Get-NetTCPConnection -LocalPort 8000` (Linux: `lsof -i :8000`). The Vite servers use `--strictPort`, so they will not move to another port. |
-| `no 200 from /api/v1/ready within 90s`                                                                  | The API is up but the database or migrations are not ready. Read `build/dev/api.log`, then run `pnpm dev:migrate`.                                                                                                                     |
+| `no 200 from /api/v1/ready within 300s`                                                                 | The API is up but the database or migrations are not ready. Read `build/dev/api.log`, then run `pnpm dev:migrate`.                                                                                                                     |
 | Check reports `api reachable` as FAIL                                                                   | `pnpm check` does not start the stack. Run `pnpm dev` first, or use `pnpm check:boot`.                                                                                                                                                 |
 | Frontend loads but shows an auth error                                                                  | With `pnpm dev` the subject is `cloud-test` or `home-test`, which is not seeded (section 6).                                                                                                                                           |
 | Vite starts but the app has no config, or the API URL is empty                                          | `VITE_ZOGO_*` variables are missing. `pnpm dev` sets them. When starting alone with `pnpm dev:cloud` or `pnpm dev:home`, create `apps/<app>/.env.local` from `.env.example`.                                                           |

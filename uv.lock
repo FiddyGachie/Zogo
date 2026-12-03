@@ -2706,8 +2706,11 @@ dependencies = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "uvicorn" },
+    { name = "zogo-agent-runtime" },
+    { name = "zogo-mission-core" },
     { name = "zogo-observability" },
     { name = "zogo-platform-core" },
+    { name = "zogo-policy" },
 ]
 
 [package.dev-dependencies]
@@ -2721,8 +2724,11 @@ requires-dist = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "uvicorn", specifier = ">=0.54.0" },
+    { name = "zogo-agent-runtime", editable = "packages/agent-runtime" },
+    { name = "zogo-mission-core", editable = "packages/mission-core" },
     { name = "zogo-observability", editable = "packages/observability" },
     { name = "zogo-platform-core", editable = "packages/platform_core" },
+    { name = "zogo-policy", editable = "packages/policy" },
 ]
 
 [package.metadata.requires-dev]
@@ -2753,11 +2759,21 @@ name = "zogo-home"
 version = "0.0.0"
 source = { editable = "domains/home" }
 dependencies = [
+    { name = "zogo-agent-runtime" },
+    { name = "zogo-api" },
+    { name = "zogo-mission-core" },
     { name = "zogo-platform-core" },
+    { name = "zogo-policy" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "zogo-platform-core", editable = "packages/platform_core" }]
+requires-dist = [
+    { name = "zogo-agent-runtime", editable = "packages/agent-runtime" },
+    { name = "zogo-api", editable = "services/api" },
+    { name = "zogo-mission-core", editable = "packages/mission-core" },
+    { name = "zogo-platform-core", editable = "packages/platform_core" },
+    { name = "zogo-policy", editable = "packages/policy" },
+]
 
 [[package]]
 name = "zogo-mission-core"
