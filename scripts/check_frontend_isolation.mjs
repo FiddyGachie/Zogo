@@ -29,9 +29,9 @@ for (const app of targets) {
     for (const file of ["package.json", "tsconfig.base.json"]) cpSync(join(root, file), join(work, file));
     writeFileSync(
       join(work, "pnpm-workspace.yaml"),
-      `packages:\n  - "apps/${app}/web"\n  - "packages/contracts"\n  - "packages/ui"\n`,
+      `packages:\n  - "apps/${app}/web"\n  - "skeleton/packages/contracts"\n  - "skeleton/packages/ui"\n`,
     );
-    for (const dir of ["packages/contracts", "packages/ui", `apps/${app}/web`]) {
+    for (const dir of ["skeleton/packages/contracts", "skeleton/packages/ui", `apps/${app}/web`]) {
       cpSync(join(root, dir), join(work, dir), { recursive: true, filter: copyFilter });
     }
     const others = allApps.filter((name) => name !== app);

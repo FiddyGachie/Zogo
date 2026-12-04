@@ -1,4 +1,7 @@
-"""Unit tests for the shared .env loader and migrations/env.py URL selection (dummy values only)."""
+"""Unit tests for the shared .env loader and skeleton/migrations/env.py URL selection.
+
+Dummy values only.
+"""
 
 from __future__ import annotations
 
@@ -119,7 +122,7 @@ def test_scripts_and_alembic_do_not_opt_in_to_skip() -> None:
     """Only tests/conftest.py may pass honor_skip=True."""
     offenders = [
         str(p.relative_to(ROOT))
-        for folder in ("scripts", "migrations", "zogo", "packages", "services", "workers", "tests")
+        for folder in ("scripts", "zogo", "skeleton", "tests")
         if (ROOT / folder).is_dir()
         for p in (ROOT / folder).rglob("*.py")
         if ".venv" not in p.parts and "node_modules" not in p.parts
@@ -166,7 +169,7 @@ def test_percent_encoded_password_survives_parsing() -> None:
 
 def _config() -> Config:
     cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    cfg.set_main_option("script_location", str(ROOT / "skeleton" / "migrations"))
     return cfg
 
 

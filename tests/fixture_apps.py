@@ -3,8 +3,9 @@
 The fixture is deliberately not installed into the shared environment: installing it would make
 every local API start require its per-app variables. Instead the entry point is read from the
 fixture's own ``[project.entry-points."zogo.apps"]`` table and passed to ``load_apps`` through its
-``discover`` seam, so the loader still runs its real code path. No file under ``packages/`` or
-``services/api/`` names the fixture.
+``discover`` seam, so the loader still runs its real code path. No file under
+``skeleton/packages/`` or
+``skeleton/api/`` names the fixture.
 """
 
 from __future__ import annotations

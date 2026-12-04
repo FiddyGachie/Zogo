@@ -17,7 +17,7 @@ import pytest
 from platform_core.db.migrations_support import ROLE_PASSWORD_VARIABLES
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSIONS = ROOT / "migrations" / "versions"
+VERSIONS = ROOT / "skeleton" / "migrations" / "versions"
 DUMMY_URL = "postgresql://offline:offline@localhost:5432/offline"
 START = "Running upgrade home_safety_0002 -> cloud_security_0003"
 NEW_TABLES = ("cloud_zip_upload", "cloud_analysis_run")

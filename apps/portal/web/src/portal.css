@@ -1,5 +1,5 @@
 /*
- * ZOGO portal styles. Builds on the shared tokens (packages/ui tokens.css: canvas, glass, text,
+ * ZOGO portal styles. Builds on the shared tokens (skeleton/packages/ui tokens.css: canvas, glass, text,
  * focus, spacing, motion) and adds a landing-page hierarchy. All text/background pairs use the
  * shared AA-checked token values; accent buttons use dark accents with white text (>= 6:1).
  * Breakpoints: >= 1280px (4 columns), 768-1279px (2 columns), < 768px (1 column, menu toggle).

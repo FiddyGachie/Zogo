@@ -1,6 +1,6 @@
 """Alembic environment for the Status Desk tree (version table ``alembic_version_status_desk``).
 
-Same rules as the root ``migrations/env.py``:
+Same rules as the root ``skeleton/migrations/env.py``:
 
 * the connection URL is ``ZOGO_MIGRATION_DATABASE_URL`` only. It is never the application URL
   (``ZOGO_DATABASE_URL_STATUS_DESK``) because that role is created by this tree, and it is never

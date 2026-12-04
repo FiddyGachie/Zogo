@@ -106,7 +106,7 @@ def check_requires_python(root: Path) -> list[str]:
     minimum = strands_min_python(root)
     errors: list[str] = []
     for path in _iter_files(root, "pyproject.toml"):
-        if path.relative_to(root).as_posix() == "domains/_template/pyproject.toml":
+        if path.relative_to(root).as_posix() == "skeleton/template/pyproject.toml":
             continue
         try:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -249,7 +249,7 @@ def check_mission_domain_imports(root: Path) -> list[str]:
         "datetime",
         "time",
     }
-    domain = root / "packages" / "mission-core" / "mission_core" / "domain"
+    domain = root / "skeleton" / "packages" / "mission-core" / "mission_core" / "domain"
     errors: list[str] = []
     if not domain.exists():
         return errors
@@ -281,8 +281,8 @@ def check_agent_runtime_b1(root: Path) -> list[str]:
     errors: list[str] = []
     # Accept both the spec-name and the installed-package-name for the adapter directory.
     strands_adapter_paths = {
-        (root / "packages/agent-runtime/zogo_agent_runtime/strands_adapter").resolve(),
-        (root / "packages/agent-runtime/agent_runtime/strands_adapter").resolve(),
+        (root / "skeleton/packages/agent-runtime/zogo_agent_runtime/strands_adapter").resolve(),
+        (root / "skeleton/packages/agent-runtime/agent_runtime/strands_adapter").resolve(),
     }
     for path in sorted(root.rglob("*.py")):
         if SKIP_DIRS.intersection(path.relative_to(root).parts):
@@ -315,16 +315,18 @@ def check_agent_runtime_b1(root: Path) -> list[str]:
 
 
 def check_agent_runtime_b2(root: Path) -> list[str]:
-    """B2: Forbidden imports from mission-core/policy/evidence/workers/api/app domains [R1.3, R19.7]."""
+    """B2: Forbidden imports from mission-core/policy/evidence/worker/api/app domains.
+
+    [R1.3, R19.7]
+    """
     # These packages must NOT import from strands_adapter or model_gateway.providers.
     forbidden_dirs = (
-        "packages/mission-core",
-        "packages/policy",
-        "packages/evidence",
-        "workers",
-        "services/api",
+        "skeleton/packages/mission-core",
+        "skeleton/packages/policy",
+        "skeleton/packages/evidence",
+        "skeleton/worker",
+        "skeleton/api",
         "apps",
-        "domains",
     )
     # Accept both the spec name and the installed package name.
     forbidden_prefixes = (
@@ -391,7 +393,8 @@ def check_agent_runtime_b4(root: Path) -> list[str]:
             continue
         rel = path.relative_to(root).as_posix()
         if not (
-            rel.startswith("packages/agent-runtime/") or rel.startswith("packages/model-gateway/")
+            rel.startswith("skeleton/packages/agent-runtime/")
+            or rel.startswith("skeleton/packages/model-gateway/")
         ):
             continue
         try:
@@ -449,7 +452,7 @@ _B5_FORBIDDEN_SYMBOLS = frozenset(
 def check_agent_runtime_b5(root: Path) -> list[str]:
     """B5: agent-runtime must not reference mission-engine write functions [R10.5]."""
     errors: list[str] = []
-    agent_runtime_dir = root / "packages" / "agent-runtime"
+    agent_runtime_dir = root / "skeleton" / "packages" / "agent-runtime"
     if not agent_runtime_dir.is_dir():
         return errors
     for path in _py_files(agent_runtime_dir):
@@ -557,7 +560,7 @@ def check_agent_runtime_b6(root: Path) -> list[str]:
     errors: list[str] = []
     identifiers_from_doc = _load_provider_model_identifiers(root)
 
-    scan_dirs = (root / "packages", root / "domains", *sorted((root / "apps").glob("*/domain")))
+    scan_dirs = (root / "skeleton" / "packages", *sorted((root / "apps").glob("*/domain")))
     for directory in scan_dirs:
         if not directory.is_dir():
             continue
@@ -596,11 +599,11 @@ def check_agent_runtime_b6(root: Path) -> list[str]:
 # Only these two files within agent-runtime may reference fenced_tx_factory.
 _B8_ALLOWED_RELPATHS = frozenset(
     {
-        "packages/agent-runtime/agent_runtime/tools/broker.py",
-        "packages/agent-runtime/agent_runtime/tools/invoker_ports.py",
+        "skeleton/packages/agent-runtime/agent_runtime/tools/broker.py",
+        "skeleton/packages/agent-runtime/agent_runtime/tools/invoker_ports.py",
         # Also allow the spec-named paths in case the layout is reorganised.
-        "packages/agent-runtime/zogo_agent_runtime/tools/broker.py",
-        "packages/agent-runtime/zogo_agent_runtime/tools/invoker_ports.py",
+        "skeleton/packages/agent-runtime/zogo_agent_runtime/tools/broker.py",
+        "skeleton/packages/agent-runtime/zogo_agent_runtime/tools/invoker_ports.py",
     }
 )
 
@@ -608,7 +611,7 @@ _B8_ALLOWED_RELPATHS = frozenset(
 def check_agent_runtime_b8(root: Path) -> list[str]:
     """B8: Only broker.py and invoker_ports.py reference fenced_tx_factory [R7.14]."""
     errors: list[str] = []
-    agent_runtime_dir = root / "packages" / "agent-runtime"
+    agent_runtime_dir = root / "skeleton" / "packages" / "agent-runtime"
     if not agent_runtime_dir.is_dir():
         return errors
     for path in _py_files(agent_runtime_dir):
@@ -844,7 +847,8 @@ def _py_files(directory: Path) -> Iterator[Path]:
 def check_home_h1(root: Path) -> list[str]:
     """H1: no platform file imports the Home domain (R1.2, no exception)."""
     errors: list[str] = []
-    for directory in (root / "packages", root / "workers", root / "services" / "api"):
+    skeleton = root / "skeleton"
+    for directory in (skeleton / "packages", skeleton / "worker", skeleton / "api"):
         if not directory.is_dir():
             continue
         for path in _py_files(directory):
@@ -856,7 +860,7 @@ def check_home_h1(root: Path) -> list[str]:
                     errors.append(
                         f"[H1] {_rel(path, root)}:{line}: forbidden Home import "
                         f"'{module}' (Home loads only through its zogo.apps entry point; "
-                        "no exception, including services/api/app_modules.py)"
+                        "no exception, including skeleton/api/app_modules.py)"
                     )
                 elif module == "zogo_home" or module.startswith("zogo_home."):
                     errors.append(
@@ -870,12 +874,12 @@ def check_home_h2(root: Path) -> list[str]:
     errors: list[str] = []
     allowlist = _allowlist(root, "home_core_allowlist.txt")
     for item in allowlist:
-        if not (item.startswith("migrations/versions/") and item.endswith(".py")):
+        if not (item.startswith("skeleton/migrations/versions/") and item.endswith(".py")):
             errors.append(
                 f"[H2] scripts/home_core_allowlist.txt: invalid path '{item}' "
                 "(at most the migration file may be listed)"
             )
-    for directory in (root / "packages", root / "workers"):
+    for directory in (root / "skeleton" / "packages", root / "skeleton" / "worker"):
         if not directory.is_dir():
             continue
         for path in _py_files(directory):
@@ -921,13 +925,17 @@ def check_home_h3(root: Path) -> list[str]:
         if path.suffix not in {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}:
             continue
         text = _read_text(path)
-        if text and re.search(r"""(?:from\s*|require\s*\()\s*["'][^"']*(?:cloud-web|zogo-cloud)""", text):
+        pattern = r"""(?:from\s*|require\s*\()\s*["'][^"']*(?:cloud-web|zogo-cloud)"""
+        if text and re.search(pattern, text):
             errors.append(f"[H3] {_rel(path, root)}: Home frontend imports the Cloud frontend")
     return errors
 
 
 def check_home_h4(root: Path) -> list[str]:
-    """H4: no ambient clock or randomness under apps/zogo-home/domain/ outside clock.py and prng.py."""
+    """H4: no ambient clock or randomness under apps/zogo-home/domain/.
+
+    clock.py and prng.py are the exceptions.
+    """
     home = _home_tree(root)
     if home is None:
         return []
@@ -965,7 +973,10 @@ def check_home_h4(root: Path) -> list[str]:
 
 
 def check_home_h5(root: Path) -> list[str]:
-    """H5: no eval, exec, importlib.import_module or __import__ under apps/zogo-home/domain/ (R1.10)."""
+    """H5: no eval, exec, importlib.import_module or __import__ under apps/zogo-home/domain/.
+
+    (R1.10)
+    """
     home = _home_tree(root)
     if home is None:
         return []
@@ -1392,7 +1403,8 @@ SELF_ASSESS_SCRIPT = "scripts/cloud_self_assess.py"
 SELF_ASSESS_LIB = "scripts/cloud_self_assess_lib"
 SELF_ASSESS_DOC = "docs/CLOUD-SELF-ASSESSMENT.md"
 # C3: the script and its library run uv, pnpm, ruff and git, so they may import subprocess when
-# the allowlist names them. Everything under apps/zogo-cloud/domain stays barred except the git module.
+# the allowlist names them. Everything under apps/zogo-cloud/domain stays barred except the git
+# module.
 _SUBPROCESS_ALLOWED_OUTSIDE_CLOUD = (SELF_ASSESS_SCRIPT, SELF_ASSESS_LIB + "/")
 _SELF_ASSESS_BANNED_PHRASES = ("runs scanners", "built-in scanner", "scanner integration")
 _CHECKOUT_ROOT_VAR = "ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT"
@@ -1457,7 +1469,7 @@ def check_cloud_self_assessment(root: Path) -> list[str]:
             )
 
     name_dirs = tuple(
-        root / part for part in ("apps", "packages", "workers", "services/api")
+        root / part for part in ("apps", "skeleton/packages", "skeleton/worker", "skeleton/api")
     ) + (root / ".github" / "workflows",)
     for path in _text_files(root, name_dirs):
         text = _read_text(path)
@@ -1510,7 +1522,8 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         return []
 
     errors: list[str] = []
-    core_dirs = (root / "packages", root / "workers", root / "services" / "api")
+    skeleton = root / "skeleton"
+    core_dirs = (skeleton / "packages", skeleton / "worker", skeleton / "api")
     for path in _text_files(root, core_dirs):
         text = _read_text(path)
         if text is None:
@@ -1529,7 +1542,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         "app_cloud",
     )
     core_allowlist = _allowlist(root, "cloud_core_allowlist.txt")
-    for path in _text_files(root, (root / "packages", root / "workers")):
+    for path in _text_files(root, (root / "skeleton" / "packages", root / "skeleton" / "worker")):
         rel = _rel(path, root)
         if rel in core_allowlist:
             continue
@@ -1597,7 +1610,8 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         if path.suffix not in {".ts", ".tsx", ".js", ".jsx"}:
             continue
         text = _read_text(path)
-        if text and re.search(r"""(?:from\s*|require\s*\()\s*["']apps/zogo-home/web(?:/|["'])""", text):
+        pattern = r"""(?:from\s*|require\s*\()\s*["']apps/zogo-home/web(?:/|["'])"""
+        if text and re.search(pattern, text):
             errors.append(f"{_rel(path, root)}: Cloud frontend imports Home frontend")
 
     allowed_method_files = {
@@ -1686,7 +1700,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         errors.append("scripts/cloud_core_allowlist.txt: missing Cloud core allowlist")
     else:
         for item in _allowlist(root, "cloud_core_allowlist.txt"):
-            if not item.startswith("migrations/") or not item.endswith(".py"):
+            if not item.startswith("skeleton/migrations/") or not item.endswith(".py"):
                 errors.append(f"scripts/cloud_core_allowlist.txt: invalid path '{item}'")
 
     fenced_allowlist_path = root / "scripts" / "cloud_fenced_tx_allowlist.txt"
@@ -1694,7 +1708,8 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         errors.append("scripts/cloud_fenced_tx_allowlist.txt: missing fenced transaction allowlist")
     fenced_allowlist = _allowlist(root, "cloud_fenced_tx_allowlist.txt")
     for item in fenced_allowlist:
-        if not item.startswith("apps/zogo-cloud/domain/zogo_cloud/repositories/") or not item.endswith(
+        repositories = "apps/zogo-cloud/domain/zogo_cloud/repositories/"
+        if not item.startswith(repositories) or not item.endswith(
             ".py"
         ):
             errors.append(f"scripts/cloud_fenced_tx_allowlist.txt: invalid path '{item}'")

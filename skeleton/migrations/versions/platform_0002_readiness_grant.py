@@ -7,7 +7,7 @@ Create Date: 2026-01-02
 Grants exactly two privileges to ``zogo_platform``: ``USAGE`` on the schema ``zogo_migrations``
 and ``SELECT`` on the single column ``version_num`` of ``zogo_migrations.alembic_version``. No
 write privilege, no other role and no other object is touched, and no role attribute is changed.
-The schema and the version table exist before any revision runs (``migrations/env.py`` and
+The schema and the version table exist before any revision runs (``skeleton/migrations/env.py`` and
 Alembic create them). Downgrade revokes both privileges and leaves the schema and table in place.
 """
 

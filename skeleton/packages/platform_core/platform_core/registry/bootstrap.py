@@ -15,7 +15,7 @@ from platform_core.registry.loader import AppLoadResult, Discover, LoadFailure, 
 from platform_core.registry.manifest import ManifestError
 from platform_core.registry.registry import AppDefinition, AppRegistry
 
-COMPOSITION_ROOT_LABEL = "services/api/app_modules.py"
+COMPOSITION_ROOT_LABEL = "skeleton/api/app_modules.py"
 
 _default_logger = logging.getLogger("platform_core.registry.bootstrap")
 

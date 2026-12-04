@@ -25,7 +25,7 @@ export const HOME_DISCLAIMER =
   "ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certified safety systems, emergency services or human judgment.";
 
 export const NEW_APP_COMMAND =
-  'uv run python scripts/new_app.py --app-id my_app --title "My App" --out domains/my_app';
+  'uv run python scripts/new_app.py --app-id my_app --title "My App" --out apps/my-app/domain';
 
 export function buildApps(config: PortalConfig): readonly AppCardData[] {
   return [

@@ -73,7 +73,7 @@ def _scaffold(tmp_path: Path) -> Path:
     (root / "apps" / "zogo-home" / "domain" / "scenarios").mkdir(parents=True, exist_ok=True)
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     (root / "scripts" / "home_core_allowlist.txt").write_text(
-        "migrations/versions/home_safety_0001.py\n", encoding="utf-8"
+        "skeleton/migrations/versions/home_safety_0001.py\n", encoding="utf-8"
     )
     (root / "docs").mkdir(parents=True, exist_ok=True)
     (root / "docs" / "HOME-REAL-DEVICE-GATE.md").write_text(
@@ -82,7 +82,7 @@ def _scaffold(tmp_path: Path) -> Path:
     (root / "README.md").write_text("# T\n\nZOGO Home is a demonstration.\n", encoding="utf-8")
     (root / "tests" / "fixtures" / "home").mkdir(parents=True)
     (root / "apps" / "zogo-home" / "web" / "src").mkdir(parents=True)
-    for directory in ("packages/lib", "workers", "services/api"):
+    for directory in ("skeleton/packages/lib", "skeleton/worker", "skeleton/api"):
         (root / directory).mkdir(parents=True)
     return root
 
@@ -98,22 +98,22 @@ def _place(root: Path, fixture: str, target: str) -> None:
 
 def test_h1_fails_on_core_import_of_home_domain(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h1_fail.py", "packages/lib/mod.py")
+    _place(root, "h1_fail.py", "skeleton/packages/lib/mod.py")
     errors = vw.check_home_h1(root)
-    assert errors and "[H1]" in errors[0] and "packages/lib/mod.py" in errors[0]
+    assert errors and "[H1]" in errors[0] and "skeleton/packages/lib/mod.py" in errors[0]
 
 
 def test_h1_fails_without_exception_for_app_modules(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h1_fail.py", "services/api/app_modules.py")
+    _place(root, "h1_fail.py", "skeleton/api/app_modules.py")
     errors = vw.check_home_h1(root)
-    assert errors and "services/api/app_modules.py" in errors[0]
+    assert errors and "skeleton/api/app_modules.py" in errors[0]
     assert "no exception" in errors[0] or "entry point" in errors[0]
 
 
 def test_h1_passes_without_home_import(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h1_pass.py", "packages/lib/mod.py")
+    _place(root, "h1_pass.py", "skeleton/packages/lib/mod.py")
     assert vw.check_home_h1(root) == []
 
 
@@ -122,22 +122,22 @@ def test_h1_passes_without_home_import(tmp_path: Path) -> None:
 
 def test_h2_fails_on_home_identifier_in_core(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h2_fail.py", "workers/purge.py")
+    _place(root, "h2_fail.py", "skeleton/worker/purge.py")
     errors = vw.check_home_h2(root)
-    assert errors and "[H2]" in errors[0] and "workers/purge.py" in errors[0]
+    assert errors and "[H2]" in errors[0] and "skeleton/worker/purge.py" in errors[0]
     assert "app_home" in errors[0]
 
 
 def test_h2_passes_with_platform_identifier(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h2_pass.py", "workers/purge.py")
+    _place(root, "h2_pass.py", "skeleton/worker/purge.py")
     assert vw.check_home_h2(root) == []
 
 
 def test_h2_rejects_non_migration_allowlist_entries(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
     (root / "scripts" / "home_core_allowlist.txt").write_text(
-        "packages/platform_core/keep.py\n", encoding="utf-8"
+        "skeleton/packages/platform_core/keep.py\n", encoding="utf-8"
     )
     errors = vw.check_home_h2(root)
     assert errors and "invalid path" in errors[0]
@@ -174,7 +174,8 @@ def test_h4_fails_on_ambient_clock_call(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
     _place(root, "h4_fail.py", "apps/zogo-home/domain/zogo_home/service.py")
     errors = vw.check_home_h4(root)
-    assert errors and "[H4]" in errors[0] and "apps/zogo-home/domain/zogo_home/service.py" in errors[0]
+    assert errors and "[H4]" in errors[0]
+    assert "apps/zogo-home/domain/zogo_home/service.py" in errors[0]
     assert "time.time" in errors[0]
 
 
@@ -191,7 +192,8 @@ def test_h5_fails_on_eval(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
     _place(root, "h5_fail.py", "apps/zogo-home/domain/zogo_home/service.py")
     errors = vw.check_home_h5(root)
-    assert errors and "[H5]" in errors[0] and "apps/zogo-home/domain/zogo_home/service.py" in errors[0]
+    assert errors and "[H5]" in errors[0]
+    assert "apps/zogo-home/domain/zogo_home/service.py" in errors[0]
     assert "eval" in errors[0]
 
 
@@ -240,7 +242,8 @@ def test_h7_fails_on_route_database_import(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
     _place(root, "h7_fail.py", "apps/zogo-home/domain/zogo_home/routes.py")
     errors = vw.check_home_h7(root)
-    assert errors and "[H7]" in errors[0] and "apps/zogo-home/domain/zogo_home/routes.py" in errors[0]
+    assert errors and "[H7]" in errors[0]
+    assert "apps/zogo-home/domain/zogo_home/routes.py" in errors[0]
 
 
 def test_h7_fails_on_route_module_database_import(tmp_path: Path) -> None:
@@ -363,9 +366,9 @@ def test_h10_passes_on_clean_doc(tmp_path: Path) -> None:
 
 def test_aggregated_home_boundaries_report_rule_and_path(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h1_fail.py", "packages/lib/mod.py")
+    _place(root, "h1_fail.py", "skeleton/packages/lib/mod.py")
     errors = vw.check_home_boundaries(root)
-    assert any("[H1]" in error and "packages/lib/mod.py" in error for error in errors)
+    assert any("[H1]" in error and "skeleton/packages/lib/mod.py" in error for error in errors)
 
 
 def test_clean_satisfies_all_home_boundaries(tmp_path: Path) -> None:

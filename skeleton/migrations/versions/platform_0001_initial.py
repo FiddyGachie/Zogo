@@ -13,7 +13,7 @@ NOCREATEROLE NOINHERIT NOREPLICATION) are altered, because PostgreSQL 16+ reject
 SUPERUSER, REPLICATION and BYPASSRLS keywords from a non-superuser even when
 unchanged. An attribute that cannot be removed fails the migration.
 Downgrade never drops or alters roles unless ``ZOGO_MIGRATION_DROP_ROLES=1``. No password is in
-this file: passwords come from ``ZOGO_DB_PASSWORD_*`` through ``migrations/env.py``.
+this file: passwords come from ``ZOGO_DB_PASSWORD_*`` through ``skeleton/migrations/env.py``.
 """
 
 from __future__ import annotations
@@ -381,7 +381,8 @@ def upgrade() -> None:
     _run(_CREATE_ROLES)
     _run(_GRANT_SET)
 
-    # Role passwords are applied by migrations/env.py after every online run (also at head).
+    # Role passwords are applied by skeleton/migrations/env.py after every online run (also at
+    # head).
     if context.as_sql:
         op.execute(sa.text("-- role passwords are applied only by an online upgrade"))
 

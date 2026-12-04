@@ -172,7 +172,7 @@ def test_openapi_not_served_in_production_or_staging(env: str) -> None:
 
 def _migration_sql(direction: str) -> str:
     cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    cfg.set_main_option("script_location", str(ROOT / "skeleton" / "migrations"))
     buffer = io.StringIO()
     cfg.output_buffer = buffer
     if direction == "up":

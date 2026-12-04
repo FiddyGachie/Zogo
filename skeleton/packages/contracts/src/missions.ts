@@ -1,7 +1,7 @@
 /**
  * Runtime-validated read contracts for the mission routes under `/api/v1/missions`.
  *
- * Source of truth: `services/api/zogo_api/routes/missions.py` (`MissionResponse`,
+ * Source of truth: `skeleton/api/zogo_api/routes/missions.py` (`MissionResponse`,
  * `EventsResponse`, `EvidenceListResponse`) and `mission_core.domain.report.build_report`.
  * Field names are the snake_case names the API serialises. Datetimes arrive as ISO strings.
  * Objects are strict, matching the Pydantic `extra="forbid"` configuration.

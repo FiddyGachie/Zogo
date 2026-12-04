@@ -116,17 +116,17 @@ def test_requires_python_minimum_comes_from_compatibility_doc(ws: Path) -> None:
 
 
 def test_requires_python_checks_member_packages(ws: Path) -> None:
-    member = ws / "packages/x"
+    member = ws / "skeleton/packages/x"
     member.mkdir(parents=True)
     (member / "pyproject.toml").write_text(
         '[project]\nname = "x"\nversion = "0"\nrequires-python = ">=3.8"\n', encoding="utf-8"
     )
     errors = vw.check_requires_python(ws)
-    assert len(errors) == 1 and "packages/x/pyproject.toml" in errors[0]
+    assert len(errors) == 1 and "skeleton/packages/x/pyproject.toml" in errors[0]
 
 
 def test_requires_python_skips_unrendered_app_template(ws: Path) -> None:
-    template = ws / "domains/_template/pyproject.toml"
+    template = ws / "skeleton/template/pyproject.toml"
     template.parent.mkdir(parents=True)
     template.write_text(
         '[project]\nname = "zogo-{{package_name}}"\n'
@@ -211,7 +211,7 @@ def _cloud_ws(root: Path) -> Path:
     scripts = root / "scripts"
     scripts.mkdir()
     (scripts / "cloud_core_allowlist.txt").write_text(
-        "migrations/versions/cloud_security_0001.py\n", encoding="utf-8"
+        "skeleton/migrations/versions/cloud_security_0001.py\n", encoding="utf-8"
     )
     (scripts / "cloud_fenced_tx_allowlist.txt").write_text("", encoding="utf-8")
     return root
@@ -249,7 +249,7 @@ def test_cloud_boundary_checker_does_not_scan_claim_pattern_catalog(tmp_path: Pa
 
 def test_cloud_boundary_check_rejects_core_import(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    path = root / "services/api/app_modules.py"
+    path = root / "skeleton/api/app_modules.py"
     path.parent.mkdir(parents=True)
     path.write_text("import zogo_cloud\n", encoding="utf-8")
     assert any("forbidden Cloud reference" in error for error in vw.check_cloud_boundaries(root))
@@ -257,7 +257,7 @@ def test_cloud_boundary_check_rejects_core_import(tmp_path: Path) -> None:
 
 def test_cloud_boundary_check_rejects_core_identifier(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    path = root / "packages/core.py"
+    path = root / "skeleton/packages/core.py"
     path.parent.mkdir(parents=True)
     path.write_text("provider = 'npm_audit'\n", encoding="utf-8")
     assert any("Cloud-only identifier" in error for error in vw.check_cloud_boundaries(root))
@@ -404,9 +404,12 @@ def test_github_adapter_still_rejects_post_method(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("rel", "source"),
     [
-        ("services/x.py", "from zogo_cloud.providers import local_fixture\n"),
-        ("services/x.py", "from zogo_cloud.providers.local_checkout import LocalCheckoutAdapter\n"),
-        ("services/x.py", "import zogo_cloud.providers.local_checkout_git\n"),
+        ("skeleton/api/x.py", "from zogo_cloud.providers import local_fixture\n"),
+        (
+            "skeleton/api/x.py",
+            "from zogo_cloud.providers.local_checkout import LocalCheckoutAdapter\n",
+        ),
+        ("skeleton/api/x.py", "import zogo_cloud.providers.local_checkout_git\n"),
         ("x.py", "from .providers import local_checkout\n"),
         ("x.py", "from .providers.local_fixture import LocalFixtureAdapter\n"),
         ("providers/other.py", "from . import local_fixture\n"),

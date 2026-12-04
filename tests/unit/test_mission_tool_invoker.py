@@ -293,8 +293,8 @@ def test_no_registered_test_tool_has_prohibited_permission() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "packages/mission-core/mission_core/registry/tools.py",
-        "packages/mission-core/mission_core/services/tool_invoker.py",
+        "skeleton/packages/mission-core/mission_core/registry/tools.py",
+        "skeleton/packages/mission-core/mission_core/services/tool_invoker.py",
     ],
 )
 def test_no_dynamic_code_loading(path: str) -> None:

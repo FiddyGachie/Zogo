@@ -123,12 +123,8 @@ _FORBIDDEN = (
     re.compile(r"\bSET\s+(SESSION\s+)?zogo\.", re.IGNORECASE),
 )
 _SOURCE_DIRS = (
-    "packages",
-    "services",
-    "workers",
-    "domains",
+    "skeleton",
     *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "apps").glob("*/domain"))),
-    "migrations",
     "scripts",
 )
 

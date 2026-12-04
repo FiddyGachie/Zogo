@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 FIXTURES = ROOT / "tests" / "fixtures" / "cloud"
 
 

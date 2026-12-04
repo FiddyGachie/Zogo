@@ -77,9 +77,9 @@ def test_c12_fails_when_script_imports_cloud(tmp_path: Path, source: str) -> Non
         ("apps/zogo-cloud/web/package.json", '{"scripts": {"x": "pnpm cloud:self-assess"}}'),
         (".github/workflows/ci.yml", "run: uv run python scripts/cloud_self_assess.py\n"),
         ("apps/zogo-cloud/domain/zogo_cloud/a.py", "# cloud_self_assess\n"),
-        ("services/api/a.py", "NAME = 'cloud_self_assess'\n"),
-        ("workers/a.py", "x = 'cloud:self-assess'\n"),
-        ("packages/p/a.py", "# cloud_self_assess\n"),
+        ("skeleton/api/a.py", "NAME = 'cloud_self_assess'\n"),
+        ("skeleton/worker/a.py", "x = 'cloud:self-assess'\n"),
+        ("skeleton/packages/p/a.py", "# cloud_self_assess\n"),
     ],
 )
 def test_c12_fails_when_app_ci_or_deploy_names_script(tmp_path: Path, rel: str, text: str) -> None:
@@ -130,7 +130,11 @@ def _cloud_workspace(root: Path) -> Path:
         '[project]\nname = "zogo-cloud"\n[project.entry-points."zogo.apps"]\n'
         'cloud = "zogo_cloud.app:get_app"\n',
     )
-    _write(root, "scripts/cloud_core_allowlist.txt", "migrations/versions/cloud_security_0001.py\n")
+    _write(
+        root,
+        "scripts/cloud_core_allowlist.txt",
+        "skeleton/migrations/versions/cloud_security_0001.py\n",
+    )
     _write(root, "scripts/cloud_fenced_tx_allowlist.txt", "")
     _write(root, "scripts/cloud_subprocess_allowlist.txt", f"{PROVIDERS}/local_checkout_git.py\n")
     _write(root, f"{PROVIDERS}/local_checkout_git.py", GIT_MODULE)
@@ -142,7 +146,11 @@ def test_c13_factory_only_import_rule(tmp_path: Path) -> None:
     root = _cloud_workspace(tmp_path)
     _write(root, f"{PROVIDERS}/factory.py", "from . import local_checkout, local_fixture\n")
     assert vw.check_cloud_boundaries(root) == []
-    _write(root, "apps/zogo-cloud/domain/zogo_cloud/service.py", "from .providers import local_checkout\n")
+    _write(
+        root,
+        "apps/zogo-cloud/domain/zogo_cloud/service.py",
+        "from .providers import local_checkout\n",
+    )
     errors = vw.check_cloud_boundaries(root)
     assert any("[C13]" in e and "service.py" in e for e in errors), errors
 

@@ -32,7 +32,7 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 warn_if_skip_ignored("alembic")
-load_project_dotenv(Path(__file__).resolve().parent.parent)
+load_project_dotenv(Path(__file__).resolve().parents[2])
 
 target_metadata = None
 

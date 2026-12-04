@@ -22,12 +22,11 @@ from platform_core.registry.loader import EntryPointLike
 
 REGISTRY_DIR = (
     Path(__file__).resolve().parents[2]
-    / "packages"
-    / "platform_core"
+    / "skeleton" / "packages" / "platform_core"
     / "platform_core"
     / "registry"
 )
-SERVICES_API_DIR = Path(__file__).resolve().parents[2] / "services" / "api"
+SERVICES_API_DIR = Path(__file__).resolve().parents[2] / "skeleton" / "api"
 MODULES: dict[str, object] = {"incidents": object(), "reports": object()}
 
 

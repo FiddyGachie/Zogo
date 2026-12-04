@@ -20,7 +20,7 @@ applications:
       cache:
         paths:
           - node_modules/.pnpm-store/**/*
-    # Security headers. Keep in step with packages/ui/vite/securityHeaders.ts.
+    # Security headers. Keep in step with skeleton/packages/ui/vite/securityHeaders.ts.
     # The portal calls no API, so connect-src is 'self' only.
     customHeaders:
       - pattern: "**/*"

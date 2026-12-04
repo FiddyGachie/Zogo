@@ -69,7 +69,11 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--app-id", required=True)
     parser.add_argument("--title", required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument(
+        "--out",
+        required=True,
+        help="empty target directory; inside this repo use apps/<app-slug>/domain",
+    )
     args = parser.parse_args()
     if not APP_ID_RE.fullmatch(args.app_id):
         print("INVALID_APP_ID")
@@ -81,7 +85,7 @@ def main() -> int:
     if target.exists() and any(target.iterdir()):
         print("TARGET_NOT_EMPTY")
         return 2
-    template = ROOT / "domains/_template"
+    template = ROOT / "skeleton/template"
     target.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         temp_out = Path(temp) / "app"

@@ -77,7 +77,7 @@ def test_revision_follows_home_safety_and_the_chain_has_one_head() -> None:
     from alembic.script import ScriptDirectory
 
     config = Config(str(ROOT / "alembic.ini"))
-    config.set_main_option("script_location", str(ROOT / "migrations"))
+    config.set_main_option("script_location", str(ROOT / "skeleton" / "migrations"))
     script = ScriptDirectory.from_config(config)
     assert len(script.get_heads()) == 1
     assert "mission_engine_0004" in [r.revision for r in script.walk_revisions()]

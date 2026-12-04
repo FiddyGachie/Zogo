@@ -1,1 +1,1 @@
-migrations/versions/home_safety_0001.py
+skeleton/migrations/versions/home_safety_0001.py

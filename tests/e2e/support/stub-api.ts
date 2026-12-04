@@ -1,10 +1,10 @@
 /**
  * Playwright route stub for `/api/v1/**`. No database, no real API.
  *
- * Contract sources: `MeResponseSchema` and `ErrorEnvelopeSchema` in packages/contracts, the
+ * Contract sources: `MeResponseSchema` and `ErrorEnvelopeSchema` in skeleton/packages/contracts, the
  * validators in apps/zogo-cloud/web/src/cloud/model.ts, apps/zogo-home/web/src/model.ts and
  * apps/status-desk/web/src/domain/statusDesk.ts, and the seed in
- * packages/ui/src/auth/seedIdentities.ts.
+ * skeleton/packages/ui/src/auth/seedIdentities.ts.
  *
  * Tenant rules mirror the server: the `X-Zogo-Tenant` header selects a tenant, a user with several
  * tenants must send one (400 tenant_selection_required), and a tenant the user does not belong to is

@@ -50,7 +50,8 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
     Timeout: pytest-timeout's ``thread`` method is the only one that works on Windows (no
     SIGALRM), and it ends the whole pytest process, not just the hung test. A hang therefore must
-    never reach it: Alembic runs with server lock/statement timeouts (migrations/env.py), its
+    never reach it: Alembic runs with server lock/statement timeouts
+    (skeleton/migrations/env.py), its
     subprocess is killed after ALEMBIC_TIMEOUT_SECONDS, and every test engine is disposed before
     it starts. The thread timeout is the last resort and dumps every thread's stack.
     A test that carries its own ``timeout`` marker keeps it. The migration module is slower

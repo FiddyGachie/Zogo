@@ -21,7 +21,7 @@ from tests.tenant_registry import (
     tenant_tables_from_migrations,
 )
 
-VERSIONS = ROOT / "migrations" / "versions"
+VERSIONS = ROOT / "skeleton" / "migrations" / "versions"
 
 
 def _migrated() -> frozenset[str]:

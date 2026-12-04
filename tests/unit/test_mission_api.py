@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-ROUTE = ROOT / "services" / "api" / "zogo_api" / "routes" / "missions.py"
+ROUTE = ROOT / "skeleton" / "api" / "zogo_api" / "routes" / "missions.py"
 
 
 def test_mission_routes_define_create_read_cancel_reconcile_and_events() -> None:
@@ -22,7 +22,7 @@ def test_mission_routes_define_create_read_cancel_reconcile_and_events() -> None
 
 def test_mission_route_uses_app_header_and_replay_header() -> None:
     text = ROUTE.read_text(encoding="utf-8")
-    dependencies = (ROOT / "services" / "api" / "zogo_api" / "dependencies.py").read_text(
+    dependencies = (ROOT / "skeleton" / "api" / "zogo_api" / "dependencies.py").read_text(
         encoding="utf-8"
     )
     assert "require_app" in text

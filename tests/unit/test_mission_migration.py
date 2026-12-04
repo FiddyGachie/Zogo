@@ -22,7 +22,7 @@ from platform_core.db.migrations_support import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSIONS = ROOT / "migrations" / "versions"
+VERSIONS = ROOT / "skeleton" / "migrations" / "versions"
 DUMMY_URL = "postgresql://offline:offline@localhost:5432/offline"
 
 CHAIN = [

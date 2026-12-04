@@ -1,13 +1,13 @@
 {
   "schema_version": 1,
   "rules": [
-    {"id": "B1", "languages": ["py"], "roots": ["packages", "services/api", "workers"], "forbidden": ["domains", "zogo_cloud", "zogo_home", "zogo_status_desk"], "exceptions": {}},
-    {"id": "B2", "languages": ["ts"], "roots": ["packages"], "forbidden": ["apps/"], "exceptions": {}},
+    {"id": "B1", "languages": ["py"], "roots": ["skeleton/packages", "skeleton/api", "skeleton/worker"], "forbidden": ["domains", "zogo_cloud", "zogo_home", "zogo_status_desk"], "exceptions": {}},
+    {"id": "B2", "languages": ["ts"], "roots": ["skeleton/packages"], "forbidden": ["apps/"], "exceptions": {}},
     {"id": "B3", "languages": ["ts"], "roots": ["apps"], "forbidden": ["other-app"], "exceptions": {}},
     {"id": "B4", "languages": ["py"], "roots": ["apps"], "forbidden": ["different-domain"], "exceptions": {}},
-    {"id": "B5", "languages": ["py"], "roots": ["packages", "services/api", "workers", "apps"], "forbidden": ["strands", "strands_tools"], "exceptions": {}},
-    {"id": "B6", "languages": ["py"], "roots": ["services/api/routes"], "forbidden": ["sqlalchemy"], "exceptions": {}},
-    {"id": "B7", "languages": ["py"], "roots": ["packages", "services/api", "workers", "apps"], "forbidden": ["eval", "exec", "importlib.import_module", "__import__", "subprocess"], "exceptions": {}},
+    {"id": "B5", "languages": ["py"], "roots": ["skeleton/packages", "skeleton/api", "skeleton/worker", "apps"], "forbidden": ["strands", "strands_tools"], "exceptions": {}},
+    {"id": "B6", "languages": ["py"], "roots": ["skeleton/api/routes"], "forbidden": ["sqlalchemy"], "exceptions": {}},
+    {"id": "B7", "languages": ["py"], "roots": ["skeleton/packages", "skeleton/api", "skeleton/worker", "apps"], "forbidden": ["eval", "exec", "importlib.import_module", "__import__", "subprocess"], "exceptions": {}},
     {"id": "B8", "languages": ["py"], "roots": ["apps"], "forbidden": ["strands", "strands_tools", "model_gateway.providers", "subprocess"], "exceptions": {}}
   ]
 }

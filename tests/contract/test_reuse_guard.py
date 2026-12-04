@@ -17,8 +17,8 @@ def test_reuse_guard_mutations(tmp_path: Path) -> None:
     shutil.copytree(ROOT / "scripts", tmp_path / "scripts")
     (tmp_path / "scripts/new_app.py").write_text("raise SystemExit(0)\n", encoding="utf-8")
     shutil.copytree(ROOT / "docs", tmp_path / "docs")
-    (tmp_path / "packages/contracts").mkdir(parents=True)
-    (tmp_path / "packages/contracts/README.md").write_text("base\n", encoding="utf-8")
+    (tmp_path / "skeleton/packages/contracts").mkdir(parents=True)
+    (tmp_path / "skeleton/packages/contracts/README.md").write_text("base\n", encoding="utf-8")
     _git(tmp_path, "init", "-q")
     _git(tmp_path, "config", "user.email", "test@example.invalid")
     _git(tmp_path, "config", "user.name", "Test")
@@ -59,7 +59,7 @@ def test_reuse_guard_mutations(tmp_path: Path) -> None:
             check=False,
         )
 
-    readme = tmp_path / "packages/contracts/README.md"
+    readme = tmp_path / "skeleton/packages/contracts/README.md"
     readme.write_text("base\nchanged\n", encoding="utf-8")
     result = run()
     assert result.returncode == 1

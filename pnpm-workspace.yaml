@@ -1,4 +1,4 @@
 packages:
   - "apps/*/web"
-  - "packages/contracts"
-  - "packages/ui"
+  - "skeleton/packages/contracts"
+  - "skeleton/packages/ui"

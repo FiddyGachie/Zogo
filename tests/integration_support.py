@@ -68,7 +68,8 @@ _TIMEOUT_STATEMENTS = (
 )
 _TIMEOUT_LISTENER_INSTALLED = False
 
-# Server-side limits for the Alembic subprocess itself (migrations/env.py reads them). A DDL
+# Server-side limits for the Alembic subprocess itself (skeleton/migrations/env.py reads
+# them). A DDL
 # statement blocked by a lock held in the test process fails after 20 s with a clear error.
 MIGRATION_LOCK_TIMEOUT_MS = 20_000
 MIGRATION_STATEMENT_TIMEOUT_MS = 300_000

@@ -31,7 +31,7 @@ EXIT_REFUSED = 1
 EXIT_CONFIG = 2
 EXIT_DATABASE = 3
 
-ROOT = Path(__file__).resolve().parents[4]
+ROOT = Path(__file__).resolve().parents[5]
 
 
 def main(environ: Mapping[str, str] | None = None) -> int:

@@ -166,7 +166,7 @@ def test_shared_seed_uses_a_reason_the_state_reason_check_accepts() -> None:
 
     from tests import integration_support
 
-    path = ROOT / "migrations" / "versions" / "mission_engine_0004.py"
+    path = ROOT / "skeleton" / "migrations" / "versions" / "mission_engine_0004.py"
     spec = importlib.util.spec_from_file_location("mission_engine_0004", path)
     assert spec is not None and spec.loader is not None
     revision = importlib.util.module_from_spec(spec)

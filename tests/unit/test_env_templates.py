@@ -195,7 +195,8 @@ def test_reference_app_templates_exist(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("app_id", ["cloud", "home"])
 def test_reference_app_template_has_its_per_app_variables(app_id: str) -> None:
-    assert check_app_template(app_id, ROOT / "apps" / f"zogo-{app_id}" / "domain" / "env.example") == []
+    template = ROOT / "apps" / f"zogo-{app_id}" / "domain" / "env.example"
+    assert check_app_template(app_id, template) == []
 
 
 def test_app_template_check_names_variable_and_path(tmp_path: Path) -> None:

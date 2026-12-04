@@ -5,12 +5,14 @@ from scripts.zogo_release.reuse.paths import PathSets, classify
 
 def test_status_desk_slug_and_app_id_substitution() -> None:
     sets = PathSets(
-        core=("packages/",),
+        core=("skeleton/packages/",),
         allowed=("apps/{slug}/", "tests/unit/{app_id}/"),
         neutral=("README.md",),
     )
     assert (
-        classify("apps/status-desk/domain/zogo_status_desk/app.py", sets, "status_desk", "status-desk")
+        classify(
+            "apps/status-desk/domain/zogo_status_desk/app.py", sets, "status_desk", "status-desk"
+        )
         == "allowed"
     )
     assert (
@@ -20,10 +22,13 @@ def test_status_desk_slug_and_app_id_substitution() -> None:
 
 
 def test_mutation_paths() -> None:
-    sets = PathSets(core=("packages/",), allowed=("apps/{slug}/",), neutral=("README.md",))
-    assert classify("packages/contracts/README.md", sets, "status_desk", "status-desk") == "core"
+    sets = PathSets(core=("skeleton/packages/",), allowed=("apps/{slug}/",), neutral=("README.md",))
+    readme = "skeleton/packages/contracts/README.md"
+    assert classify(readme, sets, "status_desk", "status-desk") == "core"
     assert classify("notes.txt", sets, "status_desk", "status-desk") == "unclassified"
     assert (
-        classify("migrations/versions/zzz_status_desk.py", sets, "status_desk", "status-desk")
+        classify(
+            "skeleton/migrations/versions/zzz_status_desk.py", sets, "status_desk", "status-desk"
+        )
         == "unclassified"
     )

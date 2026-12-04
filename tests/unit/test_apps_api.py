@@ -125,7 +125,8 @@ def test_cloud_and_home_are_discovered_from_installed_entry_points() -> None:
     for app_id in ("cloud", "home"):
         definition = registry.get_definition(app_id)
         assert definition is not None
-        assert definition.env_template == ROOT / "apps" / f"zogo-{app_id}" / "domain" / "env.example"
+        domain = ROOT / "apps" / f"zogo-{app_id}" / "domain"
+        assert definition.env_template == domain / "env.example"
 
 
 @pytest.mark.parametrize(
@@ -133,7 +134,8 @@ def test_cloud_and_home_are_discovered_from_installed_entry_points() -> None:
     [("cloud", "zogo_cloud.app:get_app"), ("home", "zogo_home.manifest:get_app_definition")],
 )
 def test_apps_declare_their_entry_point_in_their_own_pyproject(app_id: str, target: str) -> None:
-    data = tomllib.loads((ROOT / "apps" / f"zogo-{app_id}" / "domain" / "pyproject.toml").read_text("utf-8"))
+    pyproject = ROOT / "apps" / f"zogo-{app_id}" / "domain" / "pyproject.toml"
+    data = tomllib.loads(pyproject.read_text("utf-8"))
     assert data["project"]["entry-points"]["zogo.apps"] == {app_id: target}
 
 
@@ -149,7 +151,7 @@ def test_third_app_registers_with_no_core_edit(monkeypatch: pytest.MonkeyPatch) 
     assert result.ok and result.loaded == (FIXTURE_APP_ID,)
     definition = registry.get_definition(FIXTURE_APP_ID)
     assert definition is not None and definition.env_template.parent == FIXTURE_DIR
-    for tree in ("packages", "services/api"):
+    for tree in ("skeleton/packages", "skeleton/api"):
         for file in (ROOT / tree).rglob("*.py"):
             assert FIXTURE_APP_ID not in file.read_text("utf-8"), file
     assert FIXTURE_APP_ID not in (ROOT / ".env.example").read_text("utf-8").lower()
@@ -198,7 +200,7 @@ def test_invalid_composition_root_definition_exits_before_binding(
         api_main.create_app_from_env()
     assert info.value.code != 0
     err = capfd.readouterr().err
-    assert "services/api/app_modules.py" in err and "unsupported_manifest_version" in err
+    assert "skeleton/api/app_modules.py" in err and "unsupported_manifest_version" in err
 
 
 def test_missing_per_app_variables_exit_naming_them_without_values(

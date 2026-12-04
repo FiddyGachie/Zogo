@@ -2683,7 +2683,7 @@ dev = [
 [[package]]
 name = "zogo-agent-runtime"
 version = "0.0.0"
-source = { editable = "packages/agent-runtime" }
+source = { editable = "skeleton/packages/agent-runtime" }
 dependencies = [
     { name = "pydantic" },
     { name = "strands-agents" },
@@ -2694,13 +2694,13 @@ dependencies = [
 requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "strands-agents", specifier = "==1.65.0" },
-    { name = "zogo-model-gateway", editable = "packages/model-gateway" },
+    { name = "zogo-model-gateway", editable = "skeleton/packages/model-gateway" },
 ]
 
 [[package]]
 name = "zogo-api"
 version = "0.0.0"
-source = { editable = "services/api" }
+source = { editable = "skeleton/api" }
 dependencies = [
     { name = "fastapi" },
     { name = "pydantic" },
@@ -2724,11 +2724,11 @@ requires-dist = [
     { name = "pydantic" },
     { name = "pydantic-settings" },
     { name = "uvicorn", specifier = ">=0.54.0" },
-    { name = "zogo-agent-runtime", editable = "packages/agent-runtime" },
-    { name = "zogo-mission-core", editable = "packages/mission-core" },
-    { name = "zogo-observability", editable = "packages/observability" },
-    { name = "zogo-platform-core", editable = "packages/platform_core" },
-    { name = "zogo-policy", editable = "packages/policy" },
+    { name = "zogo-agent-runtime", editable = "skeleton/packages/agent-runtime" },
+    { name = "zogo-mission-core", editable = "skeleton/packages/mission-core" },
+    { name = "zogo-observability", editable = "skeleton/packages/observability" },
+    { name = "zogo-platform-core", editable = "skeleton/packages/platform_core" },
+    { name = "zogo-policy", editable = "skeleton/packages/policy" },
 ]
 
 [package.metadata.requires-dev]
@@ -2745,14 +2745,14 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "zogo-observability", editable = "packages/observability" },
-    { name = "zogo-platform-core", editable = "packages/platform_core" },
+    { name = "zogo-observability", editable = "skeleton/packages/observability" },
+    { name = "zogo-platform-core", editable = "skeleton/packages/platform_core" },
 ]
 
 [[package]]
 name = "zogo-evidence"
 version = "0.0.0"
-source = { editable = "packages/evidence" }
+source = { editable = "skeleton/packages/evidence" }
 
 [[package]]
 name = "zogo-home"
@@ -2768,17 +2768,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "zogo-agent-runtime", editable = "packages/agent-runtime" },
-    { name = "zogo-api", editable = "services/api" },
-    { name = "zogo-mission-core", editable = "packages/mission-core" },
-    { name = "zogo-platform-core", editable = "packages/platform_core" },
-    { name = "zogo-policy", editable = "packages/policy" },
+    { name = "zogo-agent-runtime", editable = "skeleton/packages/agent-runtime" },
+    { name = "zogo-api", editable = "skeleton/api" },
+    { name = "zogo-mission-core", editable = "skeleton/packages/mission-core" },
+    { name = "zogo-platform-core", editable = "skeleton/packages/platform_core" },
+    { name = "zogo-policy", editable = "skeleton/packages/policy" },
 ]
 
 [[package]]
 name = "zogo-mission-core"
 version = "0.0.0"
-source = { editable = "packages/mission-core" }
+source = { editable = "skeleton/packages/mission-core" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pydantic" },
@@ -2793,7 +2793,7 @@ requires-dist = [
 [[package]]
 name = "zogo-mission-worker"
 version = "0.0.0"
-source = { editable = "workers/mission-worker" }
+source = { editable = "skeleton/worker" }
 dependencies = [
     { name = "sqlalchemy" },
     { name = "zogo-agent-runtime" },
@@ -2807,18 +2807,18 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "sqlalchemy", specifier = ">=2.1.9" },
-    { name = "zogo-agent-runtime", editable = "packages/agent-runtime" },
-    { name = "zogo-api", editable = "services/api" },
-    { name = "zogo-mission-core", editable = "packages/mission-core" },
-    { name = "zogo-observability", editable = "packages/observability" },
-    { name = "zogo-platform-core", editable = "packages/platform_core" },
-    { name = "zogo-policy", editable = "packages/policy" },
+    { name = "zogo-agent-runtime", editable = "skeleton/packages/agent-runtime" },
+    { name = "zogo-api", editable = "skeleton/api" },
+    { name = "zogo-mission-core", editable = "skeleton/packages/mission-core" },
+    { name = "zogo-observability", editable = "skeleton/packages/observability" },
+    { name = "zogo-platform-core", editable = "skeleton/packages/platform_core" },
+    { name = "zogo-policy", editable = "skeleton/packages/policy" },
 ]
 
 [[package]]
 name = "zogo-model-gateway"
 version = "0.0.0"
-source = { editable = "packages/model-gateway" }
+source = { editable = "skeleton/packages/model-gateway" }
 dependencies = [
     { name = "httpx" },
     { name = "pydantic" },
@@ -2833,7 +2833,7 @@ requires-dist = [
 [[package]]
 name = "zogo-observability"
 version = "0.0.0"
-source = { editable = "packages/observability" }
+source = { editable = "skeleton/packages/observability" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "opentelemetry-exporter-otlp-proto-http" },
@@ -2850,7 +2850,7 @@ requires-dist = [
 [[package]]
 name = "zogo-platform-core"
 version = "0.0.0"
-source = { editable = "packages/platform_core" }
+source = { editable = "skeleton/packages/platform_core" }
 dependencies = [
     { name = "alembic" },
     { name = "boto3" },
@@ -2879,7 +2879,7 @@ requires-dist = [
 [[package]]
 name = "zogo-policy"
 version = "0.0.0"
-source = { editable = "packages/policy" }
+source = { editable = "skeleton/packages/policy" }
 
 [[package]]
 name = "zogo-status-desk"
@@ -2893,7 +2893,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "zogo-agent-runtime", editable = "packages/agent-runtime" },
-    { name = "zogo-mission-core", editable = "packages/mission-core" },
-    { name = "zogo-platform-core", editable = "packages/platform_core" },
+    { name = "zogo-agent-runtime", editable = "skeleton/packages/agent-runtime" },
+    { name = "zogo-mission-core", editable = "skeleton/packages/mission-core" },
+    { name = "zogo-platform-core", editable = "skeleton/packages/platform_core" },
 ]

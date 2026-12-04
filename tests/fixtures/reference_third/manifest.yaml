@@ -1,4 +1,4 @@
-# Fixture app proving a third app registers with zero edits to packages/, services/api/ or the
+# Fixture app proving a third app registers with zero edits to packages/, skeleton/api/ or the
 # root .env.example (Requirement 8.10).
 manifest_version: 1
 app_id: reference_third

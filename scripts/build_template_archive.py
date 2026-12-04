@@ -10,7 +10,7 @@ from scripts.zogo_release.scaffold.archive import write_archive
 
 
 def main() -> int:
-    template = ROOT / "domains/_template"
+    template = ROOT / "skeleton/template"
     files = {
         path.relative_to(template).as_posix(): path.read_bytes()
         for path in sorted(template.rglob("*"))

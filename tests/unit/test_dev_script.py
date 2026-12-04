@@ -377,7 +377,8 @@ def test_migration_steps_skip_underscore_templates_and_dirs_without_an_ini(tmp_p
     for app, ini in (("alpha", True), ("_template", True), ("beta", False)):
         (tmp_path / "apps" / app / "domain").mkdir(parents=True)
         if ini:
-            (tmp_path / "apps" / app / "domain" / "alembic.ini").write_text("[alembic]\n", encoding="utf-8")
+            ini = tmp_path / "apps" / app / "domain" / "alembic.ini"
+            ini.write_text("[alembic]\n", encoding="utf-8")
     steps = sc.migration_steps(tmp_path, python="PY")
     assert [name for name, _, _ in steps] == [
         "alembic upgrade head",

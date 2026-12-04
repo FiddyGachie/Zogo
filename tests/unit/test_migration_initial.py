@@ -33,7 +33,7 @@ def offline_env(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _config() -> Config:
     cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    cfg.set_main_option("script_location", str(ROOT / "skeleton" / "migrations"))
     return cfg
 
 
@@ -65,7 +65,8 @@ def test_upgrade_sql_has_no_password_and_no_url(offline_env: None) -> None:
 
 
 def test_migration_files_contain_no_password_literal() -> None:
-    source = (ROOT / "migrations" / "versions" / "platform_0001_initial.py").read_text("utf-8")
+    revision = ROOT / "skeleton" / "migrations" / "versions" / "platform_0001_initial.py"
+    source = revision.read_text("utf-8")
     assert not re.search(r"PASSWORD\s+'", source, re.IGNORECASE)
     assert "ALTER ROLE" not in source.replace("ALTER ROLE %I %s", "")
 
@@ -73,7 +74,7 @@ def test_migration_files_contain_no_password_literal() -> None:
 def _load_migration() -> object:
     spec = importlib.util.spec_from_file_location(
         "platform_0001_initial_under_test",
-        ROOT / "migrations" / "versions" / "platform_0001_initial.py",
+        ROOT / "skeleton" / "migrations" / "versions" / "platform_0001_initial.py",
     )
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

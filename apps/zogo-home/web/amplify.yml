@@ -19,7 +19,7 @@ applications:
       cache:
         paths:
           - node_modules/.pnpm-store/**/*
-    # F2: security headers. Keep in step with packages/ui/vite/securityHeaders.ts.
+    # F2: security headers. Keep in step with skeleton/packages/ui/vite/securityHeaders.ts.
     # Replace the API origin below with the real API origin before deploying (see docs/DEPLOYMENT.md).
     # If the API is served same-origin (rewrite), remove the placeholder from connect-src.
     customHeaders:

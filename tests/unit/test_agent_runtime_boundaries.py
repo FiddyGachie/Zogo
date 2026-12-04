@@ -40,14 +40,14 @@ def _scaffold(tmp_path: Path) -> Path:
     root = tmp_path / "ws"
     # Required directories
     for d in (
-        "packages/agent-runtime/agent_runtime/strands_adapter",
-        "packages/agent-runtime/agent_runtime/tools",
-        "packages/model-gateway/model_gateway/providers",
-        "packages/mission-core",
-        "packages/policy",
-        "packages/evidence",
-        "workers",
-        "services/api",
+        "skeleton/packages/agent-runtime/agent_runtime/strands_adapter",
+        "skeleton/packages/agent-runtime/agent_runtime/tools",
+        "skeleton/packages/model-gateway/model_gateway/providers",
+        "skeleton/packages/mission-core",
+        "skeleton/packages/policy",
+        "skeleton/packages/evidence",
+        "skeleton/worker",
+        "skeleton/api",
         "apps/zogo-cloud/domain",
         "apps/zogo-home/domain",
         "docs",
@@ -57,15 +57,15 @@ def _scaffold(tmp_path: Path) -> Path:
 
     # Minimal adapter __init__ so the strands_adapter dir looks like a package.
     (
-        root / "packages/agent-runtime/agent_runtime/strands_adapter/__init__.py"
+        root / "skeleton/packages/agent-runtime/agent_runtime/strands_adapter/__init__.py"
     ).write_text("", encoding="utf-8")
 
     # Minimal broker.py and invoker_ports.py that reference fenced_tx_factory
     # (B8 must NOT fire for these two files).
-    (root / "packages/agent-runtime/agent_runtime/tools/broker.py").write_text(
+    (root / "skeleton/packages/agent-runtime/agent_runtime/tools/broker.py").write_text(
         "fenced_tx_factory = None\n", encoding="utf-8"
     )
-    (root / "packages/agent-runtime/agent_runtime/tools/invoker_ports.py").write_text(
+    (root / "skeleton/packages/agent-runtime/agent_runtime/tools/invoker_ports.py").write_text(
         "fenced_tx_factory = None\n", encoding="utf-8"
     )
 
@@ -73,7 +73,7 @@ def _scaffold(tmp_path: Path) -> Path:
     (root / "scripts" / "cloud_core_allowlist.txt").write_text("", encoding="utf-8")
     (root / "scripts" / "cloud_fenced_tx_allowlist.txt").write_text("", encoding="utf-8")
     (root / "scripts" / "home_core_allowlist.txt").write_text(
-        "migrations/versions/home_safety_0001.py\n", encoding="utf-8"
+        "skeleton/migrations/versions/home_safety_0001.py\n", encoding="utf-8"
     )
 
     # docs/compatibility.md — no model identifiers recorded so B6 has nothing
@@ -100,7 +100,7 @@ def _place(root: Path, fixture: str, target: str) -> None:
 
 def test_b1_fails_on_strands_import_outside_adapter(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b1_fail.py", "packages/agent-runtime/agent_runtime/schemas/bad.py")
+    _place(root, "b1_fail.py", "skeleton/packages/agent-runtime/agent_runtime/schemas/bad.py")
     errors = vw.check_agent_runtime_b1(root)
     assert errors, "expected at least one B1 error"
     assert any("[B1]" in e for e in errors)
@@ -109,7 +109,7 @@ def test_b1_fails_on_strands_import_outside_adapter(tmp_path: Path) -> None:
 
 def test_b1_passes_without_strands_import(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b1_pass.py", "packages/agent-runtime/agent_runtime/schemas/ok.py")
+    _place(root, "b1_pass.py", "skeleton/packages/agent-runtime/agent_runtime/schemas/ok.py")
     errors = vw.check_agent_runtime_b1(root)
     assert errors == [], f"unexpected B1 errors: {errors}"
 
@@ -119,7 +119,7 @@ def test_b1_passes_for_import_inside_adapter(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
     _place(
         root, "b1_fail.py",
-        "packages/agent-runtime/agent_runtime/strands_adapter/runtime.py",
+        "skeleton/packages/agent-runtime/agent_runtime/strands_adapter/runtime.py",
     )
     errors = vw.check_agent_runtime_b1(root)
     assert errors == [], f"strands import inside adapter should not raise B1: {errors}"
@@ -132,7 +132,7 @@ def test_b1_passes_for_import_inside_adapter(tmp_path: Path) -> None:
 
 def test_b2_fails_on_strands_adapter_import_in_mission_core(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b2_fail.py", "packages/mission-core/some_service.py")
+    _place(root, "b2_fail.py", "skeleton/packages/mission-core/some_service.py")
     errors = vw.check_agent_runtime_b2(root)
     assert errors, "expected at least one B2 error"
     assert any("[B2]" in e for e in errors)
@@ -148,7 +148,7 @@ def test_b2_fails_on_strands_adapter_import_in_domains(tmp_path: Path) -> None:
 
 def test_b2_passes_for_safe_imports_in_mission_core(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b2_pass.py", "packages/mission-core/safe_service.py")
+    _place(root, "b2_pass.py", "skeleton/packages/mission-core/safe_service.py")
     errors = vw.check_agent_runtime_b2(root)
     assert errors == [], f"unexpected B2 errors: {errors}"
 
@@ -160,7 +160,7 @@ def test_b2_passes_for_safe_imports_in_mission_core(tmp_path: Path) -> None:
 
 def test_b3_fails_on_strands_agents_tools_dependency(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b3_fail.toml", "packages/some-package/pyproject.toml")
+    _place(root, "b3_fail.toml", "skeleton/packages/some-package/pyproject.toml")
     errors = vw.check_agent_runtime_b3(root)
     assert errors, "expected at least one B3 error"
     assert any("[B3]" in e and "strands-agents-tools" in e for e in errors)
@@ -168,20 +168,20 @@ def test_b3_fails_on_strands_agents_tools_dependency(tmp_path: Path) -> None:
 
 def test_b3_passes_without_strands_agents_tools(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b3_pass.toml", "packages/good-package/pyproject.toml")
+    _place(root, "b3_pass.toml", "skeleton/packages/good-package/pyproject.toml")
     errors = vw.check_agent_runtime_b3(root)
     assert errors == [], f"unexpected B3 errors: {errors}"
 
 
 # ---------------------------------------------------------------------------
 # B4 — No eval/exec/__import__/importlib.import_module/subprocess in
-#      packages/agent-runtime/ or packages/model-gateway/
+#      skeleton/packages/agent-runtime/ or skeleton/packages/model-gateway/
 # ---------------------------------------------------------------------------
 
 
 def test_b4_fails_on_eval_exec_subprocess_in_agent_runtime(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b4_fail.py", "packages/agent-runtime/agent_runtime/run/bad.py")
+    _place(root, "b4_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/bad.py")
     errors = vw.check_agent_runtime_b4(root)
     assert errors, "expected at least one B4 error"
     tags = {e.split(":")[0].split("]")[0].lstrip("[") for e in errors}
@@ -190,7 +190,7 @@ def test_b4_fails_on_eval_exec_subprocess_in_agent_runtime(tmp_path: Path) -> No
 
 def test_b4_fails_on_importlib_in_model_gateway(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b4_fail.py", "packages/model-gateway/model_gateway/bad_loader.py")
+    _place(root, "b4_fail.py", "skeleton/packages/model-gateway/model_gateway/bad_loader.py")
     errors = vw.check_agent_runtime_b4(root)
     assert errors, "expected B4 error for model-gateway"
     assert any("importlib" in e for e in errors)
@@ -198,7 +198,7 @@ def test_b4_fails_on_importlib_in_model_gateway(tmp_path: Path) -> None:
 
 def test_b4_passes_for_safe_code_in_agent_runtime(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b4_pass.py", "packages/agent-runtime/agent_runtime/run/safe.py")
+    _place(root, "b4_pass.py", "skeleton/packages/agent-runtime/agent_runtime/run/safe.py")
     errors = vw.check_agent_runtime_b4(root)
     assert errors == [], f"unexpected B4 errors: {errors}"
 
@@ -210,7 +210,7 @@ def test_b4_passes_for_safe_code_in_agent_runtime(tmp_path: Path) -> None:
 
 def test_b5_fails_on_action_intent_reference_in_agent_runtime(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b5_fail.py", "packages/agent-runtime/agent_runtime/run/bad_writes.py")
+    _place(root, "b5_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/bad_writes.py")
     errors = vw.check_agent_runtime_b5(root)
     assert errors, "expected at least one B5 error"
     assert any("[B5]" in e for e in errors)
@@ -218,7 +218,7 @@ def test_b5_fails_on_action_intent_reference_in_agent_runtime(tmp_path: Path) ->
 
 def test_b5_passes_for_port_only_code_in_agent_runtime(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b5_pass.py", "packages/agent-runtime/agent_runtime/run/ports.py")
+    _place(root, "b5_pass.py", "skeleton/packages/agent-runtime/agent_runtime/run/ports.py")
     errors = vw.check_agent_runtime_b5(root)
     assert errors == [], f"unexpected B5 errors: {errors}"
 
@@ -230,7 +230,7 @@ def test_b5_passes_for_port_only_code_in_agent_runtime(tmp_path: Path) -> None:
 
 def test_b6_fails_on_hardcoded_fireworks_model_identifier(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b6_fail.py", "packages/agent-runtime/agent_runtime/run/hard_model.py")
+    _place(root, "b6_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/hard_model.py")
     errors = vw.check_agent_runtime_b6(root)
     assert errors, "expected at least one B6 error"
     assert any("[B6]" in e for e in errors)
@@ -238,7 +238,7 @@ def test_b6_fails_on_hardcoded_fireworks_model_identifier(tmp_path: Path) -> Non
 
 def test_b6_passes_for_env_var_reference(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b6_pass.py", "packages/agent-runtime/agent_runtime/run/env_model.py")
+    _place(root, "b6_pass.py", "skeleton/packages/agent-runtime/agent_runtime/run/env_model.py")
     errors = vw.check_agent_runtime_b6(root)
     assert errors == [], f"unexpected B6 errors: {errors}"
 
@@ -250,7 +250,7 @@ def test_b6_passes_for_env_var_reference(tmp_path: Path) -> None:
 
 def test_b8_fails_on_fenced_tx_factory_outside_allowed_files(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b8_fail.py", "packages/agent-runtime/agent_runtime/run/session.py")
+    _place(root, "b8_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/session.py")
     errors = vw.check_agent_runtime_b8(root)
     assert errors, "expected at least one B8 error"
     assert any("[B8]" in e for e in errors)
@@ -266,7 +266,7 @@ def test_b8_passes_for_allowed_files(tmp_path: Path) -> None:
 
 def test_b8_passes_for_file_without_fenced_tx_factory(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b8_pass.py", "packages/agent-runtime/agent_runtime/run/session.py")
+    _place(root, "b8_pass.py", "skeleton/packages/agent-runtime/agent_runtime/run/session.py")
     errors = vw.check_agent_runtime_b8(root)
     assert errors == [], f"unexpected B8 errors: {errors}"
 
@@ -280,13 +280,13 @@ def test_check_agent_runtime_boundaries_aggregates_all_rules(tmp_path: Path) -> 
     """The aggregate function collects findings from all individual rules."""
     root = _scaffold(tmp_path)
     # Inject one violation per rule.
-    _place(root, "b1_fail.py", "packages/agent-runtime/agent_runtime/schemas/b1bad.py")
-    _place(root, "b2_fail.py", "packages/mission-core/b2bad.py")
-    _place(root, "b3_fail.toml", "packages/some-pkg/pyproject.toml")
-    _place(root, "b4_fail.py", "packages/agent-runtime/agent_runtime/run/b4bad.py")
-    _place(root, "b5_fail.py", "packages/agent-runtime/agent_runtime/run/b5bad.py")
-    _place(root, "b6_fail.py", "packages/agent-runtime/agent_runtime/run/b6bad.py")
-    _place(root, "b8_fail.py", "packages/agent-runtime/agent_runtime/run/b8bad.py")
+    _place(root, "b1_fail.py", "skeleton/packages/agent-runtime/agent_runtime/schemas/b1bad.py")
+    _place(root, "b2_fail.py", "skeleton/packages/mission-core/b2bad.py")
+    _place(root, "b3_fail.toml", "skeleton/packages/some-pkg/pyproject.toml")
+    _place(root, "b4_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/b4bad.py")
+    _place(root, "b5_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/b5bad.py")
+    _place(root, "b6_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/b6bad.py")
+    _place(root, "b8_fail.py", "skeleton/packages/agent-runtime/agent_runtime/run/b8bad.py")
 
     errors = vw.check_agent_runtime_boundaries(root)
     tags = {e.split("]")[0].lstrip("[") for e in errors if "]" in e}

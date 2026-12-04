@@ -1,7 +1,7 @@
 /**
  * Runtime-validated wire contracts for the ZOGO API (`/api/v1`).
  *
- * Source of truth: the Pydantic models in `services/api/zogo_api`
+ * Source of truth: the Pydantic models in `skeleton/api/zogo_api`
  * (`errors.py`, `routes/me.py`, `routes/apps.py`, `routes/health.py`).
  * Keep these schemas equal to those models; every object is strict, matching
  * the Pydantic `extra="forbid"` configuration. Requirements 5.3, 11.10, 17.9, 17.10.

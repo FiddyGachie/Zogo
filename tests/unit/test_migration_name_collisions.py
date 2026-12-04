@@ -48,7 +48,7 @@ def _upgrade_sql(monkeypatch: pytest.MonkeyPatch) -> str:
     for variable in ROLE_PASSWORD_VARIABLES.values():
         monkeypatch.setenv(variable, "offline-placeholder-secret")
     cfg = Config(str(ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    cfg.set_main_option("script_location", str(ROOT / "skeleton" / "migrations"))
     buffer = io.StringIO()
     cfg.output_buffer = buffer
     command.upgrade(cfg, "head", sql=True)

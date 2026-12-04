@@ -1,4 +1,4 @@
-"""AST lint: modules under services/api/zogo_api/routes must not import a SQLAlchemy session or
+"""AST lint: modules under skeleton/api/zogo_api/routes must not import a SQLAlchemy session or
 engine, nor ``platform_core.db`` (Requirement 6.2). No database connection is made."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-ROUTES_DIR = Path(__file__).resolve().parents[2] / "services" / "api" / "zogo_api" / "routes"
+ROUTES_DIR = Path(__file__).resolve().parents[2] / "skeleton" / "api" / "zogo_api" / "routes"
 BANNED_ROOTS = ("sqlalchemy", "platform_core.db")
 DYNAMIC_IMPORTS = frozenset({"__import__", "import_module"})
 

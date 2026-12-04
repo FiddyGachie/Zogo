@@ -1,4 +1,7 @@
-"""Unit tests for packages/observability logging (Requirements 11.1, 11.4 to 11.6, 11.8, 11.9)."""
+"""Unit tests for skeleton/packages/observability logging.
+
+Requirements 11.1, 11.4 to 11.6, 11.8, 11.9.
+"""
 
 from __future__ import annotations
 

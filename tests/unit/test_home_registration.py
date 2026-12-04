@@ -149,7 +149,8 @@ def test_register_loaded_apps_exits_non_zero_on_a_failing_hook(tmp_path: Path) -
 def test_generic_loader_registers_home_with_no_core_file_importing_the_domain() -> None:
     """``home`` is discovered through the ``zogo.apps`` entry point alone.
 
-    "Zero changed files under ``packages/`` and ``services/api/``" means loading and registering
+    "Zero changed files under ``skeleton/packages/`` and ``skeleton/api/``" means loading and
+    registering
     ``home`` needs no change to any core file: the assertion is the static complement, that no
     Python file in either tree imports the Home domain, exactly the H1 boundary.
     """
@@ -162,6 +163,6 @@ def test_generic_loader_registers_home_with_no_core_file_importing_the_domain() 
     assert set(definition.modules) == HOME_MODULE_NAMES
 
     import_pattern = re.compile(r"^\s*(?:import|from)\s+(?:domains\.home|zogo_home)\b", re.M)
-    for base in (ROOT / "packages", ROOT / "services" / "api"):
+    for base in (ROOT / "skeleton" / "packages", ROOT / "skeleton" / "api"):
         for path in base.rglob("*.py"):
             assert not import_pattern.search(path.read_text(encoding="utf-8")), path

@@ -24,8 +24,8 @@ from starlette.concurrency import run_in_threadpool
 CheckValue = Literal["ok", "fail"]
 ReadinessProbe = Callable[[], DatabaseReadiness]
 
-# services/api/zogo_api/readiness.py -> repository root
-MIGRATIONS_DIR: Final = Path(__file__).resolve().parents[3] / "migrations"
+# skeleton/api/zogo_api/readiness.py -> repository root (parents[3])
+MIGRATIONS_DIR: Final = Path(__file__).resolve().parents[3] / "skeleton" / "migrations"
 
 
 @dataclass(frozen=True)

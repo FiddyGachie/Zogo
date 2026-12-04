@@ -301,7 +301,7 @@ def _cloud_ws(root: Path, allowlist: str) -> Path:
     scripts = root / "scripts"
     scripts.mkdir()
     (scripts / "cloud_core_allowlist.txt").write_text(
-        "migrations/versions/cloud_security_0001.py\n", encoding="utf-8"
+        "skeleton/migrations/versions/cloud_security_0001.py\n", encoding="utf-8"
     )
     (scripts / "cloud_fenced_tx_allowlist.txt").write_text("", encoding="utf-8")
     (scripts / "cloud_subprocess_allowlist.txt").write_text(allowlist, encoding="utf-8")

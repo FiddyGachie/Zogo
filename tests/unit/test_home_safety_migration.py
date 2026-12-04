@@ -248,11 +248,12 @@ def test_chain_has_one_head_and_expected_links() -> None:
     from alembic.script import ScriptDirectory
 
     config = Config(str(ROOT / "alembic.ini"))
-    config.set_main_option("script_location", str(ROOT / "migrations"))
+    config.set_main_option("script_location", str(ROOT / "skeleton" / "migrations"))
     script = ScriptDirectory.from_config(config)
     chain = [r.revision for r in script.walk_revisions()]
     assert chain.index("home_safety_0002") == chain.index("cloud_security_0003") + 1
-    text = (ROOT / "migrations" / "versions" / "home_safety_0001.py").read_text(encoding="utf-8")
+    revision = ROOT / "skeleton" / "migrations" / "versions" / "home_safety_0001.py"
+    text = revision.read_text(encoding="utf-8")
     assert 'down_revision: str | None = "cloud_security_0001"' in text
 
 

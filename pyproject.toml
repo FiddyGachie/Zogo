@@ -13,24 +13,24 @@ package = false
 [tool.uv.workspace]
 members = [
     "apps/*/domain",
-    "services/api",
-    "workers/mission-worker",
-    "packages/observability",
-    "packages/platform_core",
-    "packages/mission-core",
-    "packages/policy",
-    "packages/evidence",
-    "packages/agent-runtime",
-    "packages/model-gateway",
+    "skeleton/api",
+    "skeleton/worker",
+    "skeleton/packages/observability",
+    "skeleton/packages/platform_core",
+    "skeleton/packages/mission-core",
+    "skeleton/packages/policy",
+    "skeleton/packages/evidence",
+    "skeleton/packages/agent-runtime",
+    "skeleton/packages/model-gateway",
 ]
-exclude = ["domains/_template"]
+exclude = ["skeleton/template"]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 100
-# domains/_template holds `{{...}}` scaffold tokens that are not valid TOML/Python until rendered.
-extend-exclude = ["node_modules", ".venv", "domains/_template"]
-# Apply the excludes even to paths passed explicitly (`ruff check domains/_template/`, editors,
+# skeleton/template holds `{{...}}` scaffold tokens that are not valid TOML/Python until rendered.
+extend-exclude = ["node_modules", ".venv", "skeleton/template"]
+# Apply the excludes even to paths passed explicitly (`ruff check skeleton/template/`, editors,
 # pre-commit). Without it an explicit template path lints the unrendered `{{...}}` Python sources.
 # The rendered scaffold is linted instead (see docs/NEW-DOMAIN-GUIDE.md).
 force-exclude = true
@@ -49,26 +49,26 @@ python_version = "3.12"
 strict = true
 warn_unused_configs = true
 # One invocation: `uv run mypy` (no arguments).
-files = ["packages", "services", "workers", "apps", "domains", "migrations", "scripts", "tests"]
-# domains/_template is an unrendered scaffold. apps/status-desk/domain/migrations/env.py maps to
-# module `migrations.env` (its dir is on mypy_path) and clashes with the root migrations/env.py;
+files = ["skeleton", "apps", "scripts", "tests"]
+# skeleton/template is an unrendered scaffold. apps/status-desk/domain/migrations/env.py maps to
+# module `migrations.env` (its dir is on mypy_path); keep it out of the strict run like before;
 # exclude only that Alembic entrypoint so strict mode stays on for everything else.
-exclude = ["node_modules", "\\.venv", "domains/_template", "apps/status-desk/domain/migrations/env\\.py"]
+exclude = ["node_modules", "\\.venv", "skeleton/template", "apps/status-desk/domain/migrations/env\\.py"]
 # Namespace packages + explicit bases let tests/conftest.py and tests/unit/conftest.py
 # resolve to distinct modules (tests.conftest, tests.unit.conftest).
 namespace_packages = true
 explicit_package_bases = true
 mypy_path = [
     ".",
-    "packages/platform_core",
-    "packages/observability",
-    "packages/mission-core",
-    "packages/policy",
-    "packages/evidence",
-    "packages/agent-runtime",
-    "packages/model-gateway",
-    "services/api",
-    "workers/mission-worker",
+    "skeleton/packages/platform_core",
+    "skeleton/packages/observability",
+    "skeleton/packages/mission-core",
+    "skeleton/packages/policy",
+    "skeleton/packages/evidence",
+    "skeleton/packages/agent-runtime",
+    "skeleton/packages/model-gateway",
+    "skeleton/api",
+    "skeleton/worker",
     "apps/zogo-cloud/domain",
     "apps/zogo-home/domain",
     "apps/status-desk/domain",
@@ -81,15 +81,15 @@ testpaths = ["tests"]
 addopts = "--strict-markers -m \"not live_provider and not self_assessment\""
 pythonpath = [
     ".",
-    "packages/platform_core",
-    "packages/observability",
-    "packages/mission-core",
-    "packages/policy",
-    "packages/evidence",
-    "packages/agent-runtime",
-    "packages/model-gateway",
-    "services/api",
-    "workers/mission-worker",
+    "skeleton/packages/platform_core",
+    "skeleton/packages/observability",
+    "skeleton/packages/mission-core",
+    "skeleton/packages/policy",
+    "skeleton/packages/evidence",
+    "skeleton/packages/agent-runtime",
+    "skeleton/packages/model-gateway",
+    "skeleton/api",
+    "skeleton/worker",
     "apps/zogo-cloud/domain",
     "apps/zogo-home/domain",
     "apps/status-desk/domain",

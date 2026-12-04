@@ -29,7 +29,7 @@ from scripts.zogo_release.imports.rules import (  # noqa: E402
 from scripts.zogo_release.imports.tsscan import extract_specifiers, resolve_relative  # noqa: E402
 from scripts.zogo_release.jsonio import MalformedInput, write_json  # noqa: E402
 
-PY_ROOTS = ("packages", "services/api", "workers", "apps", "domains")
+PY_ROOTS = ("skeleton/packages", "skeleton/api", "skeleton/worker", "apps")
 
 
 def _app_package_names(repo: Path) -> dict[str, str] | None:
@@ -57,7 +57,7 @@ def run(repo: Path, rule_file: Path) -> tuple[Exit, list[Violation], dict[str, l
     for root_name in PY_ROOTS:
         for path in iter_files(repo / root_name, (".py",)):
             rel = path.relative_to(repo).as_posix()
-            if rel.startswith("domains/_template/"):
+            if rel.startswith("skeleton/template/"):
                 continue
             try:
                 source = path.read_text(encoding="utf-8")
@@ -73,7 +73,7 @@ def run(repo: Path, rule_file: Path) -> tuple[Exit, list[Violation], dict[str, l
     if app_names is None:
         raise MalformedInput("apps/*/web/package.json is not valid JSON")
     ts_files = [
-        *iter_files(repo / "packages", (".ts", ".tsx")),
+        *iter_files(repo / "skeleton" / "packages", (".ts", ".tsx")),
         *iter_files(repo / "apps", (".ts", ".tsx")),
     ]
     for path in ts_files:
@@ -100,7 +100,7 @@ def run(repo: Path, rule_file: Path) -> tuple[Exit, list[Violation], dict[str, l
                 elif spec in app_names.values() and spec != app_names.get(own):
                     violations.append(Violation(rel, 1, spec, "B3"))
 
-    if (repo / "services/api/app_modules.py").exists():
+    if (repo / "skeleton/api/app_modules.py").exists():
         counts["B1a"][0] = 1
 
     violations = sorted(set(violations), key=lambda v: (v.path, v.line, v.rule, v.module))
