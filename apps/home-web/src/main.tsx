@@ -1,4 +1,5 @@
 import "@zogo/ui/styles.css";
+import "@zogo/ui/zogo.css";
 import "./home.css";
 import { ZogoApp, parseZogoEnv } from "@zogo/ui";
 import { StrictMode } from "react";

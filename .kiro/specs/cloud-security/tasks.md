@@ -914,7 +914,7 @@ These tasks implement Requirements 32 to 38 and the ZIP amendment of `design.md`
     - Unit tests: every range violation, every cross check, a missing `.env.example` entry
     - _Requirements: 33.2, 33.8, 35.4, 35.6, 37.6, 23.1, 23.2, 23.20_
 
-  - [-] 37.2 Create Alembic revision `cloud_security_0003`
+  - [x] 37.2 Create Alembic revision `cloud_security_0003`
     - Check the current Alembic head first and add the revision at the single head (conflict K13); do not edit an applied revision
     - Tables `cloud_zip_upload` and `cloud_analysis_run`; columns `cloud_scan_import.origin`, `cloud_snapshot.snapshot_digest` with the exactly-one-of CHECK and the digest pattern CHECK; extend the CHECKs for `provider_id` (`zip_upload`), `format` (`osv_batch`), Limitation codes, observation types and the `server_analysis` source type; forced RLS, grants without `DELETE` or `TRUNCATE`, composite tenant keys, unique key (`snapshot_id`, `analysis_run_id`, `tool_name`)
     - Tests: upgrade, downgrade and upgrade with a zero-line schema dump difference, RLS isolation for each new table, CHECK rejections
@@ -927,16 +927,16 @@ These tasks implement Requirements 32 to 38 and the ZIP amendment of `design.md`
     - Tests: wrapped commit refs unchanged for existing adapters, Snapshot CHECK, Limitation present and absent cases
     - _Requirements: 32.8, 10.1, 34.14, 9.5_
 
-- [ ] 38. Archive inspection and safe unpacking
+- [x] 38. Archive inspection and safe unpacking
   - [x] 38.1 Implement `zip/names.py`, `zip/limits.py` and `zip/inspect.py`
     - Name normalisation and the rejection table, exclusion rules shared with `local_checkout`, central-directory pass with all limits, encryption and method checks, symlink and special-file rejection, own overlap check, duplicate check, root stripping
     - _Requirements: 33.2, 33.3, 33.4, 33.5, 33.6, 33.9_
 
-  - [-] 38.2 Implement `zip/workdir.py`, `zip/unpack.py` and `zip/retention.py`
+  - [x] 38.2 Implement `zip/workdir.py`, `zip/unpack.py` and `zip/retention.py`
     - Work directory validation, per-run 0700 directory, the write algorithm (`O_EXCL`, `O_NOFOLLOW`, real-path ancestor check, chunked streaming with actual-byte counting), read-only result, cleanup in `finally`, non-following delete, startup and periodic sweeps, object expiry sweep with Audit_Events
     - _Requirements: 33.7, 33.8, 33.10, 33.11, 33.12, 32.10_
 
-  - [ ] 38.3 Write the malicious-archive tests (not optional)
+  - [x] 38.3 Write the malicious-archive tests (not optional)
     - `tests/helpers/zip_builder.py` generating every archive of Requirement 33 criterion 14 in the test (hand-written headers where `zipfile` refuses), assertions of reason code, no file outside the work directory (parent snapshot before and after), work directory deleted, counting wrapper showing zero reads of excluded entries, memory peak check under the sandbox variant
     - Run on the Windows and Linux CI runners
     - _Requirements: 33.14, 33.9, 33.12_

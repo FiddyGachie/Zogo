@@ -17,11 +17,11 @@ test-results/
 *.tsbuildinfo
 HACKATHON_BLUEPRINT.md
 IDEA.md
-Kiro-START-HERE.md 
-CLAUDE.md 
-DESIGN.md 
-MILESTONES.md 
-SPEC.md 
+Kiro-START-HERE.md
+CLAUDE.md
+DESIGN.md
+MILESTONES.md
+SPEC.md
 TASKS.md
 demo/
 

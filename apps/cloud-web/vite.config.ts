@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import { guardAuthMode } from "@zogo/ui/vite/guardAuthMode";
 import { sampleWorkspaceDefine } from "@zogo/ui/vite/sampleWorkspace";
 import { headersFromEnv } from "@zogo/ui/vite/securityHeaders";
+import { zogoBuildAssets, zogoTailwind } from "@zogo/ui/vite/tailwind";
 import { defineConfig, loadEnv } from "vite";
 
 // Dev server proxies /api to the local API so no CORS configuration is needed locally.
@@ -12,7 +13,7 @@ import { defineConfig, loadEnv } from "vite";
 export default defineConfig(({ command, mode, isPreview }) => {
   const env = loadEnv(mode, ".", "VITE_");
   return {
-    plugins: [react(), guardAuthMode()],
+    plugins: [react(), zogoTailwind(), guardAuthMode()],
     define: sampleWorkspaceDefine({
       command,
       mode,
@@ -26,6 +27,6 @@ export default defineConfig(({ command, mode, isPreview }) => {
       headers: headersFromEnv(env, { port: 5173 }),
     },
     preview: { port: 5173, headers: headersFromEnv(env) },
-    build: { outDir: "dist", sourcemap: false },
+    build: { outDir: "dist", sourcemap: false, ...zogoBuildAssets },
   };
 });

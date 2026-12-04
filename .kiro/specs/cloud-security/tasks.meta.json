@@ -372,6 +372,11 @@
         "executionId": "a20095b1-074d-48c3-9ba6-50d832d0ff18",
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1796384774491
+      },
+      {
+        "executionId": "a20095b1-074d-48c3-9ba6-50d832d0ff18",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796386473867
       }
     ],
     "37.2 Create Alembic revision `cloud_security_0003`": [
@@ -379,6 +384,35 @@
         "executionId": "a20095b1-074d-48c3-9ba6-50d832d0ff18",
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1796384776565
+      },
+      {
+        "executionId": "a20095b1-074d-48c3-9ba6-50d832d0ff18",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796386471387
+      }
+    ],
+    "38.3 Write the malicious-archive tests (not optional)": [
+      {
+        "executionId": "604a42fb-d14a-42db-a5e2-ef8c6a119abf",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796386821308
+      },
+      {
+        "executionId": "6da7ffc5-11d4-4778-acd4-e9e5a48e7fbe",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796387407907
+      },
+      {
+        "executionId": "6da7ffc5-11d4-4778-acd4-e9e5a48e7fbe",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796389843373
+      }
+    ],
+    "38. Archive inspection and safe unpacking": [
+      {
+        "executionId": "6da7ffc5-11d4-4778-acd4-e9e5a48e7fbe",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796389844422
       }
     ]
   }

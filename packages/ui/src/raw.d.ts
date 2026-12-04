@@ -3,3 +3,4 @@ declare module "*.css?raw" {
   export default content;
 }
 
+declare module "*.css";

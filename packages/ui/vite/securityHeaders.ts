@@ -38,6 +38,7 @@ export function buildCsp(options: SecurityHeaderOptions = {}): string {
     dev ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'",
     dev ? "style-src 'self' 'unsafe-inline'" : "style-src 'self'",
     "img-src 'self' data:",
+    "font-src 'self'",
     `connect-src ${connect.join(" ")}`,
     "form-action 'self'",
     "frame-ancestors 'none'",

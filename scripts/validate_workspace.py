@@ -1602,6 +1602,8 @@ def check_cloud_boundaries(root: Path) -> list[str]:
     allowed_method_files = {
         "domains/cloud/zogo_cloud/providers/github_issue_writer.py",
         "domains/cloud/zogo_cloud/providers/local_fixture.py",
+        # Calls StorageAdapter.delete (object expiry, R32.10), not an HTTP method.
+        "domains/cloud/zogo_cloud/zip/retention.py",
     }
     method_pattern = re.compile(
         r"\b(?:POST|PATCH|PUT|DELETE|OPTIONS|TRACE|CONNECT)\b|"

@@ -28,6 +28,8 @@ CHAIN = (
     "home_safety_0001",
     "mission_engine_0003",
     "mission_engine_0004",
+    "home_safety_0002",
+    "cloud_security_0003",
 )
 _CREATES = re.compile(r"CREATE SCHEMA(?: IF NOT EXISTS)?\s+(\w+)", re.IGNORECASE)
 _DROPS = re.compile(r"DROP SCHEMA(?: IF EXISTS)?\s+(\w+)", re.IGNORECASE)

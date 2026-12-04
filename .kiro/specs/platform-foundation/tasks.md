@@ -151,7 +151,7 @@ The user accepted these decisions. They are encoded in the requirements and desi
 
   - [x] 6.2 Implement `OIDCAdapter` with JWKS caching
     - Allowlisted algorithms checked first; `iss`, `aud`, `exp`, `nbf` with 60 second skew; non-empty `sub`; JWKS cache TTL from `ZOGO_OIDC_JWKS_CACHE_SECONDS`, one rate-limited refetch on unknown `kid`; `provider_unavailable` when unreachable and no fresh cache
-    - No Supabase package; failures never carry the token, issuer, audience or library text; reject any token whose `iss` is `zogo-local`
+    - No identity-vendor package; failures never carry the token, issuer, audience or library text; reject any token whose `iss` is `zogo-local`
     - _Requirements: 3.2, 3.3, 3.6, 3.7, 3.8, 4.8_
 
   - [x] 6.3 Implement `LocalTestAuth` and `build_auth_adapter`
@@ -304,7 +304,7 @@ The user accepted these decisions. They are encoded in the requirements and desi
 - [x] 11. Storage adapter
   - [x] 11.1 Implement `StorageAdapter`, key validation and adapters
     - Protocol with `put`, `get`, `delete`, `signed_url`; `validate_relative_key` and `build_key` from the Request_Context; `PutResult` with SHA-256; `signed_url` accepts integers 1 to 900 only
-    - `InMemoryStorageAdapter` and `S3StorageAdapter` (boto3, per-app credentials `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}` and `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}` chosen by `ctx.app_id` through `app_setting_names`, no Supabase package); provider failures map to `StorageUnavailable`
+    - `InMemoryStorageAdapter` and `S3StorageAdapter` (boto3, per-app credentials `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}` and `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}` chosen by `ctx.app_id` through `app_setting_names`, no provider-specific package); provider failures map to `StorageUnavailable`
     - _Requirements: 9.6, 9.10, 13.1, 13.2, 13.3, 13.4, 13.6, 13.10, 13.11_
 
   - [x] 11.2 Add storage service rules and the test-only router
@@ -495,10 +495,13 @@ The user accepted these decisions. They are encoded in the requirements and desi
     { "id": 43, "tasks": ["18.2"] },
     { "id": 44, "tasks": ["19"] },
     { "id": 45, "tasks": ["20.1", "21.1"] },
-    { "id": 46, "tasks": ["20.2", "20.3", "21.2"] },
-    { "id": 47, "tasks": ["20.4", "20.5", "21.3", "21.4"] },
-    { "id": 48, "tasks": ["20.6", "20.7", "21.5", "22.1", "22.2", "22.3"] },
-    { "id": 49, "tasks": ["22.4", "23.1", "23.5"] },
+    { "id": 46, "tasks": ["20.3", "20.5", "20.8", "20.9", "20.10", "21.2"] },
+    { "id": 47, "tasks": ["20.11", "20.12", "21.3", "21.4"] },
+    {
+      "id": 48,
+      "tasks": ["20.2", "20.4", "20.13", "21.5", "22.1", "22.2", "22.3"]
+    },
+    { "id": 49, "tasks": ["20.6", "20.7", "20.14", "22.4", "23.1", "23.5"] },
     { "id": 50, "tasks": ["22.5", "22.6", "23.2", "23.4"] },
     { "id": 51, "tasks": ["23.3"] },
     { "id": 52, "tasks": ["23.6", "24.1"] },
@@ -519,47 +522,81 @@ The user accepted these decisions. They are encoded in the requirements and desi
 
 ---
 
-## Amendment A tasks: Supabase Auth sign-in, onboarding and Tailwind UI
+## Amendment A tasks: built-in authentication, onboarding and Tailwind UI
 
-These sections implement Requirements 19 to 28 and Amendment A of `design.md`. Tasks 1 to 19 are unchanged. Nothing below is complete; a task is marked complete only with executed test output. Tasks marked `*` are optional tests. Task 28 is blocked on the owner. Constraints for every task: no `.env` reading, no Docker, no secrets in the repository, versions pinned only after the compatibility test of task 21.1.
+These sections implement Requirements 19 to 28 and Amendment A of `design.md`. Tasks 1 to 19 are unchanged in intent (the text of 6.2 and 11.1 only drops a vendor-specific remark). Nothing below is complete; a task is marked complete only with executed test output. Tasks marked `*` are optional tests. Task 28 is blocked on the owner. Constraints for every task: no `.env` reading, no Docker, no secrets in the repository, no identity-vendor package, versions pinned only after the compatibility tests of tasks 20.8 (argon2-cffi) and 21.1 (Tailwind and fonts).
 
-- [ ] 20. API: Supabase token checks, onboarding, invitations, limits
-  - [ ] 20.1 Add claim checks and settings to the OIDC path
-    - `required_claims` and `reject_anonymous` on `OIDCAdapter`; settings `ZOGO_OIDC_REQUIRED_CLAIMS`, `ZOGO_OIDC_REJECT_ANONYMOUS`, `ZOGO_CORS_ALLOWED_ORIGINS`, `ZOGO_ONBOARDING_MAX_OWNED_TENANTS`, `ZOGO_ONBOARDING_INSTALLABLE_APPS`, `ZOGO_INVITATION_TTL_HOURS`, `ZOGO_RATE_LIMIT_*`, `ZOGO_TRUSTED_PROXY_COUNT` with startup validation, defaults, and entries in the root `.env.example` (placeholders only); extend the settings-completeness test
-    - Checks run after signature verification and fail with `unauthenticated`; no claim value in logs
-    - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 22.3, 22.4_
+Owner decision: ZOGO ships its own authentication stored in its own PostgreSQL database. Historical note: an earlier draft of this amendment used Supabase Auth and was replaced. Migration order: the auth revision (task 20.3) follows the current single head `cloud_security_0003`, and the onboarding revision (task 20.12) follows it.
 
-  - [ ]\* 20.2 Write Supabase-shaped negative contract tests
-    - Local key pair and JWKS server; tampered payload and signature, expired, future `nbf`, wrong issuer, wrong audience, `alg` none, HS256 with public key as secret, unknown and missing `kid`, missing `sub`, `role=anon`, `is_anonymous=true`, `iss=zogo-local` in `oidc` mode; valid token with no Membership returns 403 `no_membership`; cross-tenant 404 and `tenant_not_permitted`
-    - _Requirements: 20.8, 20.9_
+- [ ] 20. API: built-in authentication, onboarding, invitations, limits
+  - [ ] 20.1 Add built-in auth settings and startup validation
+    - Settings listed in `design.md` A3 (`ZOGO_AUTH_MODE` with `builtin`, issuer, audience, signing key path or PEM, retired keys path, `ZOGO_AUTH_DATABASE_URL`, lifetimes, password and lockout settings, cookie SameSite, mail and SMTP settings, seed passwords, `ZOGO_CORS_ALLOWED_ORIGINS`, onboarding settings, `ZOGO_RATE_LIMIT_*`, `ZOGO_TRUSTED_PROXY_COUNT`) with defaults, floors and mode-dependent requirements; fail at startup naming the variable without its value; `ZOGO_AUTH_ISSUER` never `zogo-local`; `log` Mail_Sender and `local_test` refused in `staging` and `production`; entries in the root `.env.example` (placeholders only, `ZOGO_AUTH_MODE=builtin`); extend the settings-completeness test; update `ZOGO_DB_PASSWORD_AUTH` handling in `migrations/env.py`
+    - _Requirements: 4.4, 20.5, 20.7, 20.15, 22.1, 22.2, 22.3, 22.5, 22.6_
 
-  - [ ] 20.3 Create the onboarding migration
-    - New Alembic revision (single head): `platform.invitation` (RLS enabled and forced, `tenant_isolation` policy, role CHECK excludes `owner`, expiry CHECK of at most 7 days, hash columns only), `platform.workspace_creation` (idempotency), `NOLOGIN` role `zogo_invitation_acceptor`, `SECURITY DEFINER` function `platform.accept_invitation` with fixed `search_path`, `EXECUTE` only to `zogo_platform`; verify and document that workspace creation passes the existing policies, otherwise add a `platform.create_workspace` function with equally narrow grants
-    - Migration reversible and idempotent on a second `upgrade head`; no password in the file
-    - _Requirements: 21.3, 21.7, 21.8, 21.9, 14.1, 14.2_
+  - [ ]\* 20.2 Write token and credential negative tests
+    - Wrong password, unverified email, unknown email, disabled account, locked account with correct credentials, expired and reused Refresh_Token (reuse revokes the session), used, expired and unknown Email_Token, tampered payload and signature, expired Access_Token, future `nbf`, wrong issuer, wrong audience, `alg` none, HS256 with the public key as secret, unknown and missing `kid`, missing `sub`, `iss=zogo-local` in `builtin` mode, missing `X-Zogo-CSRF` and non-allowlisted `Origin` (403 `csrf_failed`); each failure yields the identical body shape; valid token with no Membership returns 403 `no_membership`; cross-tenant 404 and `tenant_not_permitted`; local key set and a local JWKS server for the external `oidc` path
+    - _Requirements: 20.18, 20.19_
+
+  - [ ] 20.3 Create the built-in auth migration
+    - New Alembic revision at the single head (after `cloud_security_0003`): `platform.user_account`, `auth_session`, `auth_refresh_token`, `auth_email_verification`, `auth_password_reset`, `auth_failed_attempt`, `auth_event` (append-only), CHECK constraints, hash-only token columns, no `tenant_id`; login role `zogo_auth` (`NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOINHERIT`, password read from `ZOGO_DB_PASSWORD_AUTH`, never in the file) with DML only on these tables; `REVOKE ALL FROM PUBLIC`; no privilege for `zogo_platform`, `zogo_app_cloud`, `zogo_app_home`, `zogo_identity_lookup`; exemption list entry in the registry test of R6.6 plus a test that these tables hold no `tenant_id`
+    - Migration reversible, idempotent on a second `upgrade head`, single `alembic heads`
+    - _Requirements: 20.1, 20.2, 14.1, 14.2, 14.3, 14.4, 14.5, 6.6_
 
   - [ ] 20.4 Implement onboarding service and endpoints
     - `get_identity` dependency (validated Identity, no Request_Context); `GET /onboarding`, `POST /onboarding/workspaces` (name validation, `Idempotency-Key`, owned-tenant limit, optional app install per allow-list), `POST /onboarding/invitations/accept`, `POST /invitations`, `DELETE /invitations/{id}`; service and repository modules, no SQLAlchemy in routes; one `invalid_invitation` response; audit events without code or email; route-enumeration test that only the three onboarding routes use `get_identity`; contracts updated in task 23.5
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.10, 21.11, 5.9_
 
   - [ ] 20.5 Implement rate limiting, trusted-proxy address and CORS
-    - `platform_core.ratelimit` sliding window with injected clock; 429 `rate_limited` with `Retry-After`; failed-auth limiter per client address, onboarding limiter per Identity_Key, stricter invitation-accept limiter; exact-origin CORS without credentials; document the single-instance limit in `docs/DEPLOYMENT.md`
-    - _Requirements: 20.7, 22.3, 22.4, 22.5_
+    - `platform_core.ratelimit` sliding window with injected clock; 429 `rate_limited` with `Retry-After`; failed-auth limiter per client address, auth-email limiter per address and per email hash, onboarding limiter per Identity_Key, stricter invitation-accept limiter; client address from `ZOGO_TRUSTED_PROXY_COUNT` hops only; exact-origin CORS with `Access-Control-Allow-Credentials: true` for allowlisted origins only and the header list of `design.md` A5; startup refusal of empty or non-https origins in `staging` and `production`; document the single-instance limit (and that lockout is database-backed) in `docs/DEPLOYMENT.md`
+    - _Requirements: 22.1, 22.3, 22.4, 22.5_
 
   - [ ]\* 20.6 Write onboarding integration and privilege tests
     - Cases of Requirement 21.12 including parallel create with one key, parallel accept, expired, revoked, used, email-mismatch, owner-role invitation refused, `member` and `viewer` forbidden, client `tenant_id` rejected, new Tenant invisible to Tenant B under RLS; SQLSTATE `42501` privilege tests for the acceptor function and role; extend the canary log test with token, refresh token, code, password and email
     - _Requirements: 21.9, 21.12, 22.11, 28.1_
 
-  - [ ]\* 20.7 Write property tests 40 to 43
-    - **Property 40: Invalid tokens never authenticate (Supabase shape)**
+  - [ ]\* 20.7 Write property tests 40 to 43 and 46 to 48
+    - **Property 40: Invalid tokens never authenticate (built-in shape)**
     - **Property 41: Identity is the pair (issuer, sub)**
     - **Property 42: Workspace creation is idempotent**
     - **Property 43: Invitation single use**
-    - **Validates: Requirements 20.1 to 20.8, 21.3, 21.4, 21.8, 21.10**
+    - **Property 46: Refresh tokens are single use**
+    - **Property 47: Password hashes verify and migrate**
+    - **Property 48: Generic failure**
+    - **Validates: Requirements 20.3, 20.4, 20.5, 20.6, 20.8, 20.12, 20.16, 20.18, 21.3, 21.4, 21.8, 21.10**
+
+  - [ ] 20.8 Implement password policy and hashing
+    - `platform_core.auth.password`: NFKC normalisation, length 12 to 128, no composition rules, rejection of the account email, optional offline breached list (SHA-1 hex lines, binary search, startup failure when the configured file is missing); argon2id through `argon2-cffi` (memory 19456 KiB, time cost 2, parallelism 1 as floors, 16-byte salt, 32-byte output) with `check_needs_rehash`; `hashlib.scrypt` fallback (N=2^17, r=8, p=1, explicit `maxmem`) selected by `ZOGO_AUTH_PASSWORD_HASHER`; verification dispatches on the stored prefix; dummy verification for unknown emails; first run the argon2-cffi compatibility test on the repository's Python on Windows and Linux (wheel availability, hash and verify, parameter read-back), record version and result in `docs/compatibility.md`, and only then pin it; if no wheel exists for a supported platform, document that the scrypt fallback is required there
+    - Unit tests for each rule, parameter read-back, floor enforcement, cross-algorithm verification and rehash
+    - _Requirements: 20.3, 20.4, 1.9, 1.10_
+
+  - [ ] 20.9 Implement the token service, key set and JWKS endpoint
+    - `platform_core.auth.tokens`: ES256 signing from `ZOGO_AUTH_SIGNING_KEY_PATH` or `ZOGO_AUTH_SIGNING_KEY_PEM`, thumbprint `kid`, claims of Requirement 20.5, TTL bounds; `LocalKeySet` with retired public keys; `build_auth_adapter` returns the existing `OIDCAdapter` with the local key source in `builtin` mode (algorithm allowlist `ES256`, no HTTP); `GET /api/v1/auth/jwks`; `scripts/generate_auth_key.py` writing a key pair to a git-ignored path; the private key never appears in logs, responses or errors; route-enumeration test updated with the explicit exemption list of Requirement 10.7
+    - _Requirements: 20.5, 20.6, 20.7, 20.16, 3.2, 3.3, 10.7_
+
+  - [ ] 20.10 Implement the Mail_Sender
+    - `MailSender` Protocol; `LogOutboxMailSender` (git-ignored `build/dev/mail-outbox.log` or console, refused in `staging` and `production`); `SmtpMailSender` on `smtplib` with STARTTLS or TLS and `SecretStr` password; message builders for verification, reset and the no-link notice; link base from the matching request `Origin` or `ZOGO_AUTH_DEFAULT_LINK_BASE_URL`; delivery failures logged by exception class only; tests against a fake local SMTP server; add `build/` to `.gitignore` and a test with `git check-ignore`
+    - _Requirements: 20.15, 22.11, 23.7_
+
+  - [ ] 20.11 Implement the auth service and routes
+    - `platform_core.auth.service` and thin routes under `/api/v1/auth/` for sign-up (generic 202), verify-email, resend-verification, sign-in (generic 401, lockout 429), refresh (rotation, reuse detection, idle and absolute expiry), sign-out, forgot-password, reset-password (revokes all sessions), change-password (revokes other sessions); progressive lockout in `auth_failed_attempt` per account key (unknown emails included) and per address key; refresh cookie attributes by environment; `Origin` allowlist and `X-Zogo-CSRF` check answering 403 `csrf_failed`; `auth_event` rows without secrets; background mail sending; Pydantic request models forbidding extra fields; engine from `ZOGO_AUTH_DATABASE_URL`; no SQLAlchemy in routes
+    - _Requirements: 20.8, 20.9, 20.10, 20.11, 20.12, 20.13, 20.14, 20.17, 22.2, 22.6_
+
+  - [ ] 20.12 Create the onboarding migration
+    - New Alembic revision after the auth revision (single head): `platform.invitation` (RLS enabled and forced, `tenant_isolation` policy, role CHECK excludes `owner`, expiry CHECK of at most 7 days, hash columns only), `platform.workspace_creation` (idempotency), `NOLOGIN` role `zogo_invitation_acceptor`, `SECURITY DEFINER` function `platform.accept_invitation` with fixed `search_path`, `EXECUTE` only to `zogo_platform`; verify and document that workspace creation passes the existing policies, otherwise add a `platform.create_workspace` function with equally narrow grants
+    - Migration reversible and idempotent on a second `upgrade head`; no password in the file
+    - _Requirements: 21.3, 21.7, 21.8, 21.9, 14.1, 14.2_
+
+  - [ ] 20.13 Extend the seed with real test accounts
+    - Account step in `zogo.scripts.seed` only for `local` and `test`: accounts `alice@zogo.test`, `bob@zogo.test`, `carol@zogo.test`, `dave@zogo.test` with fixed UUIDs, verified email and Memberships under `ZOGO_AUTH_ISSUER` matching the existing seed (the `zogo-local` Memberships stay); passwords from `ZOGO_SEED_PASSWORD_<NAME>` or generated (at least 20 characters); credentials written once to git-ignored `build/dev/test-credentials.md` and printed once; rerun changes no password, rewrites no file; refusal in `staging` and `production` before any connection; add secret-scanner rules for `ZOGO_SEED_PASSWORD_*` and `ZOGO_E2E_*` assignments
+    - _Requirements: 14.6, 14.7, 14.8, 14.14, 23.5, 23.6, 23.7, 23.8_
+
+  - [ ]\* 20.14 Write auth integration and privilege tests
+    - Flows of `design.md` A11 (sign-up through change-password, lockout, expiry with an injected clock, cookie attributes, CSRF), `42501` privilege tests for every other role on every auth table, `auth_event` append-only, seed account tests (idempotent, git-ignored output, refusal in `staging` and `production`), canary log test extended with token, refresh token, Email_Token, password, hash, signing key and email; record executed output in `docs/verification/builtin-auth-review.md`
+    - _Requirements: 20.2, 20.17, 20.18, 22.2, 22.6, 22.11, 23.5, 23.6, 28.1_
 
 - [ ] 21. Tailwind, fonts, tokens and CSP
-  - [ ] 21.1 Run the compatibility test and pin versions
-    - In a scratch branch of the workspace, install and build with Tailwind CSS v4, `@tailwindcss/vite`, `@fontsource-variable/inter` and `@supabase/auth-js` on the repository's Node, pnpm, Vite and Vitest versions; confirm `@import` of a workspace package stylesheet, `@source` paths, `@theme inline` with `[data-app]` overrides, font files emitted with `assetsInlineLimit: 0`, Vitest with CSS, and auth-js storage options (PKCE verifier handling); record exact versions, results and any workaround in `docs/compatibility.md`; only then pin in `package.json` and refresh `pnpm-lock.yaml`; run `scripts/validate_workspace.py`
+  - [x] 21.1 Run the compatibility test and pin versions
+    - Tailwind CSS 4.3.5, `@tailwindcss/vite` 4.3.5 and `@fontsource-variable/inter` 5.3.0 are already installed; this task installs nothing further and is the compatibility verification. In a scratch branch of the workspace, build with them on the repository's Node, pnpm, Vite and Vitest versions; confirm `@import` of a workspace package stylesheet, `@source` paths, `@theme inline` with `[data-app]` overrides, font files emitted with `assetsInlineLimit: 0`, and Vitest with CSS; record exact versions, results and any workaround in `docs/compatibility.md`; only then pin the three versions exactly in `package.json` and refresh `pnpm-lock.yaml` if needed; confirm that no identity-vendor package is present in any `package.json` or in `pnpm-lock.yaml` (the auth client is plain `fetch`); run `scripts/validate_workspace.py`
     - _Requirements: 24.1, 1.9, 1.10_
 
   - [ ] 21.2 Set up Tailwind in the pnpm workspace
@@ -571,7 +608,7 @@ These sections implement Requirements 19 to 28 and Amendment A of `design.md`. T
     - _Requirements: 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.9_
 
   - [ ] 21.4 Update CSP, headers and build config
-    - `securityHeaders.ts`: `supabaseOrigin`, `font-src 'self'`, `headersFromEnv` reads `VITE_ZOGO_SUPABASE_URL`; `build.assetsInlineLimit: 0`; each `amplify.yml` gets the second origin placeholder; script that compares `amplify.yml` CSP with `buildCsp`; update `vitePlugins.test.ts`
+    - `securityHeaders.ts`: add `font-src 'self'`, keep `connect-src` to `'self'` and the API origin (no identity-provider origin); `build.assetsInlineLimit: 0`; each `amplify.yml` keeps its API origin placeholder and requires `VITE_ZOGO_AUTH_MODE` equal to `builtin`; script that compares `amplify.yml` CSP with `buildCsp`; update `vitePlugins.test.ts`
     - _Requirements: 22.7, 22.8, 24.9_
 
   - [ ] 21.5 Update design documentation
@@ -605,30 +642,30 @@ These sections implement Requirements 19 to 28 and Amendment A of `design.md`. T
 
 - [ ] 23. Auth client, session and screens
   - [ ] 23.1 Implement the Auth_Client
-    - `supabaseAuthClient.ts` implementing `CredentialAuth`; PKCE; memory-only token storage with verifier in `sessionStorage` for one redirect; shared refresh promise; local-scope sign-out; generic outcomes; lint rule limiting Supabase imports to this module; remove `OidcRedirectAuthProvider`
-    - _Requirements: 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.13_
+    - `packages/ui/src/auth/zogoAuthClient.ts` implementing `CredentialAuth` with `fetch` against `/api/v1/auth/` of the configured API base URL; access token in a private field only, no storage; one silent `restoreSession()` on load; shared refresh promise plus Web Locks API; `credentials` and `X-Zogo-CSRF: 1` on refresh and sign-out; Email_Token removed from the URL with `history.replaceState` before the first request; generic outcomes without a reason field; lint rule limiting calls to `/api/v1/auth/` to this module; remove `OidcRedirectAuthProvider`
+    - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.13_
 
   - [ ] 23.2 Update configuration, guard and session provider
-    - `parseZogoEnv` returns `supabase`; stop requiring `VITE_ZOGO_OIDC_AUTHORIZE_URL`; build guard fails `oidc` builds without the two public variables; `SessionProvider` selects the provider, handles reload as signed out with `safeReturnTo`, routes `no_membership` to onboarding; update each app `.env.example`
-    - _Requirements: 19.4, 22.9, 22.10_
+    - `parseZogoEnv` returns the mode (`builtin` or `local-test`) and the API base URL; stop requiring `VITE_ZOGO_OIDC_AUTHORIZE_URL`; build guard fails builds with another mode or an invalid API base URL and `amplify.yml` requires `builtin`; each app's Vite dev server proxies `/api` to the API so local development is same origin; `SessionProvider` selects the provider, runs the one silent restore on load, keeps `safeReturnTo`, routes `no_membership` to onboarding; update each app `.env.example`
+    - _Requirements: 19.4, 22.5, 22.9, 22.10_
 
   - [ ] 23.3 Build the Auth_Screens
-    - Sign in, sign up, verify email, forgot password, reset password, `/auth/callback`, onboarding (create or join), signed-out; routes added in `ZogoApp` without altering existing app routes; copy per Requirement 26.10; identical failure outcomes
+    - Sign in, sign up, verify email, forgot password, reset password, change password, onboarding (create or join), signed-out; routes added in `ZogoApp` without altering existing app routes; copy per Requirement 26.10; identical failure outcomes
     - _Requirements: 19.8, 19.9, 19.10, 19.11, 19.12, 26.1 to 26.10_
 
   - [ ] 23.4 Replace seeded one-click sign-in
-    - Delete `seedIdentities.ts` and its uses; `local-test` form with one `Test username` field and the development notice; tenant picker data from the API only; write `docs/auth/local-test.md`
-    - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.7_
+    - Delete `seedIdentities.ts` and its uses; the sign-in screen always renders the real email and password form and offers no `local_test` control in any mode; keep `local-test` only as a guarded build mode whose `test:<subject>` token comes from a non-persisted test hook absent from `builtin` builds; tenant picker data from the API only; write `docs/auth/local-test.md` (hook usage for automated tests only)
+    - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.9_
 
   - [ ] 23.5 Extend `packages/contracts`
-    - Zod schemas and types for onboarding responses, invitation create and accept, `rate_limited`, `workspace_limit_reached` and `invalid_invitation` error codes
-    - _Requirements: 17.9, 21.2, 21.3, 21.7, 21.8_
+    - Zod schemas and types for the auth requests and responses (sign-up, verify, sign-in token response, reset, change), onboarding responses, invitation create and accept, and the error codes `rate_limited`, `csrf_failed`, `invalid_token`, `workspace_limit_reached` and `invalid_invitation`
+    - _Requirements: 17.9, 20.9, 21.2, 21.3, 21.7, 21.8_
 
   - [ ]\* 23.6 Write Auth_Client and screen tests, property tests 44 and 45
-    - Storage spies, PKCE configuration, generic failure equality, refresh sharing, sign-out clearing; per-screen state, validation and focus tests
+    - Storage and cookie spies, token removed from the URL before the first request, CSRF header on refresh and sign-out, one silent restore, generic failure equality, refresh sharing and Web Locks use, sign-out clearing; per-screen state, validation and focus tests
     - **Property 44: Failure messages are independent of cause**
     - **Property 45: Tokens are never persisted**
-    - **Validates: Requirements 19.3, 19.8, 19.9, 19.10, 28.2**
+    - **Validates: Requirements 19.2, 19.3, 19.8, 19.9, 19.10, 28.2**
 
 - [ ] 24. Migrate the four applications
   - [ ] 24.1 Migrate the shared `ZogoApp` shell
@@ -656,8 +693,8 @@ These sections implement Requirements 19 to 28 and Amendment A of `design.md`. T
     - _Requirements: 27.6_
 
 - [ ] 25. Accessibility, visual and bundle verification
-  - [ ] 25.1 Write Playwright Auth_Screen suites (`local-test`)
-    - Keyboard-only paths, axe at 320, 375, 768 and 1280, reduced-motion and forced-colors emulation, unchanged routes of the four apps
+  - [ ] 25.1 Write Playwright Auth_Screen suites (`builtin-auth`)
+    - Run against the local API in `builtin` mode with the seeded accounts of task 20.13 and the `log` Mail_Sender outbox; keyboard-only paths including sign-up, verification, sign-in, reload with silent refresh, reset, lockout and sign-out; axe at 320, 375, 768 and 1280, reduced-motion and forced-colors emulation, unchanged routes of the four apps; report `not run` when the database or credentials file is absent
     - _Requirements: 26.9, 28.3_
 
   - [ ] 25.2 Add visual regression checks
@@ -669,35 +706,35 @@ These sections implement Requirements 19 to 28 and Amendment A of `design.md`. T
     - _Requirements: 26.9_
 
   - [ ] 25.4 Add bundle and CSP CI checks
-    - On the `oidc` build of all four apps: forbidden seed strings, `sb_secret_`, JWT role check, no `url(data:font`, no remote `@import`, no `/dev/components` route, CSP parity with `amplify.yml`; secret scanner rule for `ZOGO_E2E_*` password assignments
+    - On the `builtin` build of all four apps: forbidden seed strings (including `@zogo.test`), no PEM private-key header, none of the secret setting names of Requirement 19.14, no JWT at all, no `url(data:font`, no remote `@import`, no `/dev/components` route, CSP parity with `amplify.yml`; secret scanner rules for `ZOGO_E2E_*` and `ZOGO_SEED_PASSWORD_*` assignments (rules created in task 20.13, asserted here)
     - _Requirements: 19.14, 22.7, 22.8, 23.3, 23.6, 28.5_
 
 - [ ] 26. Documentation
   - [ ] 26.1 Write auth documentation
-    - `docs/auth/supabase-setup.md` (owner checklist of A6, all items marked to verify), `docs/auth/test-credentials.md` (variable names, account roles, creation steps, storage location, no values), update `docs/DEPLOYMENT.md`, `docs/compatibility.md`, the root and app `.env.example` files
-    - _Requirements: 19.15, 22.1, 22.5, 22.6, 23.5_
+    - `docs/auth/builtin-auth.md` (settings, signing-key generation and rotation, mail sender setup, topologies, cookie and CSRF behaviour, ASVS Level 2 mapping with its gap list, owner checklist of the production items in `design.md` A6, all marked to verify), `docs/auth/test-credentials.md` (variable names, account roles, where the generated file lives, rotation steps, no values), update `docs/DEPLOYMENT.md` (auth mode, topology, limiter scope), `docs/compatibility.md`, the root and app `.env.example` files
+    - _Requirements: 19.15, 22.4, 22.5, 22.6, 22.13, 23.7_
 
   - [ ] 26.2 Update the verification record
-    - `docs/verification/supabase-auth-review.md` with executed commands and results only; mark findings F4, F5 and F6 of `ui-auth-security-review.md` closed with the evidence reference
+    - `docs/verification/builtin-auth-review.md` with executed commands and results only; mark findings F4, F5 and F6 of `ui-auth-security-review.md` closed with the evidence reference
     - _Requirements: 28.1_
 
-- [ ] 27. Checkpoint - Amendment A without Supabase
-  - Run Python unit, contract and integration tests, `mypy --strict`, `tsc --noEmit`, ESLint, Vitest, Playwright (`local-test`), bundle checks; record results; ask the user if questions arise.
+- [ ] 27. Checkpoint - Amendment A without the production-only items
+  - Run Python unit, contract and integration tests (with `ZOGO_TEST_DATABASE_URL`), `mypy --strict`, `tsc --noEmit`, ESLint, Vitest, Playwright (`builtin-auth` against the local API and the `log` outbox), bundle checks; record results; ask the user if questions arise.
 
-- [ ] 28. Live Supabase verification (BLOCKED on the owner)
-  - Blocked until the owner has created a Supabase project, configured it per `docs/auth/supabase-setup.md`, created the Test_Credentials, and provided the public values and redirect URLs. Do not start, and do not mark complete, before then.
-  - [ ] 28.1 Confirm project facts
-    - Check the issuer, JWKS URL, signing algorithm, audience and `role` claim of a real access token (decode without logging it); record non-secret facts in `docs/auth/supabase-setup.md`; correct the defaults of `ZOGO_OIDC_*` if they differ
-    - _Requirements: 20.1, 20.2, 19.15_
+- [ ] 28. Production authentication verification (BLOCKED on the owner)
+  - Blocked until the owner has chosen the production SMTP provider and sender domain, supplied the SMTP credentials and the production signing key through the host secret store, fixed the exact web and API origins, and deployed the same-site topology of Requirement 22.5. Do not start, and do not mark complete, before then. Nothing here needs an identity vendor.
+  - [ ] 28.1 Confirm production configuration facts
+    - Start the API with a `staging` configuration (`builtin`, `smtp`, Secure cookies, https origins) and confirm startup validation passes; fetch `/api/v1/auth/jwks` and confirm the `kid` and algorithm of a real access token (decode without logging it); record non-secret facts (issuer string, audience, algorithm, token lifetimes) in `docs/auth/builtin-auth.md`
+    - _Requirements: 20.5, 20.6, 20.7, 19.15_
 
-  - [ ] 28.2 Run the `live-auth` suite
-    - Sign-in, wrong-password generic message, reset request, sign-out, onboarding create and join, cross-tenant check with two accounts; report `not run` items honestly
+  - [ ] 28.2 Run the `builtin-auth` suite with real mail
+    - Against a hosted preview: sign-up with a mailbox the owner controls, verification link, sign-in, wrong-password generic message, reset request and completion, sign-out, onboarding create and join, cross-tenant check with two accounts; report `not run` items honestly
     - _Requirements: 28.3_
 
-  - [ ] 28.3 Verify the hosted CSP and redirects
-    - On a hosted preview of one app: CSP in the response includes only the API and Supabase origins, verification and recovery links return to the allowlisted URLs, and the PKCE failure screen appears when a link is opened in another browser
-    - _Requirements: 22.7, 19.12_
+  - [ ] 28.3 Verify the hosted topology, cookie, CORS and CSP
+    - On a hosted preview of one app: the refresh cookie carries `__Secure-` name, `HttpOnly`, `Secure`, `SameSite=Strict` and `Path=/api/v1/auth`; `refresh` from a non-allowlisted origin and without `X-Zogo-CSRF` returns 403 `csrf_failed`; credentialed CORS answers only for allowlisted origins; the CSP in the response lists only `'self'` and the API origin; verification and reset links return to the allowlisted URLs
+    - _Requirements: 22.5, 22.6, 22.7, 19.12_
 
   - [ ] 28.4 Final evidence
-    - Update `docs/verification/supabase-auth-review.md` with live results and any provider quota observed (email rate limits, auth rate limits) marked as observed on the date
+    - Update `docs/verification/builtin-auth-review.md` with live results and any SMTP provider quota or delivery limit observed, marked as observed on the date
     - _Requirements: 28.1, 28.6_

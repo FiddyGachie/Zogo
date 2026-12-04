@@ -1,4 +1,5 @@
 import "@zogo/ui/styles.css";
+import "@zogo/ui/zogo.css";
 import "./portal.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
