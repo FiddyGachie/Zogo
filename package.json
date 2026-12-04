@@ -21,13 +21,6 @@
     "dev:status-desk": "pnpm --filter @zogo/status-desk-web dev",
     "dev:portal": "pnpm --filter @zogo/portal-web dev",
     "lint": "eslint .",
-    "demo:record": "playwright test -c demo/playwright.demo.config.ts demo/tours/main",
-    "demo:record:extended": "playwright test -c demo/playwright.demo.config.ts demo/tours/0",
-    "demo:record:intro": "playwright test -c demo/playwright.demo.config.ts demo/tours/00-intro",
-    "demo:record:portal": "playwright test -c demo/playwright.demo.config.ts demo/tours/01-portal",
-    "demo:record:cloud": "playwright test -c demo/playwright.demo.config.ts demo/tours/02-cloud",
-    "demo:record:home": "playwright test -c demo/playwright.demo.config.ts demo/tours/03-home",
-    "demo:record:status-desk": "playwright test -c demo/playwright.demo.config.ts demo/tours/04-status-desk",
     "test:e2e": "playwright test"
   },
   "devDependencies": {
