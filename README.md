@@ -9,6 +9,20 @@ ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certifie
 - [QUICK_START.md](QUICK_START.md): from clone to a running, checked local stack.
 - [DEVELOPERS.md](DEVELOPERS.md): architecture, repository conventions, security rules, and how to build your own app on the foundation.
 
+## Repository layout: one skeleton, two applications
+
+ZOGO is a skeleton with two separate applications built on it. Each application has its own frontend folder and its own backend domain folder, and neither one edits the skeleton.
+
+| Part | Folders | What it holds |
+| --- | --- | --- |
+| Skeleton (shared core) | `packages/`, `services/api/`, `workers/mission-worker/`, `migrations/` | Platform, mission engine, agent runtime, model gateway, policy, evidence, observability, contracts and the shared UI shell |
+| Skeleton template | `domains/_template/`, `scripts/new_app.py` | The starting point for a new application |
+| Application 1: ZOGO Cloud | `apps/cloud-web/` (frontend), `domains/cloud/` (backend domain) | Security observability for code repositories |
+| Application 2: ZOGO Home | `apps/home-web/` (frontend), `domains/home/` (backend domain) | Simulated household hazard investigation |
+| Extra proof of reuse | `apps/status-desk-web/`, `domains/status-desk/` | A small third app added without editing the skeleton |
+| Portal | `apps/portal-web/` | Static homepage linking the apps and docs |
+
+Boundary checks in `scripts/validate_workspace.py` fail the build if skeleton code imports application code.
 ## Applications
 
 | Application                     | Port | Purpose                                                                                                                                 | README                                                           |
