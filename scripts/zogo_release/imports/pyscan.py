@@ -52,20 +52,21 @@ def iter_files(root: Path, suffixes: tuple[str, ...]) -> list[Path]:
 
 
 def domain_package_map(repo: Path) -> dict[str, frozenset[str]]:
-    """Map each ``domains/<d>/`` directory to the top-level packages it defines.
+    """Map each ``apps/<app>/`` folder with a ``domain/`` to the top-level packages it defines.
 
-    Built at run time so a newly added domain is covered without editing the rules.
-    The template directory is excluded.
+    Built at run time so a newly added app is covered without editing the rules.
+    Folders whose name starts with ``_`` are excluded.
     """
     result: dict[str, frozenset[str]] = {}
-    domains = repo / "domains"
-    if not domains.is_dir():
+    apps = repo / "apps"
+    if not apps.is_dir():
         return result
-    for child in sorted(domains.iterdir()):
-        if not child.is_dir() or child.name.startswith("_"):
+    for child in sorted(apps.iterdir()):
+        domain = child / "domain"
+        if not domain.is_dir() or child.name.startswith("_"):
             continue
-        packages = {f"zogo_{child.name.replace('-', '_')}"}
-        for entry in child.iterdir():
+        packages = {f"zogo_{child.name.removeprefix('zogo-').replace('-', '_')}"}
+        for entry in domain.iterdir():
             if entry.is_dir() and entry.name.startswith("zogo"):
                 packages.add(entry.name)
         result[child.name] = frozenset(packages)

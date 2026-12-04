@@ -48,8 +48,8 @@ def _scaffold(tmp_path: Path) -> Path:
         "packages/evidence",
         "workers",
         "services/api",
-        "domains/cloud",
-        "domains/home",
+        "apps/zogo-cloud/domain",
+        "apps/zogo-home/domain",
         "docs",
         "scripts",
     ):
@@ -140,7 +140,7 @@ def test_b2_fails_on_strands_adapter_import_in_mission_core(tmp_path: Path) -> N
 
 def test_b2_fails_on_strands_adapter_import_in_domains(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "b2_fail.py", "domains/cloud/zogo_cloud/service.py")
+    _place(root, "b2_fail.py", "apps/zogo-cloud/domain/zogo_cloud/service.py")
     errors = vw.check_agent_runtime_b2(root)
     assert errors, "expected at least one B2 error for domains/"
     assert any("[B2]" in e for e in errors)

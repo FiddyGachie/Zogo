@@ -42,7 +42,7 @@ from zogo_home.readings import checksum, validate_reading
 from zogo_home.rules import evaluate_rules
 from zogo_home.simulator import canonical_stream_json, generate_stream, load_scenario
 
-SCENARIO_ROOT = Path(__file__).resolve().parents[2] / "domains" / "home" / "scenarios"
+SCENARIO_ROOT = Path(__file__).resolve().parents[2] / "apps" / "zogo-home" / "domain" / "scenarios"
 START = datetime(2025, 1, 1, tzinfo=UTC)
 
 
@@ -338,7 +338,7 @@ def test_water_leak_golden_stream_matches_fixture() -> None:
         60,
     )
     fixture = (
-        SCENARIO_ROOT.parents[2]
+        SCENARIO_ROOT.parents[3]
         / "tests"
         / "fixtures"
         / "home"

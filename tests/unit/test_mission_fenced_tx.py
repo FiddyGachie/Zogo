@@ -221,9 +221,9 @@ _FORBIDDEN_PREFIXES = ("mission_core.repositories", "platform_core.models", "pla
 
 
 def test_tool_adapter_packages_import_no_repository_or_platform_models() -> None:
-    root = Path(__file__).resolve().parents[2] / "domains"
+    root = Path(__file__).resolve().parents[2] / "apps"
     offenders: list[str] = []
-    for path in root.glob("*/*/**/tools/*.py"):
+    for path in root.glob("*/domain/*/**/tools/*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
             modules: list[str] = []

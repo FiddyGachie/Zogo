@@ -1,4 +1,4 @@
-"""Offline checks of the Status Desk Alembic tree (``domains/status-desk``). No database.
+"""Offline checks of the Status Desk Alembic tree (``apps/status-desk/domain``). No database.
 
 The SQL is rendered with ``--sql`` and a dummy URL. ``ZOGO_SKIP_DOTENV`` is not used: Alembic
 ignores it by design. Instead every variable the assertions depend on is set explicitly in the
@@ -21,8 +21,8 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 
 ROOT = Path(__file__).resolve().parents[3]
-TREE = ROOT / "domains" / "status-desk"
-INI = "domains/status-desk/alembic.ini"
+TREE = ROOT / "apps" / "status-desk" / "domain"
+INI = "apps/status-desk/domain/alembic.ini"
 REVISION_FILE = TREE / "migrations" / "versions" / "0001_status_desk_schema.py"
 DUMMY_URL = "postgresql://offline:offline@localhost:5432/offline"
 CANARY = "CANARY-SD-Pw-9Zq!x"

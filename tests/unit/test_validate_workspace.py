@@ -200,9 +200,9 @@ def test_node_modules_is_ignored(ws: Path) -> None:
 
 
 def _cloud_ws(root: Path) -> Path:
-    cloud = root / "domains" / "cloud" / "zogo_cloud"
+    cloud = root / "apps" / "zogo-cloud" / "domain" / "zogo_cloud"
     cloud.mkdir(parents=True)
-    (root / "domains/cloud/pyproject.toml").write_text(
+    (root / "apps/zogo-cloud/domain/pyproject.toml").write_text(
         '[project]\nname = "zogo-cloud"\n'
         '[project.entry-points."zogo.apps"]\n'
         'cloud = "zogo_cloud.app:get_app"\n',
@@ -219,7 +219,7 @@ def _cloud_ws(root: Path) -> Path:
 
 def test_cloud_boundary_checks_pass_for_expected_registration(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    (root / "domains/cloud/zogo_cloud/routes.py").write_text(
+    (root / "apps/zogo-cloud/domain/zogo_cloud/routes.py").write_text(
         "@router.post('/repositories')\ndef create_repository():\n    pass\n",
         encoding="utf-8",
     )
@@ -265,7 +265,7 @@ def test_cloud_boundary_check_rejects_core_identifier(tmp_path: Path) -> None:
 
 def test_cloud_boundary_check_rejects_forbidden_import_and_dynamic_code(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    source = root / "domains/cloud/zogo_cloud/unsafe.py"
+    source = root / "apps/zogo-cloud/domain/zogo_cloud/unsafe.py"
     source.write_text("import subprocess\nvalue = eval('1')\n", encoding="utf-8")
     errors = vw.check_cloud_boundaries(root)
     assert any("forbidden Cloud import" in error for error in errors)
@@ -274,14 +274,14 @@ def test_cloud_boundary_check_rejects_forbidden_import_and_dynamic_code(tmp_path
 
 def test_cloud_boundary_check_rejects_provider_write_methods(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    source = root / "domains/cloud/zogo_cloud/provider.py"
+    source = root / "apps/zogo-cloud/domain/zogo_cloud/provider.py"
     source.write_text("client.post(url)\n", encoding="utf-8")
     assert any("non-read-only HTTP method" in error for error in vw.check_cloud_boundaries(root))
 
 
 def test_cloud_boundary_check_rejects_database_import_in_routes(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    source = root / "domains/cloud/zogo_cloud/routes/repositories.py"
+    source = root / "apps/zogo-cloud/domain/zogo_cloud/routes/repositories.py"
     source.parent.mkdir()
     source.write_text("from sqlalchemy.orm import Session\n", encoding="utf-8")
     assert any(
@@ -300,7 +300,7 @@ def test_cloud_boundary_check_rejects_claims_in_docs(tmp_path: Path) -> None:
 
 def test_cloud_boundary_check_rejects_wrong_entry_point(tmp_path: Path) -> None:
     root = _cloud_ws(tmp_path)
-    (root / "domains/cloud/pyproject.toml").write_text(
+    (root / "apps/zogo-cloud/domain/pyproject.toml").write_text(
         '[project.entry-points."zogo.apps"]\ncloud = "wrong.target"\n',
         encoding="utf-8",
     )
@@ -313,7 +313,7 @@ def test_cloud_boundary_check_rejects_fenced_factory_outside_repository_allowlis
     tmp_path: Path,
 ) -> None:
     root = _cloud_ws(tmp_path)
-    (root / "domains/cloud/zogo_cloud/service.py").write_text(
+    (root / "apps/zogo-cloud/domain/zogo_cloud/service.py").write_text(
         "fenced_tx_factory = None\n", encoding="utf-8"
     )
     assert any("outside repository allowlist" in error for error in vw.check_cloud_boundaries(root))
@@ -331,7 +331,7 @@ def test_real_workspace_passes(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def _write_cloud(root: Path, rel: str, text: str) -> None:
-    path = root / "domains/cloud/zogo_cloud" / rel
+    path = root / "apps/zogo-cloud/domain/zogo_cloud" / rel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
 

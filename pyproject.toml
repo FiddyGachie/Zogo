@@ -12,7 +12,7 @@ package = false
 
 [tool.uv.workspace]
 members = [
-    "domains/*",
+    "apps/*/domain",
     "services/api",
     "workers/mission-worker",
     "packages/observability",
@@ -49,11 +49,11 @@ python_version = "3.12"
 strict = true
 warn_unused_configs = true
 # One invocation: `uv run mypy` (no arguments).
-files = ["packages", "services", "workers", "domains", "migrations", "scripts", "tests"]
-# domains/_template is an unrendered scaffold. domains/status-desk/migrations/env.py maps to
+files = ["packages", "services", "workers", "apps", "domains", "migrations", "scripts", "tests"]
+# domains/_template is an unrendered scaffold. apps/status-desk/domain/migrations/env.py maps to
 # module `migrations.env` (its dir is on mypy_path) and clashes with the root migrations/env.py;
 # exclude only that Alembic entrypoint so strict mode stays on for everything else.
-exclude = ["node_modules", "\\.venv", "domains/_template", "domains/status-desk/migrations/env\\.py"]
+exclude = ["node_modules", "\\.venv", "domains/_template", "apps/status-desk/domain/migrations/env\\.py"]
 # Namespace packages + explicit bases let tests/conftest.py and tests/unit/conftest.py
 # resolve to distinct modules (tests.conftest, tests.unit.conftest).
 namespace_packages = true
@@ -69,9 +69,9 @@ mypy_path = [
     "packages/model-gateway",
     "services/api",
     "workers/mission-worker",
-    "domains/cloud",
-    "domains/home",
-    "domains/status-desk",
+    "apps/zogo-cloud/domain",
+    "apps/zogo-home/domain",
+    "apps/status-desk/domain",
 ]
 
 [tool.pytest.ini_options]
@@ -90,9 +90,9 @@ pythonpath = [
     "packages/model-gateway",
     "services/api",
     "workers/mission-worker",
-    "domains/cloud",
-    "domains/home",
-    "domains/status-desk",
+    "apps/zogo-cloud/domain",
+    "apps/zogo-home/domain",
+    "apps/status-desk/domain",
 ]
 markers = [
     "migration_roundtrip: runs alembic downgrade/upgrade; deselected in tests/integration unless -m migration_roundtrip or ZOGO_RUN_MIGRATION_ROUNDTRIPS=1",

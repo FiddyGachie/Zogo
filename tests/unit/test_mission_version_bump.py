@@ -14,7 +14,12 @@ from mission_core.domain.models import MissionState
 from mission_core.repositories.reconcile_tx import SqlCancelTx, SqlReconcileTx
 
 ROOT = Path(__file__).resolve().parents[2]
-SCAN_DIRS = ("packages", "services", "workers", "domains")
+SCAN_DIRS = (
+    "packages",
+    "services",
+    "workers",
+    *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "apps").glob("*/domain"))),
+)
 UPDATE_RE = re.compile(r"UPDATE\s+platform\.mission\b(?!_)", re.IGNORECASE)
 BUMP_RE = re.compile(r"version\s*=\s*version\s*\+\s*1", re.IGNORECASE)
 LITERAL_JOIN_RE = re.compile(r'"\s*\n\s*(?:\+\s*)?"')

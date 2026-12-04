@@ -40,7 +40,7 @@ except ImportError:  # run as a script: scripts/ is sys.path[0]
 
 ROOT: Final = Path(__file__).resolve().parent.parent
 SAMPLE_DIR: Final = ROOT / "config" / "sample-data"
-SCENARIO_DIR: Final = ROOT / "domains" / "home" / "scenarios"
+SCENARIO_DIR: Final = ROOT / "apps" / "zogo-home" / "domain" / "scenarios"
 OUT_DIR: Final = dev.BUILD_DIR
 REPORT_JSON: Final = "sample-data-report.json"
 REPORT_MD: Final = "sample-data-report.md"

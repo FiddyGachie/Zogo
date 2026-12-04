@@ -242,9 +242,9 @@ def test_required_names_are_discovered_from_domain_templates_and_skip_the_scaffo
         "_template": "# URL. Required.\nTEMPLATE_URL=x\n",
         "noenv": "",
     }.items():
-        (tmp_path / "domains" / app).mkdir(parents=True)
+        (tmp_path / "apps" / app / "domain").mkdir(parents=True)
         if text:
-            (tmp_path / "domains" / app / "env.example").write_text(text, encoding="utf-8")
+            (tmp_path / "apps" / app / "domain" / "env.example").write_text(text, encoding="utf-8")
     assert sc.domain_apps(tmp_path) == ["alpha"]
     names = sc.required_names(tmp_path)
     assert names == [*sc.BASE_REQUIRED_NAMES, "ALPHA_URL"]
@@ -360,7 +360,7 @@ def test_migration_steps_run_root_first_then_status_desk_with_the_same_interpret
     )
     assert (
         "alembic upgrade head (status-desk)",
-        ["PY", "-m", "alembic", "-c", "domains/status-desk/alembic.ini", "upgrade", "head"],
+        ["PY", "-m", "alembic", "-c", "apps/status-desk/domain/alembic.ini", "upgrade", "head"],
         "alembic-status-desk.log",
     ) in steps
     names = [name for name, _, _ in steps]
@@ -375,9 +375,9 @@ def test_migration_steps_have_no_shell_strings_and_no_urls() -> None:
 
 def test_migration_steps_skip_underscore_templates_and_dirs_without_an_ini(tmp_path: Path) -> None:
     for app, ini in (("alpha", True), ("_template", True), ("beta", False)):
-        (tmp_path / "domains" / app).mkdir(parents=True)
+        (tmp_path / "apps" / app / "domain").mkdir(parents=True)
         if ini:
-            (tmp_path / "domains" / app / "alembic.ini").write_text("[alembic]\n", encoding="utf-8")
+            (tmp_path / "apps" / app / "domain" / "alembic.ini").write_text("[alembic]\n", encoding="utf-8")
     steps = sc.migration_steps(tmp_path, python="PY")
     assert [name for name, _, _ in steps] == [
         "alembic upgrade head",
@@ -388,13 +388,13 @@ def test_migration_steps_skip_underscore_templates_and_dirs_without_an_ini(tmp_p
         "-m",
         "alembic",
         "-c",
-        "domains/alpha/alembic.ini",
+        "apps/alpha/domain/alembic.ini",
         "upgrade",
         "head",
     ]
 
 
-def test_migration_steps_without_a_domains_directory_is_root_only(tmp_path: Path) -> None:
+def test_migration_steps_without_an_apps_directory_is_root_only(tmp_path: Path) -> None:
     assert [n for n, _, _ in sc.migration_steps(tmp_path, python="PY")] == ["alembic upgrade head"]
 
 

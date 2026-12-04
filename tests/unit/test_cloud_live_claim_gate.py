@@ -26,13 +26,13 @@ FAKE_TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2"
 
 @pytest.fixture
 def ws(tmp_path: Path) -> Path:
-    providers = tmp_path / "domains/cloud/zogo_cloud/providers"
+    providers = tmp_path / "apps/zogo-cloud/domain/zogo_cloud/providers"
     providers.mkdir(parents=True)
     (providers / "github.py").write_text("# github adapter\n", encoding="utf-8")
     (providers / "gitlab.py").write_text("# gitlab adapter\n", encoding="utf-8")
     (providers / "local_fixture.py").write_text("# ignored\n", encoding="utf-8")
     (tmp_path / "docs/evidence").mkdir(parents=True)
-    (tmp_path / "apps/cloud-web/src").mkdir(parents=True)
+    (tmp_path / "apps/zogo-cloud/web/src").mkdir(parents=True)
     return tmp_path
 
 
@@ -82,7 +82,7 @@ def test_passing_evidence_accepts_claim(ws: Path) -> None:
 
 
 def test_claim_in_cloud_web_source_and_docs_is_checked(ws: Path) -> None:
-    (ws / "apps/cloud-web/src/copy.ts").write_text(
+    (ws / "apps/zogo-cloud/web/src/copy.ts").write_text(
         'const t = "GitLab is live-verified";\n', encoding="utf-8"
     )
     (ws / "docs/x.md").write_text("GitHub verified live\n", encoding="utf-8")
@@ -108,7 +108,7 @@ def test_stale_adapter_hash_fails(ws: Path) -> None:
     _write(ws, "cloud-provider-live-github.json", _evidence(ws))
     _claim(ws)
     assert vw.check_live_claims(ws) == []
-    (ws / "domains/cloud/zogo_cloud/providers/github.py").write_text(
+    (ws / "apps/zogo-cloud/domain/zogo_cloud/providers/github.py").write_text(
         "# changed\n", encoding="utf-8"
     )
     errors = vw.check_live_claims(ws)
@@ -118,7 +118,7 @@ def test_stale_adapter_hash_fails(ws: Path) -> None:
 def test_local_fixture_change_does_not_stale(ws: Path) -> None:
     _write(ws, "cloud-provider-live-github.json", _evidence(ws))
     _claim(ws)
-    (ws / "domains/cloud/zogo_cloud/providers/local_fixture.py").write_text(
+    (ws / "apps/zogo-cloud/domain/zogo_cloud/providers/local_fixture.py").write_text(
         "# other\n", encoding="utf-8"
     )
     assert vw.check_live_claims(ws) == []

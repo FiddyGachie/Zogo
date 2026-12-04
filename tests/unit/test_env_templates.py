@@ -103,7 +103,7 @@ def test_root_template_documents_convention_and_known_per_app_overrides() -> Non
     )
     assert set(app_variables) <= {"CLOUD", "HOME"}
     for app_id in set(app_variables):
-        template = ROOT / "domains" / app_id.lower() / "env.example"
+        template = ROOT / "apps" / f"zogo-{app_id.lower()}" / "domain" / "env.example"
         template_variables = parse_template(template)
         expected = {
             f"ZOGO_DATABASE_URL_{app_id}",
@@ -135,7 +135,7 @@ def test_root_template_values_are_placeholders() -> None:
 
 def test_root_template_has_no_secret_scanner_findings() -> None:
     """R2.2: the Scan_Job scanner and rules report nothing for the root and per-app templates."""
-    templates = [ROOT_TEMPLATE, *sorted((ROOT / "domains").glob("*/env.example"))]
+    templates = [ROOT_TEMPLATE, *sorted((ROOT / "apps").glob("*/domain/env.example"))]
     assert len(templates) >= 3
     findings = [f.render() for f in scan_files(templates)]
     assert findings == []
@@ -195,7 +195,7 @@ def test_reference_app_templates_exist(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("app_id", ["cloud", "home"])
 def test_reference_app_template_has_its_per_app_variables(app_id: str) -> None:
-    assert check_app_template(app_id, ROOT / "domains" / app_id / "env.example") == []
+    assert check_app_template(app_id, ROOT / "apps" / f"zogo-{app_id}" / "domain" / "env.example") == []
 
 
 def test_app_template_check_names_variable_and_path(tmp_path: Path) -> None:

@@ -1,4 +1,4 @@
 # The only Cloud module that may import subprocess (conflict K2, R1.4, R30.8).
-domains/cloud/zogo_cloud/providers/local_checkout_git.py
+apps/zogo-cloud/domain/zogo_cloud/providers/local_checkout_git.py
 # Developer self-assessment (outside the Cloud module; runs uv, pnpm, ruff and git; R31.3).
 scripts/cloud_self_assess_lib/tools.py

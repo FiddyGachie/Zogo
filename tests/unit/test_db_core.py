@@ -122,7 +122,15 @@ _FORBIDDEN = (
     re.compile(r"set_config\s*\([^)]*,\s*(false|False|0)\s*\)"),
     re.compile(r"\bSET\s+(SESSION\s+)?zogo\.", re.IGNORECASE),
 )
-_SOURCE_DIRS = ("packages", "services", "workers", "domains", "migrations", "scripts")
+_SOURCE_DIRS = (
+    "packages",
+    "services",
+    "workers",
+    "domains",
+    *(p.relative_to(ROOT).as_posix() for p in sorted((ROOT / "apps").glob("*/domain"))),
+    "migrations",
+    "scripts",
+)
 
 
 def find_session_level_settings(source: str) -> list[str]:

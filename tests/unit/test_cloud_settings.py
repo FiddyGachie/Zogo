@@ -129,7 +129,7 @@ def test_cloud_environment_template_lists_all_settings() -> None:
         "ZOGO_CLOUD_MODEL_PROFILE",
         "ZOGO_CLOUD_AGENT_COST_BUDGET_MICRO_USD",
     }
-    for template in (ROOT / ".env.example", ROOT / "domains/cloud/env.example"):
+    for template in (ROOT / ".env.example", ROOT / "apps/zogo-cloud/domain/env.example"):
         entries = set(re.findall(r"^([A-Z][A-Z0-9_]*)=", template.read_text(), re.MULTILINE))
         assert required <= entries, f"{template}: missing {sorted(required - entries)}"
 
@@ -189,7 +189,7 @@ def test_entry_point_loader_fails_on_invalid_definition() -> None:
         @staticmethod
         def load() -> object:
             def invalid_definition() -> AppDefinition:
-                return AppDefinition({}, {}, ROOT / "domains/cloud/env.example")
+                return AppDefinition({}, {}, ROOT / "apps/zogo-cloud/domain/env.example")
 
             return invalid_definition
 

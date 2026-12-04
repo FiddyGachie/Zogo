@@ -5,10 +5,8 @@
     "services/api/",
     "workers/",
     "migrations/",
-    "domains/cloud/",
-    "domains/home/",
-    "apps/cloud-web/",
-    "apps/home-web/",
+    "apps/zogo-cloud/",
+    "apps/zogo-home/",
     "scripts/",
     ".github/",
     "pyproject.toml",
@@ -19,8 +17,7 @@
     ".kiro/specs/"
   ],
   "allowed": [
-    "domains/{slug}/",
-    "apps/{slug}-web/",
+    "apps/{slug}/",
     "tests/unit/{app_id}/",
     "tests/integration/{app_id}/",
     "tests/contract/{app_id}/",

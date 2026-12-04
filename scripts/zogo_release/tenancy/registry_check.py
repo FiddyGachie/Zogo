@@ -13,7 +13,7 @@ _TENANT_COLUMN = re.compile(r"^\s*tenant_id\s", re.IGNORECASE | re.MULTILINE)
 def tenant_tables_from_status_migration(root: Path) -> set[str]:
     """Qualified ``app_status_desk`` tables whose CREATE TABLE body declares ``tenant_id``."""
     found: set[str] = set()
-    migration = root / "domains/status-desk/migrations/versions/0001_status_desk_schema.py"
+    migration = root / "apps/status-desk/domain/migrations/versions/0001_status_desk_schema.py"
     if not migration.exists():
         return found
     text = migration.read_text(encoding="utf-8")

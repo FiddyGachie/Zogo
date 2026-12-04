@@ -255,7 +255,7 @@ LIVE_TEST_VARIABLES = {
 }
 
 
-@pytest.mark.parametrize("template", [".env.example", "domains/cloud/env.example"])
+@pytest.mark.parametrize("template", [".env.example", "apps/zogo-cloud/domain/env.example"])
 def test_templates_list_new_variables_and_comment_out_live_tests(template: str) -> None:
     text = (ROOT / template).read_text()
     active = set(re.findall(r"^([A-Z][A-Z0-9_]*)=", text, re.MULTILINE))
@@ -277,7 +277,7 @@ def test_templates_list_new_variables_and_comment_out_live_tests(template: str) 
     assert REFS in active
 
 
-@pytest.mark.parametrize("template", [".env.example", "domains/cloud/env.example"])
+@pytest.mark.parametrize("template", [".env.example", "apps/zogo-cloud/domain/env.example"])
 def test_template_values_load_without_error(template: str) -> None:
     text = (ROOT / template).read_text()
     values = dict(re.findall(r"^(ZOGO_CLOUD_[A-Z0-9_]+)=(.*)$", text, re.MULTILINE))

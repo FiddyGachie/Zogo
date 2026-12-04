@@ -125,7 +125,7 @@ def test_cloud_and_home_are_discovered_from_installed_entry_points() -> None:
     for app_id in ("cloud", "home"):
         definition = registry.get_definition(app_id)
         assert definition is not None
-        assert definition.env_template == ROOT / "domains" / app_id / "env.example"
+        assert definition.env_template == ROOT / "apps" / f"zogo-{app_id}" / "domain" / "env.example"
 
 
 @pytest.mark.parametrize(
@@ -133,7 +133,7 @@ def test_cloud_and_home_are_discovered_from_installed_entry_points() -> None:
     [("cloud", "zogo_cloud.app:get_app"), ("home", "zogo_home.manifest:get_app_definition")],
 )
 def test_apps_declare_their_entry_point_in_their_own_pyproject(app_id: str, target: str) -> None:
-    data = tomllib.loads((ROOT / "domains" / app_id / "pyproject.toml").read_text("utf-8"))
+    data = tomllib.loads((ROOT / "apps" / f"zogo-{app_id}" / "domain" / "pyproject.toml").read_text("utf-8"))
     assert data["project"]["entry-points"]["zogo.apps"] == {app_id: target}
 
 

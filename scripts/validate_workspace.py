@@ -315,7 +315,7 @@ def check_agent_runtime_b1(root: Path) -> list[str]:
 
 
 def check_agent_runtime_b2(root: Path) -> list[str]:
-    """B2: Forbidden imports from mission-core/policy/evidence/workers/api/domains [R1.3, R19.7]."""
+    """B2: Forbidden imports from mission-core/policy/evidence/workers/api/app domains [R1.3, R19.7]."""
     # These packages must NOT import from strands_adapter or model_gateway.providers.
     forbidden_dirs = (
         "packages/mission-core",
@@ -323,6 +323,7 @@ def check_agent_runtime_b2(root: Path) -> list[str]:
         "packages/evidence",
         "workers",
         "services/api",
+        "apps",
         "domains",
     )
     # Accept both the spec name and the installed package name.
@@ -550,13 +551,13 @@ _B6_ALLOWLISTED_PATHS = (
 
 
 def check_agent_runtime_b6(root: Path) -> list[str]:
-    """B6: No source file under packages/ or domains/ contains
+    """B6: No source file under packages/ or an app domain (apps/*/domain/) contains
     a provider model ID literal [R17.12].
     """
     errors: list[str] = []
     identifiers_from_doc = _load_provider_model_identifiers(root)
 
-    scan_dirs = (root / "packages", root / "domains")
+    scan_dirs = (root / "packages", root / "domains", *sorted((root / "apps").glob("*/domain")))
     for directory in scan_dirs:
         if not directory.is_dir():
             continue
@@ -796,7 +797,7 @@ _HOME_EXPECTED_TOOL_NAMES = frozenset(
     }
 )
 _HOME_TOOL_NAME_PATTERN = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
-_HOME_TOOL_CATALOG = "domains/home/zogo_home/tool_catalog.json"
+_HOME_TOOL_CATALOG = "apps/zogo-home/domain/zogo_home/tool_catalog.json"
 _HOME_ALLOWED_SENSITIVITIES = frozenset({"read", "device_actuation"})
 _HOME_DB_SCHEMA = "app_home"
 _HOME_BANNED_ACTUATION_WORDS = (
@@ -821,7 +822,7 @@ _HOME_TELEPHONE_PATTERN = re.compile(r"(?<![0-9a-fA-F])\d{7,}(?![0-9a-fA-F])")
 
 
 def _home_tree(root: Path) -> Path | None:
-    home = root / "domains" / "home"
+    home = root / "apps" / "zogo-home" / "domain"
     return home if home.is_dir() else None
 
 
@@ -894,7 +895,7 @@ def check_home_h2(root: Path) -> list[str]:
 
 
 def check_home_h3(root: Path) -> list[str]:
-    """H3: forbidden imports inside domains/home/ and the Home frontend (R1.4)."""
+    """H3: forbidden imports inside apps/zogo-home/domain/ and the Home frontend (R1.4)."""
     home = _home_tree(root)
     if home is None:
         return []
@@ -915,18 +916,18 @@ def check_home_h3(root: Path) -> list[str]:
         for module, line in _import_names(tree):
             if any(module == item or module.startswith(item + ".") for item in forbidden):
                 errors.append(f"[H3] {_rel(path, root)}:{line}: forbidden Home import '{module}'")
-    frontend = root / "apps" / "home-web"
+    frontend = root / "apps" / "zogo-home" / "web"
     for path in _text_files(root, (frontend,)):
         if path.suffix not in {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}:
             continue
         text = _read_text(path)
-        if text and re.search(r"""(?:from\s*|require\s*\()\s*["'][^"']*cloud-web""", text):
+        if text and re.search(r"""(?:from\s*|require\s*\()\s*["'][^"']*(?:cloud-web|zogo-cloud)""", text):
             errors.append(f"[H3] {_rel(path, root)}: Home frontend imports the Cloud frontend")
     return errors
 
 
 def check_home_h4(root: Path) -> list[str]:
-    """H4: no ambient clock or randomness under domains/home/ outside clock.py and prng.py."""
+    """H4: no ambient clock or randomness under apps/zogo-home/domain/ outside clock.py and prng.py."""
     home = _home_tree(root)
     if home is None:
         return []
@@ -939,8 +940,8 @@ def check_home_h4(root: Path) -> list[str]:
         "random.seed",
     }
     exempt = {
-        "domains/home/zogo_home/clock.py",
-        "domains/home/zogo_home/prng.py",
+        "apps/zogo-home/domain/zogo_home/clock.py",
+        "apps/zogo-home/domain/zogo_home/prng.py",
     }
     errors: list[str] = []
     for path in _text_files(root, (home,)):
@@ -964,7 +965,7 @@ def check_home_h4(root: Path) -> list[str]:
 
 
 def check_home_h5(root: Path) -> list[str]:
-    """H5: no eval, exec, importlib.import_module or __import__ under domains/home/ (R1.10)."""
+    """H5: no eval, exec, importlib.import_module or __import__ under apps/zogo-home/domain/ (R1.10)."""
     home = _home_tree(root)
     if home is None:
         return []
@@ -1225,7 +1226,7 @@ def check_home_h10(root: Path) -> list[str]:
         "SIMULATED: this household",
     )
     errors: list[str] = []
-    for path in _text_files(root, (root / "docs", root / "apps" / "home-web" / "dist")):
+    for path in _text_files(root, (root / "docs", root / "apps" / "zogo-home" / "web" / "dist")):
         rel = _rel(path, root)
         if rel == "docs/claims/banned-phrases.json":
             continue
@@ -1274,7 +1275,7 @@ def check_home_boundaries(root: Path) -> list[str]:
     return errors
 
 
-LOCAL_CHECKOUT_GIT_MODULE = "domains/cloud/zogo_cloud/providers/local_checkout_git.py"
+LOCAL_CHECKOUT_GIT_MODULE = "apps/zogo-cloud/domain/zogo_cloud/providers/local_checkout_git.py"
 _ALLOWED_GIT_ARGV = (
     ("git", "rev-parse", "HEAD"),
     ("git", "status", "--porcelain=v1", "-z", "--untracked-files=normal"),
@@ -1340,7 +1341,7 @@ def _blank_docstrings(text: str) -> str:
     return "\n".join(lines)
 
 
-_PROVIDERS_DIR = "domains/cloud/zogo_cloud/providers"
+_PROVIDERS_DIR = "apps/zogo-cloud/domain/zogo_cloud/providers"
 LOCAL_PROVIDER_MODULES = ("local_fixture", "local_checkout", "local_checkout_git")
 # The factory is the only outside importer; the three modules may import each other.
 LOCAL_PROVIDER_IMPORTERS = frozenset(
@@ -1350,7 +1351,7 @@ LOCAL_PROVIDER_IMPORTERS = frozenset(
 
 def _absolute_imports(tree: ast.AST, rel: str) -> Iterator[tuple[str, int]]:
     """Dotted names imported by ``tree``, with relative imports resolved against ``rel``."""
-    parts = list(Path(rel).with_suffix("").parts[2:])  # drop ``domains/cloud``
+    parts = list(Path(rel).with_suffix("").parts[3:])  # drop ``apps/zogo-cloud/domain``
     package = parts[:-1]  # the containing package, also for ``__init__.py``
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -1391,7 +1392,7 @@ SELF_ASSESS_SCRIPT = "scripts/cloud_self_assess.py"
 SELF_ASSESS_LIB = "scripts/cloud_self_assess_lib"
 SELF_ASSESS_DOC = "docs/CLOUD-SELF-ASSESSMENT.md"
 # C3: the script and its library run uv, pnpm, ruff and git, so they may import subprocess when
-# the allowlist names them. Everything under domains/cloud stays barred except the git module.
+# the allowlist names them. Everything under apps/zogo-cloud/domain stays barred except the git module.
 _SUBPROCESS_ALLOWED_OUTSIDE_CLOUD = (SELF_ASSESS_SCRIPT, SELF_ASSESS_LIB + "/")
 _SELF_ASSESS_BANNED_PHRASES = ("runs scanners", "built-in scanner", "scanner integration")
 _CHECKOUT_ROOT_VAR = "ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT"
@@ -1456,7 +1457,7 @@ def check_cloud_self_assessment(root: Path) -> list[str]:
             )
 
     name_dirs = tuple(
-        root / part for part in ("domains/cloud", "apps", "packages", "workers", "services/api")
+        root / part for part in ("apps", "packages", "workers", "services/api")
     ) + (root / ".github" / "workflows",)
     for path in _text_files(root, name_dirs):
         text = _read_text(path)
@@ -1504,7 +1505,7 @@ def check_cloud_self_assessment(root: Path) -> list[str]:
 
 def check_cloud_boundaries(root: Path) -> list[str]:
     """Enforce Cloud/core import, provider, and documentation boundaries."""
-    cloud_dir = root / "domains" / "cloud"
+    cloud_dir = root / "apps" / "zogo-cloud" / "domain"
     if not cloud_dir.exists():
         return []
 
@@ -1591,19 +1592,19 @@ def check_cloud_boundaries(root: Path) -> list[str]:
                     "'importlib.import_module'"
                 )
 
-    frontend = root / "apps" / "cloud-web"
+    frontend = root / "apps" / "zogo-cloud" / "web"
     for path in _text_files(root, (frontend,)):
         if path.suffix not in {".ts", ".tsx", ".js", ".jsx"}:
             continue
         text = _read_text(path)
-        if text and re.search(r"""(?:from\s*|require\s*\()\s*["']apps/home-web(?:/|["'])""", text):
+        if text and re.search(r"""(?:from\s*|require\s*\()\s*["']apps/zogo-home/web(?:/|["'])""", text):
             errors.append(f"{_rel(path, root)}: Cloud frontend imports Home frontend")
 
     allowed_method_files = {
-        "domains/cloud/zogo_cloud/providers/github_issue_writer.py",
-        "domains/cloud/zogo_cloud/providers/local_fixture.py",
+        "apps/zogo-cloud/domain/zogo_cloud/providers/github_issue_writer.py",
+        "apps/zogo-cloud/domain/zogo_cloud/providers/local_fixture.py",
         # Calls StorageAdapter.delete (object expiry, R32.10), not an HTTP method.
-        "domains/cloud/zogo_cloud/zip/retention.py",
+        "apps/zogo-cloud/domain/zogo_cloud/zip/retention.py",
     }
     method_pattern = re.compile(
         r"\b(?:POST|PATCH|PUT|DELETE|OPTIONS|TRACE|CONNECT)\b|"
@@ -1675,7 +1676,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         expected = {"zogo.apps": {"cloud": "zogo_cloud.app:get_app"}}
         if entry_points != expected:
             errors.append(
-                "domains/cloud/pyproject.toml: expected exactly the zogo.apps entry "
+                "apps/zogo-cloud/domain/pyproject.toml: expected exactly the zogo.apps entry "
                 'cloud = "zogo_cloud.app:get_app"'
             )
 
@@ -1693,7 +1694,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         errors.append("scripts/cloud_fenced_tx_allowlist.txt: missing fenced transaction allowlist")
     fenced_allowlist = _allowlist(root, "cloud_fenced_tx_allowlist.txt")
     for item in fenced_allowlist:
-        if not item.startswith("domains/cloud/zogo_cloud/repositories/") or not item.endswith(
+        if not item.startswith("apps/zogo-cloud/domain/zogo_cloud/repositories/") or not item.endswith(
             ".py"
         ):
             errors.append(f"scripts/cloud_fenced_tx_allowlist.txt: invalid path '{item}'")
@@ -1721,7 +1722,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         "rollback",
         "permission_change",
     )
-    github_adapter = "domains/cloud/zogo_cloud/providers/github.py"
+    github_adapter = "apps/zogo-cloud/domain/zogo_cloud/providers/github.py"
     pull_request_operation_patterns = (
         re.compile(r"/pulls?\b", re.IGNORECASE),
         re.compile(r"(?<![A-Za-z0-9_])pulls(?![A-Za-z0-9_])", re.IGNORECASE),
@@ -1764,7 +1765,7 @@ def check_cloud_boundaries(root: Path) -> list[str]:
     readme = root / "README.md"
     if readme.is_file():
         docs_files.append(readme)
-    bundle = root / "apps" / "cloud-web" / "dist"
+    bundle = root / "apps" / "zogo-cloud" / "web" / "dist"
     docs_files.extend(_text_files(root, (bundle,)))
     for path in docs_files:
         if _rel(path, root) == "docs/claims/banned-phrases.json":
@@ -1925,10 +1926,10 @@ def _live_claim_files(root: Path) -> Iterator[Path]:
     readme = root / "README.md"
     if readme.is_file():
         yield readme
-    cloud_readme = root / "apps" / "cloud-web" / "README.md"
+    cloud_readme = root / "apps" / "zogo-cloud" / "web" / "README.md"
     if cloud_readme.is_file():
         yield cloud_readme
-    for directory in (root / "docs", root / "apps" / "cloud-web" / "src"):
+    for directory in (root / "docs", root / "apps" / "zogo-cloud" / "web" / "src"):
         if not directory.is_dir():
             continue
         for path in sorted(directory.rglob("*")):

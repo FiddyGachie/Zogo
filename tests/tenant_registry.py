@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Final
 
 ROOT: Final = Path(__file__).resolve().parents[1]
-STATUS_DESK_VERSIONS: Final = ROOT / "domains" / "status-desk" / "migrations" / "versions"
+STATUS_DESK_VERSIONS: Final = ROOT / "apps" / "status-desk" / "domain" / "migrations" / "versions"
 TENANT_SCHEMAS: Final = ("platform", "app_cloud", "app_home", "app_status_desk")
 
 _NEGATIVE = "tests/integration/test_tenant_negative_integration.py"

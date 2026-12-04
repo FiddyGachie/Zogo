@@ -53,7 +53,7 @@ vw = _load_validator()
 def _scaffold(tmp_path: Path) -> Path:
     """A minimal Home workspace that satisfies every rule H1-H10."""
     root = tmp_path / "ws"
-    home = root / "domains" / "home" / "zogo_home"
+    home = root / "apps" / "zogo-home" / "domain" / "zogo_home"
     home.mkdir(parents=True)
     (home / "clock.py").write_text(
         "class SystemClock:\n    def now(self):\n        return 0\n", encoding="utf-8"
@@ -63,14 +63,14 @@ def _scaffold(tmp_path: Path) -> Path:
         "from fastapi import APIRouter\n\nrouter = APIRouter()\n", encoding="utf-8"
     )
     (home / "banned_phrases.json").write_text(
-        (REPO / "domains/home/zogo_home/banned_phrases.json").read_text(encoding="utf-8"),
+        (REPO / "apps/zogo-home/domain/zogo_home/banned_phrases.json").read_text(encoding="utf-8"),
         encoding="utf-8",
     )
     shutil.copy(
-        REPO / "domains/home/zogo_home/tool_catalog.json",
+        REPO / "apps/zogo-home/domain/zogo_home/tool_catalog.json",
         home / "tool_catalog.json",
     )
-    (root / "domains" / "home" / "scenarios").mkdir(parents=True, exist_ok=True)
+    (root / "apps" / "zogo-home" / "domain" / "scenarios").mkdir(parents=True, exist_ok=True)
     (root / "scripts").mkdir(parents=True, exist_ok=True)
     (root / "scripts" / "home_core_allowlist.txt").write_text(
         "migrations/versions/home_safety_0001.py\n", encoding="utf-8"
@@ -81,7 +81,7 @@ def _scaffold(tmp_path: Path) -> Path:
     )
     (root / "README.md").write_text("# T\n\nZOGO Home is a demonstration.\n", encoding="utf-8")
     (root / "tests" / "fixtures" / "home").mkdir(parents=True)
-    (root / "apps" / "home-web" / "src").mkdir(parents=True)
+    (root / "apps" / "zogo-home" / "web" / "src").mkdir(parents=True)
     for directory in ("packages/lib", "workers", "services/api"):
         (root / directory).mkdir(parents=True)
     return root
@@ -148,22 +148,22 @@ def test_h2_rejects_non_migration_allowlist_entries(tmp_path: Path) -> None:
 
 def test_h3_fails_on_cloud_import_in_home_domain(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h3_fail.py", "domains/home/zogo_home/bad.py")
+    _place(root, "h3_fail.py", "apps/zogo-home/domain/zogo_home/bad.py")
     errors = vw.check_home_h3(root)
-    assert errors and "[H3]" in errors[0] and "domains/home/zogo_home/bad.py" in errors[0]
+    assert errors and "[H3]" in errors[0] and "apps/zogo-home/domain/zogo_home/bad.py" in errors[0]
 
 
 def test_h3_fails_on_cloud_frontend_import(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h3_frontend_fail.ts", "apps/home-web/src/app.ts")
+    _place(root, "h3_frontend_fail.ts", "apps/zogo-home/web/src/app.ts")
     errors = vw.check_home_h3(root)
-    assert errors and "[H3]" in errors[0] and "apps/home-web/src/app.ts" in errors[0]
+    assert errors and "[H3]" in errors[0] and "apps/zogo-home/web/src/app.ts" in errors[0]
 
 
 def test_h3_passes_with_permitted_imports(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h3_pass.py", "domains/home/zogo_home/service.py")
-    _place(root, "h3_frontend_pass.ts", "apps/home-web/src/app.ts")
+    _place(root, "h3_pass.py", "apps/zogo-home/domain/zogo_home/service.py")
+    _place(root, "h3_frontend_pass.ts", "apps/zogo-home/web/src/app.ts")
     assert vw.check_home_h3(root) == []
 
 
@@ -172,15 +172,15 @@ def test_h3_passes_with_permitted_imports(tmp_path: Path) -> None:
 
 def test_h4_fails_on_ambient_clock_call(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h4_fail.py", "domains/home/zogo_home/service.py")
+    _place(root, "h4_fail.py", "apps/zogo-home/domain/zogo_home/service.py")
     errors = vw.check_home_h4(root)
-    assert errors and "[H4]" in errors[0] and "domains/home/zogo_home/service.py" in errors[0]
+    assert errors and "[H4]" in errors[0] and "apps/zogo-home/domain/zogo_home/service.py" in errors[0]
     assert "time.time" in errors[0]
 
 
 def test_h4_passes_with_injected_clock(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h4_pass.py", "domains/home/zogo_home/service.py")
+    _place(root, "h4_pass.py", "apps/zogo-home/domain/zogo_home/service.py")
     assert vw.check_home_h4(root) == []
 
 
@@ -189,15 +189,15 @@ def test_h4_passes_with_injected_clock(tmp_path: Path) -> None:
 
 def test_h5_fails_on_eval(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h5_fail.py", "domains/home/zogo_home/service.py")
+    _place(root, "h5_fail.py", "apps/zogo-home/domain/zogo_home/service.py")
     errors = vw.check_home_h5(root)
-    assert errors and "[H5]" in errors[0] and "domains/home/zogo_home/service.py" in errors[0]
+    assert errors and "[H5]" in errors[0] and "apps/zogo-home/domain/zogo_home/service.py" in errors[0]
     assert "eval" in errors[0]
 
 
 def test_h5_passes_without_dynamic_calls(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h5_pass.py", "domains/home/zogo_home/service.py")
+    _place(root, "h5_pass.py", "apps/zogo-home/domain/zogo_home/service.py")
     assert vw.check_home_h5(root) == []
 
 
@@ -206,7 +206,7 @@ def test_h5_passes_without_dynamic_calls(tmp_path: Path) -> None:
 
 def test_h6_fails_on_forbidden_tool_sensitivity(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h6_fail.json", "domains/home/zogo_home/tool_catalog.json")
+    _place(root, "h6_fail.json", "apps/zogo-home/domain/zogo_home/tool_catalog.json")
     errors = vw.check_home_h6(root)
     assert errors
     assert any("forbidden Sensitivity 'write'" in error for error in errors)
@@ -216,13 +216,13 @@ def test_h6_fails_on_forbidden_tool_sensitivity(tmp_path: Path) -> None:
 
 def test_h6_passes_on_catalog(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h6_pass.json", "domains/home/zogo_home/tool_catalog.json")
+    _place(root, "h6_pass.json", "apps/zogo-home/domain/zogo_home/tool_catalog.json")
     assert vw.check_home_h6(root) == []
 
 
 def test_h6_fails_on_invalid_tool_name(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    catalog = root / "domains/home/zogo_home/tool_catalog.json"
+    catalog = root / "apps/zogo-home/domain/zogo_home/tool_catalog.json"
     catalog.write_text(
         '{"catalog_version": 1, "tools": [{"name": "home tool!", "sensitivity": "read",'
         ' "idempotent_safe": true, "approval_mandatory": false, "db_writing": false,'
@@ -238,21 +238,21 @@ def test_h6_fails_on_invalid_tool_name(tmp_path: Path) -> None:
 
 def test_h7_fails_on_route_database_import(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h7_fail.py", "domains/home/zogo_home/routes.py")
+    _place(root, "h7_fail.py", "apps/zogo-home/domain/zogo_home/routes.py")
     errors = vw.check_home_h7(root)
-    assert errors and "[H7]" in errors[0] and "domains/home/zogo_home/routes.py" in errors[0]
+    assert errors and "[H7]" in errors[0] and "apps/zogo-home/domain/zogo_home/routes.py" in errors[0]
 
 
 def test_h7_fails_on_route_module_database_import(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h7_fail.py", "domains/home/zogo_home/routes/readings.py")
+    _place(root, "h7_fail.py", "apps/zogo-home/domain/zogo_home/routes/readings.py")
     errors = vw.check_home_h7(root)
-    assert errors and "domains/home/zogo_home/routes/readings.py" in errors[0]
+    assert errors and "apps/zogo-home/domain/zogo_home/routes/readings.py" in errors[0]
 
 
 def test_h7_passes_with_clean_routes(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h7_pass.py", "domains/home/zogo_home/routes.py")
+    _place(root, "h7_pass.py", "apps/zogo-home/domain/zogo_home/routes.py")
     assert vw.check_home_h7(root) == []
 
 
@@ -261,7 +261,7 @@ def test_h7_passes_with_clean_routes(tmp_path: Path) -> None:
 
 def test_h8_fails_on_extra_actuation_tool(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h8_fail.json", "domains/home/zogo_home/tool_catalog.json")
+    _place(root, "h8_fail.json", "apps/zogo-home/domain/zogo_home/tool_catalog.json")
     errors = vw.check_home_h8(root)
     assert any("unexpected Home Tool 'home_valve_reopen'" in error for error in errors)
     assert any("forbidden action" in error for error in errors)
@@ -269,7 +269,7 @@ def test_h8_fails_on_extra_actuation_tool(tmp_path: Path) -> None:
 
 def test_h8_fails_on_missing_tool(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    catalog = root / "domains/home/zogo_home/tool_catalog.json"
+    catalog = root / "apps/zogo-home/domain/zogo_home/tool_catalog.json"
     data = json.loads(catalog.read_text(encoding="utf-8"))
     data["tools"] = [t for t in data["tools"] if t["name"] != "home_valve_close"]
     catalog.write_text(json.dumps(data), encoding="utf-8")
@@ -279,7 +279,7 @@ def test_h8_fails_on_missing_tool(tmp_path: Path) -> None:
 
 def test_h8_fails_on_actuation_route(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    (root / "domains/home/zogo_home/routes.py").write_text(
+    (root / "apps/zogo-home/domain/zogo_home/routes.py").write_text(
         "from fastapi import APIRouter\n\nrouter = APIRouter()\n\n\n"
         '@router.post("/home/valve/reopen")\nasync def reopen_valve():\n    return {}\n',
         encoding="utf-8",
@@ -290,7 +290,7 @@ def test_h8_fails_on_actuation_route(tmp_path: Path) -> None:
 
 def test_h8_passes_on_catalog(tmp_path: Path) -> None:
     root = _scaffold(tmp_path)
-    _place(root, "h8_pass.json", "domains/home/zogo_home/tool_catalog.json")
+    _place(root, "h8_pass.json", "apps/zogo-home/domain/zogo_home/tool_catalog.json")
     assert vw.check_home_h8(root) == []
 
 

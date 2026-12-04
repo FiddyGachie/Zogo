@@ -20,7 +20,7 @@ modules:
 # verifier all exist.
 required_permissions:
   - {{app_id}}.items.read
-# Example: the six permissions ZOGO Home declares (domains/home/manifest.yaml). Five read
+# Example: the six permissions ZOGO Home declares (apps/zogo-home/domain/manifest.yaml). Five read
 # permissions, plus one for the only write-capable tool, which always requires approval.
 #
 #   required_permissions:

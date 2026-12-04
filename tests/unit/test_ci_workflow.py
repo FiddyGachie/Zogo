@@ -49,7 +49,7 @@ def test_quality_job_runs_accessibility_and_frontend_isolation_checks() -> None:
 
     assert "playwright install --with-deps chromium" in commands
     assert "pnpm test:e2e" in commands
-    assert "pnpm check:isolation -- cloud-web home-web" in commands
+    assert "pnpm check:isolation -- zogo-cloud zogo-home" in commands
 
 
 def test_precommit_uses_the_shared_secret_scanner() -> None:

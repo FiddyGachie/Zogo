@@ -16,11 +16,11 @@ def main() -> int:
         ("cloud", ROOT / "docs/deployment/env/cloud.api.env.template"),
         ("home", ROOT / "docs/deployment/env/home.api.env.template"),
         ("status_desk", ROOT / "docs/deployment/env/status_desk.api.env.template"),
-        ("cloud", ROOT / "apps/cloud-web/.env.example"),
-        ("home", ROOT / "apps/home-web/.env.example"),
-        ("status_desk", ROOT / "apps/status-desk-web/.env.example"),
+        ("cloud", ROOT / "apps/zogo-cloud/web/.env.example"),
+        ("home", ROOT / "apps/zogo-home/web/.env.example"),
+        ("status_desk", ROOT / "apps/status-desk/web/.env.example"),
     ]
-    if not (ROOT / "apps/cloud-web/.env.example").exists():
+    if not (ROOT / "apps/zogo-cloud/web/.env.example").exists():
         return 0
 
     for app, path in templates:

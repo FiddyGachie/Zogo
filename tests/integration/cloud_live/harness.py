@@ -33,7 +33,7 @@ ENV_PREFIX: Final = "ZOGO_CLOUD_LIVE_TEST_"
 ATTEST_VARIABLE: Final = f"{ENV_PREFIX}ATTEST_READ_ONLY"
 GITLAB_COM_LABEL: Final = "gitlab-com"
 SCHEMA_VERSION: Final = 1
-PROVIDERS_RELATIVE_DIR: Final = "domains/cloud/zogo_cloud/providers"
+PROVIDERS_RELATIVE_DIR: Final = "apps/zogo-cloud/domain/zogo_cloud/providers"
 EVIDENCE_RELATIVE_DIR: Final = "docs/evidence"
 
 _CREDENTIAL_REF = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")

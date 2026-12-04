@@ -290,9 +290,9 @@ def _vw() -> ModuleType:
 
 
 def _cloud_ws(root: Path, allowlist: str) -> Path:
-    cloud = root / "domains" / "cloud" / "zogo_cloud"
+    cloud = root / "apps" / "zogo-cloud" / "domain" / "zogo_cloud"
     (cloud / "providers").mkdir(parents=True)
-    (root / "domains/cloud/pyproject.toml").write_text(
+    (root / "apps/zogo-cloud/domain/pyproject.toml").write_text(
         '[project]\nname = "zogo-cloud"\n'
         '[project.entry-points."zogo.apps"]\n'
         'cloud = "zogo_cloud.app:get_app"\n',
@@ -314,13 +314,13 @@ _GIT_MODULE = (
     "B = ('git', 'status', '--porcelain=v1', '-z', '--untracked-files=normal')\n"
     "def run(a):\n    return subprocess.Popen(list(a), shell=False)\n"
 )
-_ALLOW = "domains/cloud/zogo_cloud/providers/local_checkout_git.py\n"
+_ALLOW = "apps/zogo-cloud/domain/zogo_cloud/providers/local_checkout_git.py\n"
 
 
 def test_only_local_checkout_git_may_import_subprocess(tmp_path: Path) -> None:
     vw = _vw()
     root = _cloud_ws(tmp_path, _ALLOW)
-    providers = root / "domains/cloud/zogo_cloud/providers"
+    providers = root / "apps/zogo-cloud/domain/zogo_cloud/providers"
     (providers / "local_checkout_git.py").write_text(_GIT_MODULE, encoding="utf-8")
     assert vw.check_cloud_boundaries(root) == []
     (providers / "other.py").write_text("import subprocess\n", encoding="utf-8")
@@ -335,8 +335,8 @@ def test_subprocess_is_rejected_when_allowlist_is_empty_or_names_another_file(
     tmp_path: Path,
 ) -> None:
     vw = _vw()
-    root = _cloud_ws(tmp_path, "domains/cloud/zogo_cloud/providers/other.py\n")
-    providers = root / "domains/cloud/zogo_cloud/providers"
+    root = _cloud_ws(tmp_path, "apps/zogo-cloud/domain/zogo_cloud/providers/other.py\n")
+    providers = root / "apps/zogo-cloud/domain/zogo_cloud/providers"
     (providers / "local_checkout_git.py").write_text(_GIT_MODULE, encoding="utf-8")
     errors = vw.check_cloud_boundaries(root)
     assert any("cloud_subprocess_allowlist.txt: invalid path" in e for e in errors)
@@ -354,7 +354,7 @@ def test_subprocess_is_rejected_when_allowlist_is_empty_or_names_another_file(
 def test_git_module_rejects_other_argv_and_shell(tmp_path: Path, extra: str) -> None:
     vw = _vw()
     root = _cloud_ws(tmp_path, _ALLOW)
-    providers = root / "domains/cloud/zogo_cloud/providers"
+    providers = root / "apps/zogo-cloud/domain/zogo_cloud/providers"
     (providers / "local_checkout_git.py").write_text(_GIT_MODULE + extra, encoding="utf-8")
     assert any("[C14]" in e for e in vw.check_cloud_boundaries(root))
 

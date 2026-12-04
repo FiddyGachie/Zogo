@@ -121,7 +121,7 @@ def test_status_desk_sync_applies_when_role_exists_and_skips_otherwise() -> None
     ("ini", "argv"),
     [
         ("alembic.ini", ["upgrade", "head"]),
-        ("domains/status-desk/alembic.ini", ["upgrade", "head"]),
+        ("apps/status-desk/domain/alembic.ini", ["upgrade", "head"]),
     ],
 )
 def test_offline_sql_emits_no_password(ini: str, argv: list[str]) -> None:

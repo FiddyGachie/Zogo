@@ -35,7 +35,7 @@ REGISTRATION_FAILED = "{{app_id}}_registration_failed"
 def build_agent_definitions() -> tuple[AgentDefinition, ...]:
     """Agents are optional. Prefer deterministic tasks; add an agent only where interpretation
     is genuinely needed, with a tool allowlist, timeout and budgets (see
-    ``domains/home/zogo_home/agent.py``). Empty means no agent is registered.
+    ``apps/zogo-home/domain/zogo_home/agent.py``). Empty means no agent is registered.
     """
     return ()
 

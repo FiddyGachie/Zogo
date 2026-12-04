@@ -29,20 +29,20 @@ from scripts.zogo_release.imports.rules import (  # noqa: E402
 from scripts.zogo_release.imports.tsscan import extract_specifiers, resolve_relative  # noqa: E402
 from scripts.zogo_release.jsonio import MalformedInput, write_json  # noqa: E402
 
-PY_ROOTS = ("packages", "services/api", "workers", "domains")
+PY_ROOTS = ("packages", "services/api", "workers", "apps", "domains")
 
 
 def _app_package_names(repo: Path) -> dict[str, str] | None:
     names: dict[str, str] = {}
     apps = repo / "apps"
-    for package in sorted(apps.glob("*/package.json")) if apps.is_dir() else []:
+    for package in sorted(apps.glob("*/web/package.json")) if apps.is_dir() else []:
         try:
             data = json.loads(package.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             return None
         name = data.get("name") if isinstance(data, dict) else None
         if isinstance(name, str):
-            names[package.parent.name] = name
+            names[package.parent.parent.name] = name
     return names
 
 
@@ -71,7 +71,7 @@ def run(repo: Path, rule_file: Path) -> tuple[Exit, list[Violation], dict[str, l
 
     app_names = _app_package_names(repo)
     if app_names is None:
-        raise MalformedInput("apps/*/package.json is not valid JSON")
+        raise MalformedInput("apps/*/web/package.json is not valid JSON")
     ts_files = [
         *iter_files(repo / "packages", (".ts", ".tsx")),
         *iter_files(repo / "apps", (".ts", ".tsx")),

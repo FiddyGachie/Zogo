@@ -9,7 +9,7 @@ from types import ModuleType
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PROVIDERS = "domains/cloud/zogo_cloud/providers"
+PROVIDERS = "apps/zogo-cloud/domain/zogo_cloud/providers"
 GIT_MODULE = (
     "import subprocess\n"
     "A = ('git', 'rev-parse', 'HEAD')\n"
@@ -74,9 +74,9 @@ def test_c12_fails_when_script_imports_cloud(tmp_path: Path, source: str) -> Non
 @pytest.mark.parametrize(
     ("rel", "text"),
     [
-        ("apps/cloud-web/package.json", '{"scripts": {"x": "pnpm cloud:self-assess"}}'),
+        ("apps/zogo-cloud/web/package.json", '{"scripts": {"x": "pnpm cloud:self-assess"}}'),
         (".github/workflows/ci.yml", "run: uv run python scripts/cloud_self_assess.py\n"),
-        ("domains/cloud/zogo_cloud/a.py", "# cloud_self_assess\n"),
+        ("apps/zogo-cloud/domain/zogo_cloud/a.py", "# cloud_self_assess\n"),
         ("services/api/a.py", "NAME = 'cloud_self_assess'\n"),
         ("workers/a.py", "x = 'cloud:self-assess'\n"),
         ("packages/p/a.py", "# cloud_self_assess\n"),
@@ -126,7 +126,7 @@ def test_c13_fails_for_deployment_table_row_and_passes_for_prose(tmp_path: Path)
 def _cloud_workspace(root: Path) -> Path:
     _write(
         root,
-        "domains/cloud/pyproject.toml",
+        "apps/zogo-cloud/domain/pyproject.toml",
         '[project]\nname = "zogo-cloud"\n[project.entry-points."zogo.apps"]\n'
         'cloud = "zogo_cloud.app:get_app"\n',
     )
@@ -142,7 +142,7 @@ def test_c13_factory_only_import_rule(tmp_path: Path) -> None:
     root = _cloud_workspace(tmp_path)
     _write(root, f"{PROVIDERS}/factory.py", "from . import local_checkout, local_fixture\n")
     assert vw.check_cloud_boundaries(root) == []
-    _write(root, "domains/cloud/zogo_cloud/service.py", "from .providers import local_checkout\n")
+    _write(root, "apps/zogo-cloud/domain/zogo_cloud/service.py", "from .providers import local_checkout\n")
     errors = vw.check_cloud_boundaries(root)
     assert any("[C13]" in e and "service.py" in e for e in errors), errors
 

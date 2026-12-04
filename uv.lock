@@ -2737,7 +2737,7 @@ dev = [{ name = "httpx", specifier = ">=0.28.1" }]
 [[package]]
 name = "zogo-cloud"
 version = "0.0.0"
-source = { editable = "domains/cloud" }
+source = { editable = "apps/zogo-cloud/domain" }
 dependencies = [
     { name = "zogo-observability" },
     { name = "zogo-platform-core" },
@@ -2757,7 +2757,7 @@ source = { editable = "packages/evidence" }
 [[package]]
 name = "zogo-home"
 version = "0.0.0"
-source = { editable = "domains/home" }
+source = { editable = "apps/zogo-home/domain" }
 dependencies = [
     { name = "zogo-agent-runtime" },
     { name = "zogo-api" },
@@ -2884,7 +2884,7 @@ source = { editable = "packages/policy" }
 [[package]]
 name = "zogo-status-desk"
 version = "0.0.0"
-source = { editable = "domains/status-desk" }
+source = { editable = "apps/status-desk/domain" }
 dependencies = [
     { name = "zogo-agent-runtime" },
     { name = "zogo-mission-core" },

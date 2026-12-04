@@ -243,7 +243,7 @@ def test_home_entities_cross_tenant_negative() -> None:
 def test_status_desk_cross_tenant_negative() -> None:
     """Status Desk tables force RLS, hide Tenant A from Tenant B, and deny cross-tenant writes.
 
-    Needs both Alembic trees migrated (root, then ``domains/status-desk/alembic.ini``).
+    Needs both Alembic trees migrated (root, then ``apps/status-desk/domain/alembic.ini``).
     Everything runs in one transaction that is rolled back, so no row is left behind.
     """
     variable = "ZOGO_TEST_ADMIN_DATABASE_URL"

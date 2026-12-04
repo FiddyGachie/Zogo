@@ -8,7 +8,7 @@ entry point (R2.2, R15.5, R15.6). Secret values are never printed: findings are 
 Usage::
 
     uv run python scripts/secret_scan.py [PATH ...]    # files or directories; default: whole tree
-    uv run python scripts/secret_scan.py apps/cloud-web/dist apps/home-web/dist   # bundle scan
+    uv run python scripts/secret_scan.py apps/zogo-cloud/web/dist apps/zogo-home/web/dist   # bundle scan
 
 Exit code 0 when there are no findings, 1 when there is at least one, 2 on usage errors.
 """

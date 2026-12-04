@@ -5,7 +5,7 @@ domain registers a ``zogo.purge`` entry point that returns a provider (an ``app_
 a ``retention_env``, ``retention_days()`` and a ``purge(connection, ...)`` callable).
 ZOGO Home registers ``zogo_home.purge:build_purge_provider``. No platform file
 imports a domain package (boundary H1) and no platform file names Home tables
-(boundary H2); the Home SQL lives in ``domains/home``.
+(boundary H2); the Home SQL lives in ``apps/zogo-home/domain``.
 
 Task 24.3 completes the driver: today it reports the configured retention of every
 installed provider and deletes nothing.

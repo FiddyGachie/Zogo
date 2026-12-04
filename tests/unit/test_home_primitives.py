@@ -1,6 +1,6 @@
 """Task 1.5: unit tests for the uncovered Home primitives.
 
-Covers the pieces of `domains/home/zogo_home/` that had no test yet: the App_Manifest YAML
+Covers the pieces of `apps/zogo-home/domain/zogo_home/` that had no test yet: the App_Manifest YAML
 file, the simulator noise derivation, the stable namespace, the Tool catalog declarations,
 the purge provider, the readback verifiers, the incident projection helpers, the capability
 registry, the incident report projection and the deterministic mission planners. Malformed
@@ -58,7 +58,7 @@ from zogo_home.verifiers import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST_PATH = ROOT / "domains" / "home" / "manifest.yaml"
+MANIFEST_PATH = ROOT / "apps" / "zogo-home" / "domain" / "manifest.yaml"
 START = datetime(2025, 1, 1, tzinfo=UTC)
 
 HOME_MODULE_NAMES = {

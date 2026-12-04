@@ -3,7 +3,7 @@
 Usage: ``uv run python scripts/dev.py {setup,migrate,seed,start,check,stop} [options]``
 
 * ``setup``    ``uv sync --all-packages`` then ``pnpm install``. Needs no .env and no database.
-* ``migrate``  ``alembic upgrade head`` (root tree, then each ``domains/*/alembic.ini`` tree).
+* ``migrate``  ``alembic upgrade head`` (root tree, then each ``apps/*/domain/alembic.ini`` tree).
 * ``seed``  the idempotent demo-tenant seed.
 * ``start``    API (uvicorn, 8001), mission worker, Vite for cloud/home/status-desk/portal
                (5173-5176)
@@ -253,23 +253,36 @@ def parse_required_names(template_text: str) -> list[str]:
     return required
 
 
+_MANIFEST_APP_ID: Final = re.compile(r"^app_id:\s*([a-z][a-z0-9_]*)\s*$", re.MULTILINE)
+
+
 def domain_apps(root: Path = ROOT) -> list[str]:
-    """Domain directories that ship an ``env.example`` (the unrendered ``_template`` is skipped)."""
-    domains = root / "domains"
-    if not domains.is_dir():
+    """App folders under ``apps/`` whose ``domain/`` ships an ``env.example`` (``_*`` skipped)."""
+    apps_dir = root / "apps"
+    if not apps_dir.is_dir():
         return []
     return sorted(
         d.name
-        for d in domains.iterdir()
-        if d.is_dir() and not d.name.startswith("_") and (d / "env.example").is_file()
+        for d in apps_dir.iterdir()
+        if d.is_dir() and not d.name.startswith("_") and (d / "domain" / "env.example").is_file()
     )
 
 
+def domain_app_id(app: str, root: Path = ROOT) -> str:
+    """``app_id`` from ``apps/<app>/domain/manifest.yaml``; the folder name with ``_`` otherwise."""
+    manifest = root / "apps" / app / "domain" / "manifest.yaml"
+    if manifest.is_file():
+        match = _MANIFEST_APP_ID.search(manifest.read_text(encoding="utf-8"))
+        if match:
+            return match.group(1)
+    return app.replace("-", "_")
+
+
 def required_names(root: Path = ROOT, apps: Sequence[str] | None = None) -> list[str]:
-    """Base names plus every ``Required`` name in ``domains/<app>/env.example``."""
+    """Base names plus every ``Required`` name in ``apps/<app>/domain/env.example``."""
     names = list(BASE_REQUIRED_NAMES)
     for app in domain_apps(root) if apps is None else apps:
-        template = root / "domains" / app / "env.example"
+        template = root / "apps" / app / "domain" / "env.example"
         if template.is_file():
             names.extend(parse_required_names(template.read_text(encoding="utf-8")))
     return list(dict.fromkeys(names))
@@ -291,7 +304,7 @@ def missing_names_help(missing: Sequence[str]) -> str:
     return (
         "Add these variable NAMES to the repo-root .env: "
         + ", ".join(missing)
-        + ". Templates: .env.example and domains/<app>/env.example. App role URLs follow the "
+        + ". Templates: .env.example and apps/<app>/domain/env.example. App role URLs follow the "
         "pooler convention <role>.<project-ref> as the user name; run "
         "`uv run python scripts/derive_role_urls.py` to print proposed URLs with a <password> "
         "placeholder."
@@ -344,12 +357,13 @@ class Derivation:
 def role_specs(root: Path = ROOT, apps: Sequence[str] | None = None) -> list[RoleSpec]:
     """``zogo_platform`` plus ``zogo_app_<app_id>`` for every discovered domain app.
 
-    The app id is the domain directory name with ``-`` turned into ``_`` (``status-desk`` gives
-    ``zogo_app_status_desk``, ``ZOGO_DATABASE_URL_STATUS_DESK``, ``ZOGO_DB_PASSWORD_STATUS_DESK``).
+    The app id is the manifest ``app_id`` (``apps/status-desk`` gives ``zogo_app_status_desk``,
+    ``ZOGO_DATABASE_URL_STATUS_DESK``, ``ZOGO_DB_PASSWORD_STATUS_DESK``; ``apps/zogo-cloud`` gives
+    ``zogo_app_cloud``). Without a manifest it is the folder name with ``-`` turned into ``_``.
     """
     specs = [RoleSpec(PLATFORM_ROLE, "ZOGO_DATABASE_URL", "ZOGO_DB_PASSWORD_PLATFORM")]
     for app in domain_apps(root) if apps is None else apps:
-        app_id = app.replace("-", "_")
+        app_id = domain_app_id(app, root)
         upper = app_id.upper()
         specs.append(
             RoleSpec(
@@ -1705,16 +1719,16 @@ def migration_steps(
 ) -> list[tuple[str, list[str], str]]:
     """``(name, argv, log file)`` per Alembic tree, root first.
 
-    Each domain that ships ``domains/<app>/alembic.ini`` (for example Status Desk) follows in
-    name order: its tree needs the platform objects the root tree creates. Every step runs with
-    the same environment, so each connects with ``ZOGO_MIGRATION_DATABASE_URL``.
+    Each app whose domain ships ``apps/<app>/domain/alembic.ini`` (for example Status Desk)
+    follows in name order: its tree needs the platform objects the root tree creates. Every step
+    runs with the same environment, so each connects with ``ZOGO_MIGRATION_DATABASE_URL``.
     """
     exe = python or sys.executable
     steps = [("alembic upgrade head", [exe, "-m", "alembic", "upgrade", "head"], "alembic.log")]
-    domains = root / "domains"
-    if domains.is_dir():
-        for ini in sorted(domains.glob("*/alembic.ini")):
-            app = ini.parent.name
+    apps_dir = root / "apps"
+    if apps_dir.is_dir():
+        for ini in sorted(apps_dir.glob("*/domain/alembic.ini")):
+            app = ini.parent.parent.name
             if app.startswith("_"):
                 continue
             relative = ini.relative_to(root).as_posix()

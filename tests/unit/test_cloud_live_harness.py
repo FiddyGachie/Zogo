@@ -295,7 +295,7 @@ def test_evidence_file_names() -> None:
 
 
 def test_adapter_hash_skips_local_fixture_and_ignores_crlf(tmp_path: Path) -> None:
-    providers = tmp_path / "domains/cloud/zogo_cloud/providers"
+    providers = tmp_path / "apps/zogo-cloud/domain/zogo_cloud/providers"
     providers.mkdir(parents=True)
     (providers / "github.py").write_bytes(b"a\r\nb\r\n")
     (providers / "local_fixture.py").write_text("one", encoding="utf-8")

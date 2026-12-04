@@ -1,6 +1,6 @@
 """HTTP routes for {{app_title}}. Mounted by the API under ``/api/v1/{{app_id}}``.
 
-Rules every route follows (see ``domains/cloud/zogo_cloud/routes.py``):
+Rules every route follows (see ``apps/zogo-cloud/domain/zogo_cloud/routes.py``):
 
 * The tenant comes from ``RequestContext`` (``get_request_context``), derived server-side from
   the authenticated identity. A tenant or app id in a request body is rejected by the platform.

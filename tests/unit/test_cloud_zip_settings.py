@@ -239,7 +239,7 @@ def test_errors_and_logs_name_the_variable_and_never_the_value(
         assert variable in error.value.variables
 
 
-@pytest.mark.parametrize("template", [".env.example", "domains/cloud/env.example"])
+@pytest.mark.parametrize("template", [".env.example", "apps/zogo-cloud/domain/env.example"])
 def test_env_templates_list_each_variable_with_comment_and_no_secret(template: str) -> None:
     lines = (ROOT / template).read_text(encoding="utf-8").splitlines()
     for variable in ALL_VARIABLES:
@@ -261,7 +261,7 @@ def test_env_templates_list_each_variable_with_comment_and_no_secret(template: s
     assert values["ZOGO_CLOUD_ANALYSIS_REQUIRE_KERNEL_SANDBOX"] == "true"
 
 
-@pytest.mark.parametrize("template", [".env.example", "domains/cloud/env.example"])
+@pytest.mark.parametrize("template", [".env.example", "apps/zogo-cloud/domain/env.example"])
 def test_env_template_zip_values_load_as_defaults(template: str) -> None:
     lines = (ROOT / template).read_text(encoding="utf-8").splitlines()
     values = {
