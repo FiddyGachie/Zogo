@@ -1,9 +1,17 @@
-# ZOGO portal (`@zogo/portal-web`)
+# ZOGO portal
 
 The project homepage. A static, single-page site that links the apps (Cloud, Home, Status Desk), the
 quick start, the developer guide, the documentation in the GitHub repository and the repository itself.
 It has no sign-in, calls no API and uses no third-party origins (no CDN fonts, analytics or external
 images).
+
+## Folders
+
+| Folder | Contents |
+| --- | --- |
+| [`web/`](web/) | Frontend (`@zogo/portal-web`, React + TypeScript + Vite), deployed on its own. |
+
+Frontend file paths in this README (`src/`, `vite.config.ts`, `amplify.yml`, `.env.example`, `package.json`, `dist/`) are relative to `web/`. Commands run from the repository root.
 
 ## Run
 
@@ -17,7 +25,7 @@ pnpm dev               # whole stack; the portal is started with the others
 ## Build and preview
 
 ```powershell
-pnpm --filter @zogo/portal-web build     # tsc, then vite build into apps/portal-web/dist
+pnpm --filter @zogo/portal-web build     # tsc, then vite build into apps/portal/web/dist
 pnpm --filter @zogo/portal-web preview   # serves dist on 5176 with the strict CSP
 ```
 
@@ -45,7 +53,7 @@ Parsing lives in `src/config.ts`; page copy and link lists live in `src/content.
 
 `amplify.yml` builds with `pnpm --filter @zogo/portal-web build` and publishes `dist`. Set the four
 variables above to the hosted app URLs and the real repository URL at build time. Its `customHeaders`
-mirror `packages/ui/vite/securityHeaders.ts` with `connect-src 'self'` only, because the portal calls
+mirror `skeleton/packages/ui/vite/securityHeaders.ts` with `connect-src 'self'` only, because the portal calls
 no API. Any static host works if it sends the same headers.
 
 ## Assets and branding
@@ -60,6 +68,6 @@ no API. Any static host works if it sends the same headers.
   versions are not generated.
 - Icons are Material Symbols Outlined, self-hosted through `@zogo/ui/styles.css`
   (`material-symbols@0.49.0`). Default `FILL 0, wght 400`; emphasis `FILL 1, wght 500`.
-- Theme: shared tokens from `packages/ui/src/tokens.css` plus `src/portal.css`. Layout breakpoints are
+- Theme: shared tokens from `skeleton/packages/ui/src/tokens.css` plus `src/portal.css`. Layout breakpoints are
   at least 1280 px, 768 to 1279 px and below 768 px (menu toggle). `prefers-reduced-motion` and
   `prefers-contrast` are honoured.

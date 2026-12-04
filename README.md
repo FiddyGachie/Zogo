@@ -11,25 +11,43 @@ ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certifie
 
 ## Repository layout: one skeleton, two applications
 
-ZOGO is a skeleton with two separate applications built on it. Each application has its own frontend folder and its own backend domain folder, and neither one edits the skeleton.
+ZOGO is a skeleton with two separate applications built on it. Each application lives in its own folder under `apps/`, with its own frontend (`web/`) and backend domain (`domain/`), and neither one edits the skeleton.
 
-| Part | Folders | What it holds |
-| --- | --- | --- |
-| Skeleton (shared core) | `packages/`, `services/api/`, `workers/mission-worker/`, `migrations/` | Platform, mission engine, agent runtime, model gateway, policy, evidence, observability, contracts and the shared UI shell |
-| Skeleton template | `domains/_template/`, `scripts/new_app.py` | The starting point for a new application |
-| Application 1: ZOGO Cloud | `apps/cloud-web/` (frontend), `domains/cloud/` (backend domain) | Security observability for code repositories |
-| Application 2: ZOGO Home | `apps/home-web/` (frontend), `domains/home/` (backend domain) | Simulated household hazard investigation |
-| Extra proof of reuse | `apps/status-desk-web/`, `domains/status-desk/` | A small third app added without editing the skeleton |
-| Portal | `apps/portal-web/` | Static homepage linking the apps and docs |
+```text
+apps/
+  zogo-cloud/      Application 1: ZOGO Cloud   (README.md, web/, domain/)
+  zogo-home/       Application 2: ZOGO Home    (README.md, web/, domain/)
+  status-desk/     Third app, proof of reuse   (README.md, web/, domain/)
+  portal/          Static homepage             (README.md, web/)
+skeleton/
+  packages/        Python and TypeScript packages shared by every app
+  api/             FastAPI HTTP application
+  worker/          Mission worker
+  migrations/      Root Alembic tree
+  template/        Scaffold used by scripts/new_app.py
+scripts/  tests/  docs/  config/  .kiro/  .github/
+```
+
+[skeleton/README.md](skeleton/README.md) describes the shared core. Each app README is linked in the table under [Applications](#applications).
+
+| Part                      | Folders                                                                           | What it holds                                                                                                              |
+| ------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Skeleton (shared core)    | `skeleton/packages/`, `skeleton/api/`, `skeleton/worker/`, `skeleton/migrations/` | Platform, mission engine, agent runtime, model gateway, policy, evidence, observability, contracts and the shared UI shell |
+| Skeleton template         | `skeleton/template/`, `scripts/new_app.py`                                        | The starting point for a new application                                                                                   |
+| Application 1: ZOGO Cloud | `apps/zogo-cloud/web/` (frontend), `apps/zogo-cloud/domain/` (backend domain)     | Security observability for code repositories                                                                               |
+| Application 2: ZOGO Home  | `apps/zogo-home/web/` (frontend), `apps/zogo-home/domain/` (backend domain)       | Simulated household hazard investigation                                                                                   |
+| Extra proof of reuse      | `apps/status-desk/web/`, `apps/status-desk/domain/`                               | A small third app added without editing the skeleton                                                                       |
+| Portal                    | `apps/portal/web/`                                                                | Static homepage linking the apps and docs                                                                                  |
 
 Boundary checks in `scripts/validate_workspace.py` fail the build if skeleton code imports application code.
+
 ## Applications
 
-| Application                     | Port | Purpose                                                                                                                                 | README                                                           |
-| ------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| ZOGO Cloud (`cloud-web`)        | 5173 | Software/infrastructure reliability, security posture investigation, attack-path risk analysis and controlled recovery.                 | [apps/cloud-web/README.md](apps/cloud-web/README.md)             |
-| ZOGO Home (`home-web`)          | 5174 | Household hazard detection, investigation and containment workflows, verified with simulated devices first and real integrations later. | [apps/home-web/README.md](apps/home-web/README.md)               |
-| Status Desk (`status-desk-web`) | 5175 | Third application built on the shared core without modifying it.                                                                        | [apps/status-desk-web/README.md](apps/status-desk-web/README.md) |
+| Application                     | Port | Purpose                                                                                                                                 | README                                                   |
+| ------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| ZOGO Cloud (`cloud-web`)        | 5173 | Software/infrastructure reliability, security posture investigation, attack-path risk analysis and controlled recovery.                 | [apps/zogo-cloud/README.md](apps/zogo-cloud/README.md)   |
+| ZOGO Home (`home-web`)          | 5174 | Household hazard detection, investigation and containment workflows, verified with simulated devices first and real integrations later. | [apps/zogo-home/README.md](apps/zogo-home/README.md)     |
+| Status Desk (`status-desk-web`) | 5175 | Third application built on the shared core without modifying it.                                                                        | [apps/status-desk/README.md](apps/status-desk/README.md) |
 
 All three use the API on port 8001 and keep separate data boundaries.
 
@@ -39,7 +57,7 @@ Cloud, Home and Status Desk are domains on one reusable core. To add another wit
 core, scaffold a domain package:
 
 ```text
-uv run python scripts/new_app.py --app-id my_app --title "My App" --out domains/my_app
+uv run python scripts/new_app.py --app-id my_app --title "My App" --out apps/my-app/domain
 ```
 
 The command prints `SCAFFOLD_OK` and generates a manifest, settings, models, an in-memory
@@ -204,7 +222,7 @@ production never derive: the API and worker need explicit URLs there.
 placeholder, for setups that must write the URLs out.
 
 `pnpm dev:migrate` runs `alembic upgrade head` (root tree) and then
-`alembic -c domains/status-desk/alembic.ini upgrade head`. The Status Desk tree creates the role
+`alembic -c apps/status-desk/domain/alembic.ini upgrade head`. The Status Desk tree creates the role
 `zogo_app_status_desk` and schema `app_status_desk`. Both trees connect with
 `ZOGO_MIGRATION_DATABASE_URL` only, never with an app URL. Run the root tree first: the Status
 Desk revision stops with a clear message if `platform.current_tenant()` is missing.

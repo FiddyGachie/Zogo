@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["domains/cloud/**/*", "apps/cloud-web/**/*"]
+fileMatchPattern: ["apps/zogo-cloud/**/*"]
 ---
 # ZOGO Cloud Security Intelligence
 

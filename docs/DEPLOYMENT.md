@@ -45,7 +45,7 @@ cloud = "zogo_cloud.app:get_app"
 
 The entry point must resolve to an explicitly constructed definition; the registry does not
 import module names from manifests or requests. Each app ships its own `env.example` in
-`domains/<app-id>/`. Per-app database and storage settings use
+`apps/<app-id>/domain/`. Per-app database and storage settings use
 `ZOGO_DATABASE_URL_{APP_ID_UPPER}`, `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}` and
 `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}`. Storage credentials must be scoped to that app's object
 prefix; do not share account-wide write credentials between Cloud and Home.
@@ -62,7 +62,7 @@ connect to or actuate a real valve. Reading retention is controlled by
 `ZOGO_HOME_READING_RETENTION_DAYS`; run `uv run python -m zogo.scripts.home_purge` only against
 the disposable/test database or an environment with an approved data-retention policy.
 
-The `services/api/app_modules.py` Composition_Root is transitional. Neither reference app uses
+The `skeleton/api/app_modules.py` Composition_Root is transitional. Neither reference app uses
 it after entry-point registration; it remains only for applications that have not migrated to
 `zogo.apps`.
 
@@ -72,7 +72,7 @@ not accept tenant context from a queue or message payload.
 ## ZOGO Cloud deployment
 
 Cloud is discovered through the `zogo.apps` entry point `cloud = zogo_cloud.app:get_app`.
-The `services/api/app_modules.py` Composition_Root is not edited by Cloud. Use
+The `skeleton/api/app_modules.py` Composition_Root is not edited by Cloud. Use
 `ZOGO_DATABASE_URL_CLOUD`, `ZOGO_STORAGE_ACCESS_KEY_CLOUD` and
 `ZOGO_STORAGE_SECRET_KEY_CLOUD` for app-scoped resources.
 
@@ -232,7 +232,7 @@ bearer tokens against the issuer's keys and has no local test-token path. Requir
 
 | Process       | Variable names                                                                                                                                                                                                                                                                                                                       |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| API           | `ZOGO_ENV`, `ZOGO_AUTH_MODE`, `ZOGO_OIDC_ISSUER`, `ZOGO_OIDC_AUDIENCE`, `ZOGO_OIDC_JWKS_URL`, `ZOGO_DATABASE_URL` (platform role), `ZOGO_DATABASE_URL_CLOUD`, `ZOGO_DATABASE_URL_HOME`, storage endpoint, bucket and per-app storage keys from `domains/<app>/env.example`, model profile and provider key names from `.env.example` |
+| API           | `ZOGO_ENV`, `ZOGO_AUTH_MODE`, `ZOGO_OIDC_ISSUER`, `ZOGO_OIDC_AUDIENCE`, `ZOGO_OIDC_JWKS_URL`, `ZOGO_DATABASE_URL` (platform role), `ZOGO_DATABASE_URL_CLOUD`, `ZOGO_DATABASE_URL_HOME`, storage endpoint, bucket and per-app storage keys from `apps/<app>/domain/env.example`, model profile and provider key names from `.env.example` |
 | Worker        | The same database, storage and model names as the API. It serves no HTTP and needs no OIDC variables.                                                                                                                                                                                                                                |
 | Migration job | `ZOGO_ENV`, `ZOGO_MIGRATION_DATABASE_URL` only. Run `alembic upgrade head` once per release, before the API and worker start.                                                                                                                                                                                                        |
 
@@ -254,8 +254,8 @@ before choosing it; see `docs/hosting-matrix.md`.
 
 ```text
 pnpm install --frozen-lockfile
-pnpm --filter @zogo/cloud-web build     # output: apps/cloud-web/dist
-pnpm --filter @zogo/home-web build      # output: apps/home-web/dist
+pnpm --filter @zogo/cloud-web build     # output: apps/zogo-cloud/web/dist
+pnpm --filter @zogo/home-web build      # output: apps/zogo-home/web/dist
 ```
 
 `pnpm build` at the repository root builds every workspace package. Build one app per deployment
@@ -263,7 +263,7 @@ with its own `VITE_*` values from `apps/<app>/.env.example`. `VITE_*` values are
 the API base URL and the app ID, never a credential. Do not set `VITE_ZOGO_AUTH_MODE=local-test`
 in a hosted build.
 
-`vite build` refuses `local-test` (and `local_test`) through the `guardAuthMode` plugin in `packages/ui/vite`,
+`vite build` refuses `local-test` (and `local_test`) through the `guardAuthMode` plugin in `skeleton/packages/ui/vite`,
 and each `apps/<app>/amplify.yml` preBuild step fails unless `VITE_ZOGO_AUTH_MODE=oidc`. For a deliberate
 local or CI build only, set `VITE_ZOGO_ALLOW_LOCAL_TEST_BUILD=1`. Dev servers and E2E are not affected.
 

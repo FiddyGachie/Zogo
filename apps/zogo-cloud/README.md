@@ -1,6 +1,15 @@
-# ZOGO Cloud web app (`@zogo/cloud-web`)
+# ZOGO Cloud
 
 ZOGO Cloud is the browser front end for reviewing software security posture from scan files that have already been imported into a workspace. It lists connected repositories, findings with their evidence, a ranked risk report with factor breakdowns, forecast scenarios, missions and remediation approvals.
+
+## Folders
+
+| Folder | Contents |
+| --- | --- |
+| [`web/`](web/) | Frontend (`@zogo/cloud-web`, React + TypeScript + Vite), deployed on its own. |
+| [`domain/`](domain/) | Backend domain package (`zogo_cloud`): manifest, settings, routes, tools, mission types, verifiers and policies. The API and worker in `skeleton/` load it through its `zogo.apps` entry point. |
+
+Frontend file paths in this README (`src/`, `vite.config.ts`, `amplify.yml`, `.env.example`, `package.json`, `dist/`) are relative to `web/`. Commands run from the repository root.
 
 ## Scope (read this first)
 
@@ -50,9 +59,9 @@ Icons used outside the nav: `upload_file` (Import scan file link), `arrow_forwar
 
 ## UI system
 
-The app uses the shared `@zogo/ui` shell (`packages/ui`). The full description is in [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md).
+The app uses the shared `@zogo/ui` shell (`skeleton/packages/ui`). The full description is in [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md).
 
-- **Glass tokens** in `packages/ui/src/tokens.css`: translucent glass cards, blur, shadows and fluid type. Cloud's accent is `#1d4ed8` via `[data-app]`. Fallbacks exist for no `backdrop-filter`, reduced transparency, more contrast and reduced motion.
+- **Glass tokens** in `skeleton/packages/ui/src/tokens.css`: translucent glass cards, blur, shadows and fluid type. Cloud's accent is `#1d4ed8` via `[data-app]`. Fallbacks exist for no `backdrop-filter`, reduced transparency, more contrast and reduced motion.
 - **12-column bento grid** (`BentoGrid` and `BentoCell`). Spans respond to the grid's own width (container queries): single column below 36 rem, `md` span from 36 rem to under 62 rem, `lg` span from 62 rem.
 - **Breakpoints:**
 
@@ -95,7 +104,7 @@ pnpm dev            # API :8001, worker, cloud-web :5173, home-web :5174, status
 To run only this frontend (the API must already be running):
 
 ```powershell
-Copy-Item apps/cloud-web/.env.example apps/cloud-web/.env.local
+Copy-Item apps/zogo-cloud/web/.env.example apps/zogo-cloud/web/.env.local
 pnpm dev:cloud
 ```
 
@@ -125,7 +134,7 @@ Known SKIPs relevant to Cloud:
 
 ## Configuration
 
-Public build-time values only. Everything with the `VITE_` prefix is embedded in the bundle, so never put a secret in it. Copy `.env.example` to `.env.local`. Values below are read by `parseZogoEnv` (`packages/ui/src/frontendConfig.ts`) unless noted.
+Public build-time values only. Everything with the `VITE_` prefix is embedded in the bundle, so never put a secret in it. Copy `.env.example` to `.env.local`. Values below are read by `parseZogoEnv` (`skeleton/packages/ui/src/frontendConfig.ts`) unless noted.
 
 | Variable                                                                             | Meaning                                                                                                                                                                          |
 | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -168,15 +177,15 @@ pnpm --filter @zogo/cloud-web build
 
 **Hosting.** `amplify.yml` is a static-hosting definition for AWS Amplify:
 
-- `appRoot: apps/cloud-web`. preBuild enables corepack, **fails unless `VITE_ZOGO_AUTH_MODE` is `oidc`**, then runs `pnpm install --frozen-lockfile --filter "@zogo/cloud-web..."`. The build runs `pnpm --filter @zogo/cloud-web build`. Artifacts come from `dist`.
-- `customHeaders` for all paths: `Content-Security-Policy` (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `connect-src` as above, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `Strict-Transport-Security` with one year and `includeSubDomains`. Keep these in step with `packages/ui/vite/securityHeaders.ts`.
+- `appRoot: apps/zogo-cloud/web`. preBuild enables corepack, **fails unless `VITE_ZOGO_AUTH_MODE` is `oidc`**, then runs `pnpm install --frozen-lockfile --filter "@zogo/cloud-web..."`. The build runs `pnpm --filter @zogo/cloud-web build`. Artifacts come from `dist`.
+- `customHeaders` for all paths: `Content-Security-Policy` (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `connect-src` as above, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`, and `Strict-Transport-Security` with one year and `includeSubDomains`. Keep these in step with `skeleton/packages/ui/vite/securityHeaders.ts`.
 - The dev server sends a relaxed CSP (inline scripts and styles, HMR WebSocket) and must not be used in production.
 - The API has no CORS middleware that I could find, so it must be reachable from the same origin or through a rewrite for `/api`. See [docs/APP-SETUP.md](../../docs/APP-SETUP.md) section 10.
 - No hosting provider is verified, and nothing here claims a hosted deployment exists. See [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md) and [docs/hosting-matrix.md](../../docs/hosting-matrix.md).
 
 ## Security and privacy
 
-- **OIDC is not implemented yet.** The `oidc` mode shows one "Continue with your organisation" button, but the PKCE callback is not built (`OidcCallbackHandler` in `packages/ui/src/auth/session.tsx` is the extension point), so an OIDC user is never shown as signed in. The only working sign-in is local-test auth, which is for local and test use. The API refuses local-test auth in staging and production.
+- **OIDC is not implemented yet.** The `oidc` mode shows one "Continue with your organisation" button, but the PKCE callback is not built (`OidcCallbackHandler` in `skeleton/packages/ui/src/auth/session.tsx` is the extension point), so an OIDC user is never shown as signed in. The only working sign-in is local-test auth, which is for local and test use. The API refuses local-test auth in staging and production.
 - Sessions live in `sessionStorage` only (cleared when the tab closes and on sign-out). Nothing is written to `localStorage`. In local-test mode the stored value is the seed subject name, and the bearer token `test:<subject>` is derived on demand.
 - **Tenant:** the client never sends a tenant ID in a URL or body. The selected workspace goes only in the `X-Zogo-Tenant` header, and the server checks membership on every request. The workspace switcher lists the tenant that `GET /me` confirmed. In local-test mode the tenant prompt also uses the seeded memberships, and other workspaces can be entered as a UUID that the server then accepts or refuses. `/me` does not return a full membership list yet.
 - No secrets belong in the frontend. The only configuration is the public `VITE_*` values above.
@@ -224,5 +233,5 @@ src/
 
 - [MILESTONES.md](../../MILESTONES.md) and [docs/verification/cloud-security-reconciliation.md](../../docs/verification/cloud-security-reconciliation.md)
 - [docs/verification/platform-foundation-reconciliation.md](../../docs/verification/platform-foundation-reconciliation.md)
-- [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md), [packages/ui/README.md](../../packages/ui/README.md)
+- [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md), [skeleton/packages/ui/README.md](../../skeleton/packages/ui/README.md)
 - [docs/APP-SETUP.md](../../docs/APP-SETUP.md), [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md), [config/sample-data/README.md](../../config/sample-data/README.md)

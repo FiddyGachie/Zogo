@@ -21,10 +21,10 @@ All values below are placeholders. Do not put a real secret in a document, a com
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | API                    | FastAPI app, `zogo_api.main:create_app_from_env`, run by uvicorn                                                                             | `http://127.0.0.1:8001/api/v1` (OpenAPI at `/docs`) |
 | Mission worker         | `zogo-mission-worker`, claims and runs missions with a lease                                                                                 | no port                                             |
-| `apps/cloud-web`       | ZOGO Cloud frontend (Vite, React, TypeScript)                                                                                                | `http://127.0.0.1:5173`                             |
-| `apps/home-web`        | ZOGO Home frontend (Vite)                                                                                                                    | `http://127.0.0.1:5174`                             |
-| `apps/status-desk-web` | Status Desk frontend (Vite)                                                                                                                  | not started by `pnpm dev` (see section 6)           |
-| shared packages        | `packages/*` (Python: platform_core, mission-core, policy, agent-runtime, model-gateway, evidence, observability; TypeScript: contracts, ui) | libraries only                                      |
+| `apps/zogo-cloud/web`       | ZOGO Cloud frontend (Vite, React, TypeScript)                                                                                                | `http://127.0.0.1:5173`                             |
+| `apps/zogo-home/web`        | ZOGO Home frontend (Vite)                                                                                                                    | `http://127.0.0.1:5174`                             |
+| `apps/status-desk/web` | Status Desk frontend (Vite)                                                                                                                  | not started by `pnpm dev` (see section 6)           |
+| shared packages        | `skeleton/packages/*` (Python: platform_core, mission-core, policy, agent-runtime, model-gateway, evidence, observability; TypeScript: contracts, ui) | libraries only                                      |
 
 Sketch:
 
@@ -35,7 +35,7 @@ home-web  :5174 ─┴─> API :8001 ──> PostgreSQL (one database, roles per
           mission worker ──────────> PostgreSQL
 ```
 
-The domain code (`domains/cloud`, `domains/home`, `domains/status-desk`) is loaded by the API and the
+The domain code (`apps/zogo-cloud/domain`, `apps/zogo-home/domain`, `apps/status-desk/domain`) is loaded by the API and the
 worker through the app registry. There is no Docker and no container in the local workflow.
 
 ## 2. Prerequisites
@@ -129,7 +129,7 @@ ZOGO_STORAGE_SECRET_KEY_STATUS_DESK=local-secret-key      # required
 ZOGO_CLOUD_SECRET_FINGERPRINT_KEY=<base64 key>
 
 # --- ZOGO Home -------------------------------------------------------------------
-# Simulator only. The defaults in domains/home/env.example are fine.
+# Simulator only. The defaults in apps/zogo-home/domain/env.example are fine.
 ZOGO_HOME_ACTION_PROVIDER=simulator
 ZOGO_HOME_ACCEPT_REAL_READINGS=false
 ZOGO_APPROVAL_TTL_SECONDS_HOME=300
@@ -147,9 +147,9 @@ in the templates; copy only the ones you want to change:
 | Template                          | Contents                                                                                                         |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | `.env.example`                    | OIDC, storage, worker, mission engine, agent runtime, model gateway, Home simulator, Cloud limits, OpenTelemetry |
-| `domains/cloud/env.example`       | Cloud app variables (`ZOGO_CLOUD_*`)                                                                             |
-| `domains/home/env.example`        | Home app variables (`ZOGO_HOME_*`)                                                                               |
-| `domains/status-desk/env.example` | Status Desk app variables                                                                                        |
+| `apps/zogo-cloud/domain/env.example`       | Cloud app variables (`ZOGO_CLOUD_*`)                                                                             |
+| `apps/zogo-home/domain/env.example`        | Home app variables (`ZOGO_HOME_*`)                                                                               |
+| `apps/status-desk/domain/env.example` | Status Desk app variables                                                                                        |
 
 The model provider keys (`ZOGO_FIREWORKS_API_KEY`, `ZOGO_OPENAI_COMPAT_API_KEY`) are optional placeholders
 in `.env.example`; leave them as they are unless you run a live provider.
@@ -164,13 +164,13 @@ secret in it.
 `pnpm dev:cloud` or `pnpm dev:home`.
 
 ```powershell
-Copy-Item apps/cloud-web/.env.example apps/cloud-web/.env.local
-Copy-Item apps/home-web/.env.example apps/home-web/.env.local
+Copy-Item apps/zogo-cloud/web/.env.example apps/zogo-cloud/web/.env.local
+Copy-Item apps/zogo-home/web/.env.example apps/zogo-home/web/.env.local
 ```
 
 ```sh
-cp apps/cloud-web/.env.example apps/cloud-web/.env.local
-cp apps/home-web/.env.example apps/home-web/.env.local
+cp apps/zogo-cloud/web/.env.example apps/zogo-cloud/web/.env.local
+cp apps/zogo-home/web/.env.example apps/zogo-home/web/.env.local
 ```
 
 | Variable                       | Meaning                                                            |
@@ -181,7 +181,7 @@ cp apps/home-web/.env.example apps/home-web/.env.local
 | `VITE_ZOGO_LOCAL_TEST_SUBJECT` | the subject sent as `Bearer test:<subject>`                        |
 | `VITE_ZOGO_OIDC_AUTHORIZE_URL` | public authorization endpoint, only with `oidc`                    |
 
-`apps/status-desk-web/.env.example` contains `VITE_API_BASE_URL=http://localhost:8001`. The current
+`apps/status-desk/web/.env.example` contains `VITE_API_BASE_URL=http://localhost:8001`. The current
 `src/main.tsx` of that app does not read it.
 
 ### Local test tokens
@@ -211,7 +211,7 @@ pnpm dev:migrate
 pnpm dev:seed
 ```
 
-`pnpm dev:migrate` runs the root Alembic tree and then each `domains/*/alembic.ini` tree.
+`pnpm dev:migrate` runs the root Alembic tree and then each `apps/*/domain/alembic.ini` tree.
 `pnpm dev:seed` creates `tenant_alpha` and `tenant_beta` and the users `alice` (owner, alpha), `bob`
 (member, alpha), `carol` (owner, beta) and `dave` (member of both). Details, expected revision names and
 the verify commands are in [DATABASE-SETUP.md](DATABASE-SETUP.md) section 6.
@@ -248,7 +248,7 @@ pnpm dev:stop
 
 It stops the processes recorded in `build/dev/pids.json`.
 
-**Status Desk frontend.** `scripts/dev.py` does not start `apps/status-desk-web`. Run it on its own
+**Status Desk frontend.** `scripts/dev.py` does not start `apps/status-desk/web`. Run it on its own
 (Vite picks the next free port and prints it):
 
 ```powershell
@@ -259,7 +259,7 @@ pnpm --filter @zogo/status-desk-web dev
 which are not seeded users. The API answers `401` to a token for an unseeded subject, so authenticated
 calls from those pages are expected to fail with that setup. To try a page as a seeded user, start the
 frontend alone with `pnpm dev:cloud` (API already running) and set `VITE_ZOGO_LOCAL_TEST_SUBJECT=alice`
-in `apps/cloud-web/.env.local`. I did not run this combination while writing the guide, so confirm it on
+in `apps/zogo-cloud/web/.env.local`. I did not run this combination while writing the guide, so confirm it on
 your machine.
 
 ## 7. Check it as a user would
@@ -378,15 +378,15 @@ Run from the repository root. These are the commands CI uses (`.github/workflows
 | Frontend and package unit tests | `pnpm -r run test`                                            |
 | JavaScript lint                 | `pnpm lint`                                                   |
 | Build                           | `pnpm build`                                                  |
-| Frontend isolation              | `pnpm check:isolation -- cloud-web home-web`                  |
+| Frontend isolation              | `pnpm check:isolation -- zogo-cloud zogo-home`                  |
 | Workspace validation            | `uv run python scripts/validate_workspace.py --fast`          |
 | Secret scan, whole tree         | `uv run python scripts/secret_scan.py`                        |
 | Database integration tests      | see [DATABASE-SETUP.md](DATABASE-SETUP.md) section 8          |
 | End-to-end tests                | `pnpm exec playwright install chromium`, then `pnpm test:e2e` |
 
 State of the gates, as recorded in [SHIPPING-CLEANUP.md](SHIPPING-CLEANUP.md): `ruff check` reported 0
-findings, and `mypy` reported 67 errors in 21 files (mostly `domains/cloud`, `packages/agent-runtime`,
-`packages/model-gateway`, some tests and migrations). So `uv run mypy` is known to fail today. I did not
+findings, and `mypy` reported 67 errors in 21 files (mostly `apps/zogo-cloud/domain`, `skeleton/packages/agent-runtime`,
+`skeleton/packages/model-gateway`, some tests and migrations). So `uv run mypy` is known to fail today. I did not
 re-run `mypy` while writing this guide, so the count may have changed.
 
 ## 10. Build for deployment
@@ -434,7 +434,7 @@ host needs one, it would be a deployment-only addition, not a prerequisite.
 | Symptom                                                                                                 | Cause and fix                                                                                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ZOGO_ENV must be 'local' or 'test'; refusing to start anything`                                        | `dev.py` refuses other values, and an unset `ZOGO_ENV`. Set `ZOGO_ENV=local` in `.env`. Check for a stale value in your shell: `Get-ChildItem Env:ZOGO_ENV`.                                                                           |
-| `required env variable names missing: ...`                                                              | Add exactly those names to the repo-root `.env` (blank counts as missing). The templates are `.env.example` and `domains/<app>/env.example`. For role URLs run `uv run python scripts/derive_role_urls.py`.                            |
+| `required env variable names missing: ...`                                                              | Add exactly those names to the repo-root `.env` (blank counts as missing). The templates are `.env.example` and `apps/<app>/domain/env.example`. For role URLs run `uv run python scripts/derive_role_urls.py`.                            |
 | `role URL user names ... user is not the expected role`                                                 | A role URL uses the wrong user. `ZOGO_DATABASE_URL` must use `zogo_platform`, and so on; on Supabase `<role>.<project-ref>`.                                                                                                           |
 | API exits with `privileged_database_role: role has BYPASSRLS` (or `is a superuser`, or `owns relation`) | `ZOGO_DATABASE_URL` or an app URL points at the admin or migration role. Use the `zogo_platform` and `zogo_app_*` URLs. See [DATABASE-SETUP.md](DATABASE-SETUP.md) section 1.                                                          |
 | API exits with `invalid configuration variable NAME [code]`                                             | `build/dev/api.log` lists each bad variable by name, without its value. Fix those variables.                                                                                                                                           |

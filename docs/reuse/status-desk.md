@@ -3,7 +3,7 @@
 Scaffold command:
 
 ```text
-uv run python scripts/new_app.py --app-id status_desk --title "Status Desk" --out domains/status-desk
+uv run python scripts/new_app.py --app-id status_desk --title "Status Desk" --out apps/status-desk/domain
 ```
 
 The scaffold commit is not recorded because ZOGO is not in a nested git repository and no

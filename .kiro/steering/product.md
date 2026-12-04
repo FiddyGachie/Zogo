@@ -9,7 +9,7 @@ Reference apps:
 - ZOGO Cloud: software/infrastructure reliability, predictive security risk analysis and controlled recovery.
 - ZOGO Home: household hazard investigation and controlled containment, simulator-first.
 
-The reusable core is domain-neutral. Domain logic belongs in `domains/` and application manifests, not hard-coded into mission core.
+The reusable core is domain-neutral. Domain logic belongs in `apps/<app>/domain/` and application manifests, not hard-coded into mission core.
 
 Core differentiator: proof-carrying missions with durable task state, evidence provenance, policy decisions, action receipts and independent verification.
 

@@ -72,7 +72,7 @@ packages and a real-format PyPI advisory id, which this dataset must not contain
 ## Home (`home/`)
 
 `dataset.json` lists households and the scenario each one runs. Sensors are not created by hand: the API creates
-them when a simulation starts, from the scenario file in `domains/home/scenarios/`. The `sensors` list in the dataset
+them when a simulation starts, from the scenario file in `apps/zogo-home/domain/scenarios/`. The `sensors` list in the dataset
 is checked against that scenario file (before loading, and against `sensor-status` after), so the two cannot drift.
 The loader advances each simulation to the end of its scenario (the largest `t_offset_seconds`), so each household
 ends with an open, clearly labelled **SIMULATED** incident.
@@ -97,14 +97,14 @@ replacement for certified alarms or emergency services.
 ## Status Desk (`status-desk/`)
 
 `dataset.json` holds the three components the Status Desk demo reports (`API`, `Worker`, `Database`, all
-`operational`), matching `domains/status-desk/zogo_status_desk/demo_data.py`. Status Desk has no create endpoints.
+`operational`), matching `apps/status-desk/domain/zogo_status_desk/demo_data.py`. Status Desk has no create endpoints.
 The loader only probes `GET /status-desk/components` as `alice` (tenant_alpha) and compares the result with this file. It also checks that `carol` (tenant_beta, no installation) is refused with 404 `not_found`.
 
 ## Known gaps (recorded as SKIP, never faked)
 
 | Area                | SKIP reason                                                                                                                                                                                                                                              |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Missions (all apps) | The loader does not create missions. `services/api/zogo_api/mission_wiring.py` documents an empty default mission catalog until a domain supplies types, and `dev.py check` skips mission steps for the same reason. Not probed per type by this loader. |
+| Missions (all apps) | The loader does not create missions. `skeleton/api/zogo_api/mission_wiring.py` documents an empty default mission catalog until a domain supplies types, and `dev.py check` skips mission steps for the same reason. Not probed per type by this loader. |
 | Home containment    | `POST /home/incidents/{id}/containment` answers `containment_disabled`; the loader does not request it.                                                                                                                                                  |
 | Cloud remediation   | Issue and patch remediation need approvals and an issue credential; the loader never requests remediation or approves anything.                                                                                                                          |
 | Real Git provider   | Only `local_fixture` repositories are created. A `github` or `gitlab` connection needs a token and is out of scope for sample data.                                                                                                                      |

@@ -226,7 +226,7 @@ The same two commands work on macOS and Linux.
 
 Open `.env` in your editor. `.env.example` carries every variable for the platform. The per-app
 extras (`ZOGO_DB_PASSWORD_CLOUD`, `ZOGO_DB_PASSWORD_HOME`, `ZOGO_DB_PASSWORD_STATUS_DESK`, the Home and
-Status Desk storage keys) live in `domains/<app>/env.example`, so copy those lines into `.env` too.
+Status Desk storage keys) live in `apps/<app>/domain/env.example`, so copy those lines into `.env` too.
 
 Variable names only; choose the values yourself:
 
@@ -236,9 +236,9 @@ Variable names only; choose the values yourself:
 | `ZOGO_AUTH_MODE`                                                   | `local_test` (already the default)                                                          |
 | `ZOGO_MIGRATION_DATABASE_URL`                                      | `postgresql://zogo_admin:change-me@localhost:5432/zogo`. The template says `zogo_migrator`; change the user to `zogo_admin`. |
 | `ZOGO_DB_PASSWORD_PLATFORM`                                        | a generated password                                                                        |
-| `ZOGO_DB_PASSWORD_CLOUD`                                           | a generated password (line is in `domains/cloud/env.example`)                               |
-| `ZOGO_DB_PASSWORD_HOME`                                            | a generated password (line is in `domains/home/env.example`)                                |
-| `ZOGO_DB_PASSWORD_STATUS_DESK`                                     | a generated password (line is in `domains/status-desk/env.example`)                         |
+| `ZOGO_DB_PASSWORD_CLOUD`                                           | a generated password (line is in `apps/zogo-cloud/domain/env.example`)                               |
+| `ZOGO_DB_PASSWORD_HOME`                                            | a generated password (line is in `apps/zogo-home/domain/env.example`)                                |
+| `ZOGO_DB_PASSWORD_STATUS_DESK`                                     | a generated password (line is in `apps/status-desk/domain/env.example`)                         |
 | `ZOGO_CLOUD_SECRET_FINGERPRINT_KEY`                                | the base64 value from 4.1                                                                   |
 | `ZOGO_STORAGE_ACCESS_KEY_CLOUD`, `ZOGO_STORAGE_SECRET_KEY_CLOUD`   | any non-empty text (in-memory storage locally; do not use real keys)                        |
 | `ZOGO_STORAGE_ACCESS_KEY_HOME`, `ZOGO_STORAGE_SECRET_KEY_HOME`     | any non-empty text                                                                          |
@@ -273,7 +273,7 @@ pnpm dev:migrate
 ```
 
 This runs `alembic upgrade head` for the root migration tree and then
-`alembic -c domains/status-desk/alembic.ini upgrade head`. Both connect with
+`alembic -c apps/status-desk/domain/alembic.ini upgrade head`. Both connect with
 `ZOGO_MIGRATION_DATABASE_URL` only. The migration also creates the `zogo_*` roles and sets their
 passwords from the `ZOGO_DB_PASSWORD_*` values.
 
@@ -291,7 +291,7 @@ step. Verify the revision if you wish:
 
 ```powershell
 uv run alembic current
-uv run alembic -c domains/status-desk/alembic.ini current
+uv run alembic -c apps/status-desk/domain/alembic.ini current
 ```
 
 At the time of writing the root head is `mission_engine_0004` according to
@@ -419,7 +419,7 @@ Notes:
   households, which gives an empty-state view. Nothing is shared across tenants.
 - Status Desk has no backend data on the current local stack. The seed does not install it for a tenant,
   and its routes answer 404 under `/api/v1`, so its Components page shows an error. See
-  [apps/status-desk-web/README.md](apps/status-desk-web/README.md).
+  [apps/status-desk/README.md](apps/status-desk/README.md).
 - Cloud reads imported scan files; it does not run scanners and produces probabilistic risk
   assessments, not claims about future breach events.
 
@@ -512,7 +512,7 @@ Run `uv run python scripts/dev.py <command>` output through the table below. `de
 | `password authentication failed for user "d"` (a user you never typed)                                   | A stale placeholder URL set earlier in your shell is overriding `.env`. List names: `Get-ChildItem Env:ZOGO_* \| Select-Object -ExpandProperty Name` (Linux/macOS: `env \| cut -d= -f1 \| grep '^ZOGO_'`). Remove the stale one with `Remove-Item Env:<NAME>` or open a new terminal.                 |
 | `pnpm dev` stops before starting: `[FAIL] database login zogo_platform` (or `zogo_app_cloud`, `zogo_app_home`, `zogo_app_status_desk`) | The app-role logins fail because the migration has not run, or the role has no password. Run `pnpm dev:migrate` with the `ZOGO_DB_PASSWORD_*` values set. Roles whose password variable is unset stay `NOLOGIN`. If the database was already at head when you added the password, set it in `psql` as `zogo_admin`: `ALTER ROLE zogo_platform LOGIN PASSWORD '<password>';`. |
 | `password in ZOGO_DATABASE_URL does not match ZOGO_DB_PASSWORD_PLATFORM` (or a `_CLOUD` / `_HOME` / `_STATUS_DESK` variant) | You left the example role URLs in `.env`. Delete or comment them out (Step 4.3).                                                                                                                                                                                                                 |
-| `required env variable names missing: ...`                                                               | Add exactly those names to the repo-root `.env`. A blank value counts as missing. Templates: `.env.example` and `domains/<app>/env.example`.                                                                                                                                                       |
+| `required env variable names missing: ...`                                                               | Add exactly those names to the repo-root `.env`. A blank value counts as missing. Templates: `.env.example` and `apps/<app>/domain/env.example`.                                                                                                                                                       |
 | `ZOGO_ENV must be 'local' or 'test'; refusing to start anything`                                         | Set `ZOGO_ENV=local`. A stale shell value wins over `.env`: `Get-ChildItem Env:ZOGO_ENV`.                                                                                                                                                                                                          |
 | `ports free ... already in use: 8000` / `8001`                                                           | The API port is **8001**. If 8001 is busy, run `pnpm dev:stop`, then find the owner: `Get-NetTCPConnection -LocalPort 8001` (Linux/macOS: `lsof -i :8001`). Port 8000 is held by VMware's `VMS_SMC` on the development machine, which is why ZOGO does not use it; do not start the API there. The Vite servers use strict ports and will not move to another port. |
 | `no 200 from /api/v1/ready within 300s`, or the API is slow to start                                     | `dev.py` waits 300 s per service by default. Read `build/dev/api.log`. If the machine is just slow, use `uv run python scripts/dev.py start --ready-timeout 600`. If the log shows database errors, run `pnpm dev:migrate`.                                                                       |

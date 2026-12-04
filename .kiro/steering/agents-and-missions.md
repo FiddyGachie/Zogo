@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["packages/agent-runtime/**/*", "packages/mission-core/**/*", "domains/**/*", "workers/**/*"]
+fileMatchPattern: ["skeleton/packages/agent-runtime/**/*", "skeleton/packages/mission-core/**/*", "apps/*/domain/**/*", "skeleton/worker/**/*"]
 ---
 # Agent and Mission Design
 

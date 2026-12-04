@@ -1,6 +1,15 @@
-# ZOGO Home web app (`@zogo/home-web`)
+# ZOGO Home
 
 ZOGO Home is the browser front end for simulated household hazard investigation. It shows simulated households, sensor status with freshness, incidents with their signals and timeline, and controls that drive a simulator. Every record on screen is labelled `SIMULATED`.
+
+## Folders
+
+| Folder | Contents |
+| --- | --- |
+| [`web/`](web/) | Frontend (`@zogo/home-web`, React + TypeScript + Vite), deployed on its own. |
+| [`domain/`](domain/) | Backend domain package (`zogo_home`): manifest, settings, routes, tools, mission types, verifiers and policies. The API and worker in `skeleton/` load it through its `zogo.apps` entry point. |
+
+Frontend file paths in this README (`src/`, `vite.config.ts`, `amplify.yml`, `.env.example`, `package.json`, `dist/`) are relative to `web/`. Commands run from the repository root.
 
 ## Scope (read this first)
 
@@ -8,7 +17,7 @@ ZOGO Home is the browser front end for simulated household hazard investigation.
 - A simulated result is never a physical intervention. Simulated actions do not physically protect a real household.
 - Containment is not available in this UI: the incident page says simulated containment is not configured, cannot be requested or approved, and nothing has been actuated. The verification panel states that no checks have been run for the incident and no containment success is claimed.
 
-Disclaimer_Text, verbatim from `domains/home/zogo_home/claims.py`:
+Disclaimer_Text, verbatim from `apps/zogo-home/domain/zogo_home/claims.py`:
 
 > ZOGO Home is a demonstration. It is not a replacement for smoke alarms, certified safety systems, emergency services or human judgment.
 
@@ -47,14 +56,14 @@ Icons: `home` in the nav and the shell icons from the UX rationale. There are no
 On a household page (`src/pages/SimulatorControls.tsx`):
 
 - `member`, `admin` and `owner` see the controls. `admin` and `owner` can start and stop a simulation. Members can advance a running one by 30, 60 or 300 seconds.
-- Start posts a scenario (eight scenario IDs, mirrored from `domains/home/zogo_home`) and a failure mode (`none`, `valve_stuck_open`, `device_timeout`, `provider_error`) with seed 1 and no auto-advance. The API validates both again.
+- Start posts a scenario (eight scenario IDs, mirrored from `apps/zogo-home/domain/zogo_home`) and a failure mode (`none`, `valve_stuck_open`, `device_timeout`, `provider_error`) with seed 1 and no auto-advance. The API validates both again.
 - The running simulation ID is kept in `sessionStorage` under `zogo.home.simulation.<householdId>`. It is cleared on stop.
 
 ## UI system
 
 The app uses the shared `@zogo/ui` shell. The full description is in [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md).
 
-- **Glass tokens** (`packages/ui/src/tokens.css`): translucent glass cards, blur, fluid type. Home's accent is `#115e59` via `data-app="home"`.
+- **Glass tokens** (`skeleton/packages/ui/src/tokens.css`): translucent glass cards, blur, fluid type. Home's accent is `#115e59` via `data-app="home"`.
 - **12-column bento grid** (`BentoGrid`, `BentoCell`), spans driven by the grid's own width.
 - **Breakpoints:**
 
@@ -83,7 +92,7 @@ pnpm dev          # API :8001, worker, cloud-web :5173, home-web :5174, status-d
 `pnpm dev` waits up to 300 s per service. Logs go to `build/dev/*.log`. To run only Home with the API already running:
 
 ```powershell
-Copy-Item apps/home-web/.env.example apps/home-web/.env.local
+Copy-Item apps/zogo-home/web/.env.example apps/zogo-home/web/.env.local
 pnpm dev:home
 ```
 
@@ -143,7 +152,7 @@ pnpm --filter @zogo/home-web build
 
 `--pool=threads --maxWorkers=1` limits Vitest to one worker. An earlier recorded review of the shared UI hit a Vitest worker start timeout on a loaded machine and used `--maxWorkers=1` ([docs/verification/ui-auth-security-review.md](../../docs/verification/ui-auth-security-review.md)). I did not run the tests while writing this README.
 
-**Hosting.** `amplify.yml` is a static-hosting definition (AWS Amplify): `appRoot: apps/home-web`; preBuild enables corepack, **fails unless `VITE_ZOGO_AUTH_MODE` is `oidc`**, and installs with `pnpm install --frozen-lockfile --filter "@zogo/home-web..."`; build runs `pnpm --filter @zogo/home-web build`; artifacts come from `dist`. `customHeaders` set a CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy` and HSTS. Keep them in step with `packages/ui/vite/securityHeaders.ts`. The API must be same-origin or reached through a rewrite for `/api`. No hosting provider is verified. See [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md).
+**Hosting.** `amplify.yml` is a static-hosting definition (AWS Amplify): `appRoot: apps/zogo-home/web`; preBuild enables corepack, **fails unless `VITE_ZOGO_AUTH_MODE` is `oidc`**, and installs with `pnpm install --frozen-lockfile --filter "@zogo/home-web..."`; build runs `pnpm --filter @zogo/home-web build`; artifacts come from `dist`. `customHeaders` set a CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy` and HSTS. Keep them in step with `skeleton/packages/ui/vite/securityHeaders.ts`. The API must be same-origin or reached through a rewrite for `/api`. No hosting provider is verified. See [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md).
 
 ## Security and privacy
 
@@ -191,5 +200,5 @@ src/
 
 - [MILESTONES.md](../../MILESTONES.md) and [docs/verification/home-safety-reconciliation.md](../../docs/verification/home-safety-reconciliation.md)
 - [docs/verification/platform-foundation-reconciliation.md](../../docs/verification/platform-foundation-reconciliation.md)
-- [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md), [packages/ui/README.md](../../packages/ui/README.md)
+- [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md), [skeleton/packages/ui/README.md](../../skeleton/packages/ui/README.md)
 - [docs/APP-SETUP.md](../../docs/APP-SETUP.md), [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md), [config/sample-data/README.md](../../config/sample-data/README.md)

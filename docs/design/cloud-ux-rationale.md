@@ -1,6 +1,6 @@
 # ZOGO Cloud UX rationale
 
-This describes what is built in `packages/ui/src/{tokens,components,shell,styles}.css`, `packages/ui/src/shell/*` and `apps/cloud-web/src/*`. It is not a roadmap.
+This describes what is built in `skeleton/packages/ui/src/{tokens,components,shell,styles}.css`, `skeleton/packages/ui/src/shell/*` and `apps/zogo-cloud/web/src/*`. It is not a roadmap.
 
 ## 1. Layout rationale
 
@@ -38,7 +38,7 @@ Overview rows (`BentoSection`, each an `h2`):
 
 There is no separate tablet drawer in use. The `Sheet` component supports `side="start"` for a slide-over drawer, but no screen uses it yet.
 
-## 4. Tokens (`packages/ui/src/tokens.css`)
+## 4. Tokens (`skeleton/packages/ui/src/tokens.css`)
 
 | Group         | Token                                                            | Value                                                                                                  |
 | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
@@ -60,7 +60,7 @@ There is no separate tablet drawer in use. The `Sheet` component supports `side=
 | Layout        | `--zogo-rail-wide/narrow`, `--zogo-bottom-nav-h`, `--zogo-touch` | `248px`, `72px`, `4rem`, `2.75rem`                                                                     |
 | Motion        | `--zogo-dur-fast/base/slow`                                      | `120ms`, `200ms`, `320ms`. Easing `cubic-bezier(0.2,0,0,1)`                                            |
 
-Text and background pairs are checked for WCAG 2.2 AA by `packages/ui/src/tokens.test.ts`.
+Text and background pairs are checked for WCAG 2.2 AA by `skeleton/packages/ui/src/tokens.test.ts`.
 
 Fallbacks, all in `tokens.css`:
 
@@ -98,7 +98,7 @@ Icon map in use:
 ## 6. Sample mode
 
 - Purpose: let a reviewer explore the interface with fictional data.
-- Fixtures only: `apps/cloud-web/src/cloud/sample/fixtures.ts`. The hooks in `cloud/data.ts` pass `null` as the request path while sample mode is on, so no request is made. Live and sample data are never mixed on one screen. Turning it off issues a fresh live request.
+- Fixtures only: `apps/zogo-cloud/web/src/cloud/sample/fixtures.ts`. The hooks in `cloud/data.ts` pass `null` as the request path while sample mode is on, so no request is made. Live and sample data are never mixed on one screen. Turning it off issues a fresh live request.
 - Labels: a `SAMPLE WORKSPACE` banner at the top of `<main>` with a "Return to live data" button, a `SAMPLE` text badge in page and card headers, and `SAMPLE:` prefixes on fixture titles.
 - Fictional identifiers: `example-org/sample-*` repositories, `SAMPLE-*` rule IDs, `0.0.0-sample` tool versions, all-zero-prefix UUIDs (`00000000-0000-4000-8000-…`), no real CVE IDs or advisories.
 - Production flag: `__ZOGO_SAMPLE_WORKSPACE__` is a Vite `define` from `@zogo/ui/vite/sampleWorkspace`. It is true for the dev server and Vitest, and false in production builds unless `VITE_ZOGO_SAMPLE_WORKSPACE=1`. `=0` disables it everywhere. When false, the fixture import folds away and `SampleToggle` renders nothing.
@@ -148,7 +148,7 @@ Both apps render `ZogoApp` from `@zogo/ui` today without `navigation`, so they k
    - `IdLookupField` (`label`, `hint?`, `submitLabel`, `onSubmit(id)`, `invalidMessage?`).
    - `Icon` (`name`, `filled?`, `className?`).
    - `SampleBadge`, `SampleBanner`, `SampleToggle`, `useSampleMode`.
-4. Data regions: Cloud's `RemoteView` and `RegionEmpty` live in `apps/cloud-web/src/components/Frame.tsx`. They are not in `@zogo/ui` yet. Home and Status Desk must either copy the pattern or move them into the package first.
+4. Data regions: Cloud's `RemoteView` and `RegionEmpty` live in `apps/zogo-cloud/web/src/components/Frame.tsx`. They are not in `@zogo/ui` yet. Home and Status Desk must either copy the pattern or move them into the package first.
 5. Home must keep its `SIMULATED` labels. Reuse `SampleBadge` styling only for fixtures, not for simulator output.
 
 ## 10. Home and Status Desk
@@ -164,12 +164,12 @@ Both apps now pass `navigation` to `ZogoApp`, so they get the same rail and bott
 | Status Desk | `/notices`  | Notices    | `campaign`  | primary    |
 | Status Desk | `/missions` | Missions   | `terminal`  | primary    |
 
-Maps are in `apps/home-web/src/navigation.ts` and `apps/status-desk-web/src/navigation.ts`.
+Maps are in `apps/zogo-home/web/src/navigation.ts` and `apps/status-desk/web/src/navigation.ts`.
 
 ### Home
 
 - Home has one list route (`/`). `/households/:id` and `/incidents/:id` need an ID, so they are not nav targets. The nav therefore has a single item.
-- The `SIMULATED` banner and the Disclaimer_Text (strings from `domains/home/zogo_home/claims.py`, unchanged) are shown together in a slim `ScopeStrip` labelled "Simulation scope", still the first element inside `<main>` (`data-testid="simulation-banner"`). The footer still carries the disclaimer. Per-record `SIMULATED` badges are unchanged.
+- The `SIMULATED` banner and the Disclaimer_Text (strings from `apps/zogo-home/domain/zogo_home/claims.py`, unchanged) are shown together in a slim `ScopeStrip` labelled "Simulation scope", still the first element inside `<main>` (`data-testid="simulation-banner"`). The footer still carries the disclaimer. Per-record `SIMULATED` badges are unchanged.
 - Households, sensors, incidents, signals and guidance cards sit in `BentoGrid`/`BentoCell`. Data regions go through `AsyncView`, which wraps `RemoteView`, so each region shows one of loading, error, empty or success.
 - No sample mode was added to Home. Simulator output is already labelled `SIMULATED`; fixtures would blur that label.
 

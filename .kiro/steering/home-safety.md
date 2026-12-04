@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["domains/home/**/*", "apps/home-web/**/*"]
+fileMatchPattern: ["apps/zogo-home/**/*"]
 ---
 # ZOGO Home Safety
 

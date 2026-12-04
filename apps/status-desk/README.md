@@ -1,13 +1,22 @@
-# ZOGO Status Desk web app (`@zogo/status-desk-web`)
+# ZOGO Status Desk
 
 Status Desk is the third ZOGO application. It shows the status of components and lets a user request publication of a notice through an approval-gated mission. It exists to show that a new domain can be built on the shared ZOGO core (`@zogo/ui`, the mission engine, the API) without modifying that core.
 
+## Folders
+
+| Folder | Contents |
+| --- | --- |
+| [`web/`](web/) | Frontend (`@zogo/status-desk-web`, React + TypeScript + Vite), deployed on its own. |
+| [`domain/`](domain/) | Backend domain package (`zogo_status_desk`): manifest, settings, routes, tools, mission types, verifiers and policies. The API and worker in `skeleton/` load it through its `zogo.apps` entry point. |
+
+Frontend file paths in this README (`src/`, `vite.config.ts`, `amplify.yml`, `.env.example`, `package.json`, `dist/`) are relative to `web/`. Commands run from the repository root.
+
 ## Scope (read this first)
 
-- **Built on the shared core without modifying it** is the design intent. Domain code is in `domains/status-desk/` and the UI uses `@zogo/ui`. It has not been proven: the reuse-validation reconciliation has 2 of 146 tasks checked, and the core-edit guard has no git baseline yet ([MILESTONES.md](../../MILESTONES.md), [reuse reconciliation](../../docs/verification/reuse-validation-reconciliation.md)).
+- **Built on the shared core without modifying it** is the design intent. Domain code is in `apps/status-desk/domain/` and the UI uses `@zogo/ui`. It has not been proven: the reuse-validation reconciliation has 2 of 146 tasks checked, and the core-edit guard has no git baseline yet ([MILESTONES.md](../../MILESTONES.md), [reuse reconciliation](../../docs/verification/reuse-validation-reconciliation.md)).
 - **No backend data today.** The local seed installs only `cloud` and `home` for the two tenants, and `/status-desk/components` is not mounted under `/api/v1`, so the API answers HTTP 404 ([config/sample-data/README.md](../../config/sample-data/README.md)). The Components page therefore shows its error state against the current local stack, and nothing can be loaded or compared.
 - A notice is published by a mission, needs a human approval, and the mission page shows success only after the server's `verify` task has succeeded and the mission state is `succeeded`. That flow is implemented in the UI. I could not confirm it end to end, because the notice mission type depends on a registered mission catalog that is documented as empty for the local stack until a domain supplies types (`dev.py check` skips mission steps for the same reason).
-- The domain manifest (`domains/status-desk/manifest.yaml`) declares `app_id: status_desk` and the permissions `status_desk.components.read`, `status_desk.notice.publish` and `status_desk.notice.read`.
+- The domain manifest (`apps/status-desk/domain/manifest.yaml`) declares `app_id: status_desk` and the permissions `status_desk.components.read`, `status_desk.notice.publish` and `status_desk.notice.read`.
 
 ## Screens and navigation
 
@@ -42,7 +51,7 @@ Icons: `dashboard`, `campaign`, `terminal` in the nav, plus the shell icons from
 
 The app uses the shared `@zogo/ui` shell. The full description is in [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md) (section 10 covers Status Desk).
 
-- **Glass tokens** (`packages/ui/src/tokens.css`). Status Desk's accent is `#6d28d9` via `data-app`.
+- **Glass tokens** (`skeleton/packages/ui/src/tokens.css`). Status Desk's accent is `#6d28d9` via `data-app`.
 - **12-column bento grid** (`BentoGrid`, `BentoCell`) with container-query spans.
 - **Breakpoints:**
 
@@ -71,7 +80,7 @@ pnpm dev            # API :8001, worker, cloud-web :5173, home-web :5174, status
 `pnpm dev` waits up to 300 s per service. Logs go to `build/dev/*.log`. `scripts/dev.py` now starts the Status Desk Vite server (`docs/APP-SETUP.md` still says it does not; the script is the source of truth). To run only this frontend with the API already running:
 
 ```powershell
-Copy-Item apps/status-desk-web/.env.example apps/status-desk-web/.env.local
+Copy-Item apps/status-desk/web/.env.example apps/status-desk/web/.env.local
 pnpm dev:status-desk
 ```
 
@@ -79,7 +88,7 @@ Open `http://localhost:5175`. Sign in with a seeded local test user: `alice` (ow
 
 ### Sample dataset
 
-`pnpm dev:sample-data` has a `status-desk` section, but **it loads nothing for this app**. The dataset file holds three components (`API`, `Worker`, `Database`, all `operational`, matching `domains/status-desk/zogo_status_desk/demo_data.py`). Status Desk has no create endpoints, so the loader only probes `GET /status-desk/components` and compares the result. Today the seed installs only `cloud` and `home`, and that route answers 404, so the step is recorded as SKIP. Status Desk has no backend data to browse until the app is installed for a tenant and its routes are mounted.
+`pnpm dev:sample-data` has a `status-desk` section, but **it loads nothing for this app**. The dataset file holds three components (`API`, `Worker`, `Database`, all `operational`, matching `apps/status-desk/domain/zogo_status_desk/demo_data.py`). Status Desk has no create endpoints, so the loader only probes `GET /status-desk/components` and compares the result. Today the seed installs only `cloud` and `home`, and that route answers 404, so the step is recorded as SKIP. Status Desk has no backend data to browse until the app is installed for a tenant and its routes are mounted.
 
 ## Configuration
 
@@ -119,7 +128,7 @@ pnpm --filter @zogo/status-desk-web build
 
 `--pool=threads --maxWorkers=1` limits Vitest to one worker. An earlier recorded review of the shared UI hit a Vitest worker start timeout on a loaded machine and used `--maxWorkers=1` ([docs/verification/ui-auth-security-review.md](../../docs/verification/ui-auth-security-review.md)). I did not run the tests while writing this README.
 
-**Hosting.** `amplify.yml` is a static-hosting definition (AWS Amplify): `appRoot: apps/status-desk-web`; preBuild enables corepack, **fails unless `VITE_ZOGO_AUTH_MODE` is `oidc`**, and installs with `pnpm install --frozen-lockfile --filter "@zogo/status-desk-web..."`; build runs `pnpm --filter @zogo/status-desk-web build`; artifacts come from `dist`. `customHeaders` set a CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy` and HSTS. Keep them in step with `packages/ui/vite/securityHeaders.ts`. The API must be same-origin or reached through a rewrite for `/api`. [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md) describes Cloud and Home deployment only and does not cover Status Desk. No hosting provider is verified.
+**Hosting.** `amplify.yml` is a static-hosting definition (AWS Amplify): `appRoot: apps/status-desk/web`; preBuild enables corepack, **fails unless `VITE_ZOGO_AUTH_MODE` is `oidc`**, and installs with `pnpm install --frozen-lockfile --filter "@zogo/status-desk-web..."`; build runs `pnpm --filter @zogo/status-desk-web build`; artifacts come from `dist`. `customHeaders` set a CSP (`default-src 'self'`, `script-src 'self'`, `style-src 'self'`, `img-src 'self' data:`, `frame-ancestors 'none'`, `base-uri 'none'`, `object-src 'none'`, `form-action 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy` and HSTS. Keep them in step with `skeleton/packages/ui/vite/securityHeaders.ts`. The API must be same-origin or reached through a rewrite for `/api`. [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md) describes Cloud and Home deployment only and does not cover Status Desk. No hosting provider is verified.
 
 ## Security and privacy
 
@@ -169,5 +178,5 @@ src/
 - [MILESTONES.md](../../MILESTONES.md) and [docs/verification/reuse-validation-reconciliation.md](../../docs/verification/reuse-validation-reconciliation.md)
 - [docs/verification/platform-foundation-reconciliation.md](../../docs/verification/platform-foundation-reconciliation.md) and [docs/verification/mission-engine-reconciliation.md](../../docs/verification/mission-engine-reconciliation.md)
 - [docs/NEW-DOMAIN-GUIDE.md](../../docs/NEW-DOMAIN-GUIDE.md)
-- [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md), [packages/ui/README.md](../../packages/ui/README.md)
+- [docs/design/cloud-ux-rationale.md](../../docs/design/cloud-ux-rationale.md), [skeleton/packages/ui/README.md](../../skeleton/packages/ui/README.md)
 - [docs/APP-SETUP.md](../../docs/APP-SETUP.md), [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md), [config/sample-data/README.md](../../config/sample-data/README.md)

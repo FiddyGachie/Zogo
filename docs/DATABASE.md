@@ -105,11 +105,11 @@ is reported as not set, run `Remove-Item Env:ZOGO_SKIP_DOTENV -ErrorAction Silen
 
 ## Status Desk tree
 
-Status Desk has its own Alembic tree (`domains/status-desk/alembic.ini`, version table
+Status Desk has its own Alembic tree (`apps/status-desk/domain/alembic.ini`, version table
 `app_status_desk.alembic_version_status_desk`). Run it after the root tree:
 
 ```text
-uv run alembic -c domains/status-desk/alembic.ini upgrade head
+uv run alembic -c apps/status-desk/domain/alembic.ini upgrade head
 ```
 
 `pnpm dev:migrate` runs both. It connects with `ZOGO_MIGRATION_DATABASE_URL` (never an app URL),

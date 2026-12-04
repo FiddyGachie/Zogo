@@ -1,7 +1,7 @@
 # {{app_title}} migrations
 
 The in-memory repository works with no database. Add this tree when you need persistence.
-The reference implementation is `domains/status-desk/` (`alembic.ini`, `migrations/env.py`,
+The reference implementation is `apps/status-desk/domain/` (`alembic.ini`, `migrations/env.py`,
 `migrations/versions/0001_status_desk_schema.py`). Read it before writing your own.
 
 ## Rules
@@ -15,7 +15,7 @@ The reference implementation is `domains/status-desk/` (`alembic.ini`, `migratio
 
 ## Create the first revision
 
-1. Copy `domains/status-desk/migrations/env.py` to `migrations/env.py` here. Replace the
+1. Copy `apps/status-desk/domain/migrations/env.py` to `migrations/env.py` here. Replace the
    schema, version table, password variable (`ZOGO_DB_PASSWORD_{{APP_ID}}`) and log label. The
    password helpers in `platform_core.db.migrations_support` are specific to Status Desk, so
    adapt or drop that part.
@@ -31,7 +31,7 @@ NOCREATEROLE NOINHERIT NOREPLICATION`. If it exists, alter only attributes that 
       and fail if a forbidden one stays set. Copy `_CREATE_ROLE` from Status Desk.
    4. Create the tables, then enable RLS, then grant.
 4. Preview without a database:
-   `alembic -c domains/{{app_id}}/migrations/alembic.ini upgrade head --sql`
+   `alembic -c apps/<app>/domain/migrations/alembic.ini upgrade head --sql`
    (set `ZOGO_MIGRATION_DATABASE_URL` to a dummy URL first).
 
 ## Row-level security pattern

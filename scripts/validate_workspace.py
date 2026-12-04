@@ -1941,9 +1941,10 @@ def _live_claim_files(root: Path) -> Iterator[Path]:
     readme = root / "README.md"
     if readme.is_file():
         yield readme
-    cloud_readme = root / "apps" / "zogo-cloud" / "web" / "README.md"
-    if cloud_readme.is_file():
-        yield cloud_readme
+    cloud = root / "apps" / "zogo-cloud"
+    for cloud_readme in (cloud / "README.md", cloud / "web" / "README.md"):
+        if cloud_readme.is_file():
+            yield cloud_readme
     for directory in (root / "docs", root / "apps" / "zogo-cloud" / "web" / "src"):
         if not directory.is_dir():
             continue

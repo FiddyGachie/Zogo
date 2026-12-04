@@ -1,14 +1,15 @@
 # {{app_title}} frontend
 
 The domain generates no frontend code. A frontend is a separate Vite app under
-`apps/{{app_id}}-web/`, built on the shared `@zogo/ui` package. The reference is
-`apps/status-desk-web/`: copy its structure rather than starting from a blank Vite template.
+`apps/<app>/web/`, built on the shared `@zogo/ui` package. The reference is
+`apps/status-desk/web/`: copy its structure rather than starting from a blank Vite template.
 
 ## Wire the app
 
-1. Create `apps/{{app_id}}-web/` with `package.json` (name `@zogo/{{app_id}}-web`),
+1. Create `apps/<app>/web/` with `package.json` (name `@zogo/{{app_id}}-web`),
    `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `index.html` and `src/`.
-   `pnpm-workspace.yaml` already includes `apps/*`; run `pnpm install` afterwards.
+   `pnpm-workspace.yaml` already includes `apps/*/web`; run `pnpm install` afterwards.
+   `tsconfig.json` extends `../../../tsconfig.base.json` (three levels up).
 2. Depend on the shared packages through the workspace protocol:
 
    ```json
@@ -78,17 +79,17 @@ export default defineConfig(({ mode }) => {
 `guardAuthMode()` refuses a production build that uses `local-test` auth. Hosted builds set
 `VITE_ZOGO_AUTH_MODE=oidc`.
 
-## What belongs in `packages/ui` and what does not
+## What belongs in `skeleton/packages/ui` and what does not
 
-`@zogo/ui` has one entry point, `packages/ui/src/index.ts`. Import everything from `@zogo/ui`
+`@zogo/ui` has one entry point, `skeleton/packages/ui/src/index.ts`. Import everything from `@zogo/ui`
 (`Link`, `Routes`, `EmptyState`, `ErrorState`, `Button`, `Field`, `useApiClient`,
 `MissionDetail`, `MissionTimeline`, and so on). Do not deep-import its files.
 
-- Pages, forms and API calls that only your domain uses stay in `apps/{{app_id}}-web/src/`.
+- Pages, forms and API calls that only your domain uses stay in `apps/<app>/web/src/`.
   Call the API with `useApiClient()` so 401 and tenant errors are handled once. The tenant is
   sent only as `X-Zogo-Tenant`; never put a tenant id in a request body.
-- Add a component to `packages/ui` only when at least two apps need it. Export it from
-  `packages/ui/src/index.ts`, keep it free of domain words, and add a Vitest test.
+- Add a component to `skeleton/packages/ui` only when at least two apps need it. Export it from
+  `skeleton/packages/ui/src/index.ts`, keep it free of domain words, and add a Vitest test.
 - Never import another app's frontend. `scripts/check_frontend_isolation.mjs` builds each app
   with the others absent and fails if it cannot.
 - Every view needs explicit loading, empty, error and success states, semantic HTML and
@@ -98,5 +99,5 @@ export default defineConfig(({ mode }) => {
 
 `AppShell` accepts any string `appId`, so a new app needs no core change to render. Two
 optional lists are core code, so leave them alone unless you accept editing core:
-`SWITCHER_APPS` (`packages/ui/src/frontendConfig.ts`, adds your app to the switcher) and the
-`ZogoAppId` type (`packages/ui/src/components/cx.ts`, only a type hint).
+`SWITCHER_APPS` (`skeleton/packages/ui/src/frontendConfig.ts`, adds your app to the switcher) and the
+`ZogoAppId` type (`skeleton/packages/ui/src/components/cx.ts`, only a type hint).

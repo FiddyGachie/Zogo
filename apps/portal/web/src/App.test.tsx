@@ -40,9 +40,9 @@ describe("portal page", () => {
   it("gives every app card an open link and a README link, and shows the Home disclaimer verbatim", () => {
     render(<App config={DEFAULT_PORTAL_CONFIG} />);
     const expected: Record<string, readonly [string, string]> = {
-      "ZOGO Cloud": ["http://localhost:5173", `${REPO}/blob/main/apps/zogo-cloud/web/README.md`],
-      "ZOGO Home": ["http://localhost:5174", `${REPO}/blob/main/apps/zogo-home/web/README.md`],
-      "Status Desk": ["http://localhost:5175", `${REPO}/blob/main/apps/status-desk/web/README.md`],
+      "ZOGO Cloud": ["http://localhost:5173", `${REPO}/blob/main/apps/zogo-cloud/README.md`],
+      "ZOGO Home": ["http://localhost:5174", `${REPO}/blob/main/apps/zogo-home/README.md`],
+      "Status Desk": ["http://localhost:5175", `${REPO}/blob/main/apps/status-desk/README.md`],
       "Your app": [`${REPO}/blob/main/DEVELOPERS.md`, `${REPO}/blob/main/docs/NEW-DOMAIN-GUIDE.md`],
     };
     for (const [name, [open, readme]] of Object.entries(expected)) {

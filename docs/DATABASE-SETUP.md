@@ -80,7 +80,7 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 Run it once per variable and keep each result for step 4. The same command works on Linux and macOS.
 
-Variables that take a generated password (check `.env.example` and `domains/*/env.example` for the
+Variables that take a generated password (check `.env.example` and `apps/*/domain/env.example` for the
 current list):
 
 | Variable                       | Role it sets the password of |
@@ -95,7 +95,7 @@ passwords, so leave the role URLs out of `.env`. If you set a role URL, its pass
 matching value here (`dev.py` fails otherwise). Never set one to an empty value.
 
 The Cloud fingerprint key. Cloud refuses to start unless `ZOGO_CLOUD_SECRET_FINGERPRINT_KEY` is valid
-base64 (validated in `domains/cloud/zogo_cloud/settings.py`), and the template asks for at least 32 bytes.
+base64 (validated in `apps/zogo-cloud/domain/zogo_cloud/settings.py`), and the template asks for at least 32 bytes.
 
 ```powershell
 uv run python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
@@ -258,7 +258,7 @@ cp .env.example .env
 `.env` is read by Alembic, the scripts and the dev workflow. A variable already set in your shell wins over
 `.env`, because the loader never overrides existing variables.
 
-Variables for the database (names from `.env.example` and `domains/*/env.example`):
+Variables for the database (names from `.env.example` and `apps/*/domain/env.example`):
 
 | Variable                                                                                                       | Role / purpose                                                                    |
 | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -321,7 +321,7 @@ Migrations connect with `ZOGO_MIGRATION_DATABASE_URL` only. `migrate`, `seed`, `
 
 1. Make sure `.env` has `ZOGO_ENV=local` and the passwords from section 2.
 2. Run both migration trees. `pnpm dev:migrate` runs `alembic upgrade head` for the root tree, then
-   `alembic -c <domains/*/alembic.ini> upgrade head` for each domain tree (today, Status Desk).
+   `alembic -c <apps/*/domain/alembic.ini> upgrade head` for each domain tree (today, Status Desk).
 
    ```powershell
    pnpm dev:migrate
@@ -331,7 +331,7 @@ Migrations connect with `ZOGO_MIGRATION_DATABASE_URL` only. `migrate`, `seed`, `
 
    ```powershell
    uv run alembic upgrade head
-   uv run alembic -c domains/status-desk/alembic.ini upgrade head
+   uv run alembic -c apps/status-desk/domain/alembic.ini upgrade head
    ```
 
    Logs: `build/dev/alembic.log` and `build/dev/alembic-status-desk.log`. Run the root tree first.
@@ -341,8 +341,8 @@ Migrations connect with `ZOGO_MIGRATION_DATABASE_URL` only. `migrate`, `seed`, `
    ```powershell
    uv run alembic current
    uv run alembic heads
-   uv run alembic -c domains/status-desk/alembic.ini current
-   uv run alembic -c domains/status-desk/alembic.ini heads
+   uv run alembic -c apps/status-desk/domain/alembic.ini current
+   uv run alembic -c apps/status-desk/domain/alembic.ini heads
    ```
 
    In the current code the root head is `mission_engine_0004` (chain: `platform_0001`, `platform_0002`,
@@ -405,7 +405,7 @@ $env:ZOGO_MIGRATION_DATABASE_URL = "<test-admin-database-url>"
 uv run python scripts/reset_test_database.py --dry-run
 uv run python scripts/reset_test_database.py
 uv run alembic upgrade head
-uv run alembic -c domains/status-desk/alembic.ini upgrade head
+uv run alembic -c apps/status-desk/domain/alembic.ini upgrade head
 ```
 
 `--dry-run` runs the guards and drops nothing. Clear the overrides when you are done:

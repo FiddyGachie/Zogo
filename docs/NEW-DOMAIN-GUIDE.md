@@ -1,8 +1,8 @@
 # Build a new ZOGO domain
 
 This guide takes you from an empty directory to a registered, tested domain app. A domain is a
-Python package under `domains/<name>/` plus an optional frontend under `apps/<name>-web/`. It
-adds no code to `packages/`, `services/api/` or `workers/`.
+Python package under `apps/<name>/domain/` plus an optional frontend under `apps/<app>/web/`. It
+adds no code to `skeleton/packages/`, `skeleton/api/` or `skeleton/worker/`.
 
 Companion documents: [APP-SETUP.md](APP-SETUP.md) (run and check the stack),
 [DATABASE-SETUP.md](DATABASE-SETUP.md) (roles and databases), [API-ERRORS.md](API-ERRORS.md)
@@ -16,16 +16,16 @@ Throughout, `my_app` is the app id and `MyApp` its class-name form.
 
 | Capability                            | Where it lives                                                                   | What your domain gets                                                                              |
 | ------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Authentication                        | `packages/platform_core/platform_core/auth`, `services/api`                      | An authenticated identity on every route.                                                          |
+| Authentication                        | `skeleton/packages/platform_core/platform_core/auth`, `skeleton/api`                      | An authenticated identity on every route.                                                          |
 | Tenant isolation                      | `platform_core.request_context`, `tenant_resolution`, `zogo_api.dependencies`    | `RequestContext.tenant_id`, derived server-side. A tenant or app id in a request body is rejected. |
-| Database roles and row-level security | `migrations/` (root tree), `platform.current_tenant()`, `platform.current_app()` | A restricted role per app, and helper functions your policies call.                                |
-| Mission engine                        | `packages/mission-core`, `workers/mission-worker`                                | Durable missions, task graph, leases, approvals, action receipts, verification.                    |
-| Policy                                | `packages/policy`                                                                | Deterministic, deny-by-default evaluation of write-capable tools.                                  |
-| Agent runtime and model gateway       | `packages/agent-runtime`, `packages/model-gateway`                               | Optional agents behind the `AgentRuntime` interface.                                               |
-| Observability                         | `packages/observability`                                                         | Correlation ids, redaction, tracing hooks.                                                         |
-| Frontend shell                        | `packages/ui` (`@zogo/ui`)                                                       | Sign-in, tenant picker, app shell, mission views.                                                  |
+| Database roles and row-level security | `skeleton/migrations/` (root tree), `platform.current_tenant()`, `platform.current_app()` | A restricted role per app, and helper functions your policies call.                                |
+| Mission engine                        | `skeleton/packages/mission-core`, `skeleton/worker`                                | Durable missions, task graph, leases, approvals, action receipts, verification.                    |
+| Policy                                | `skeleton/packages/policy`                                                                | Deterministic, deny-by-default evaluation of write-capable tools.                                  |
+| Agent runtime and model gateway       | `skeleton/packages/agent-runtime`, `skeleton/packages/model-gateway`                               | Optional agents behind the `AgentRuntime` interface.                                               |
+| Observability                         | `skeleton/packages/observability`                                                         | Correlation ids, redaction, tracing hooks.                                                         |
+| Frontend shell                        | `skeleton/packages/ui` (`@zogo/ui`)                                                       | Sign-in, tenant picker, app shell, mission views.                                                  |
 
-**A domain adds** (all inside `domains/my_app/`):
+**A domain adds** (all inside `apps/my-app/domain/`):
 
 | Piece         | File                        | Purpose                                                     |
 | ------------- | --------------------------- | ----------------------------------------------------------- |
@@ -47,7 +47,7 @@ Dependency direction: the platform never imports a domain. The API finds your ap
 ## 2. Quick start
 
 ```bash
-uv run python scripts/new_app.py --app-id my_app --title "My App" --out domains/my_app
+uv run python scripts/new_app.py --app-id my_app --title "My App" --out apps/my-app/domain
 ```
 
 Rules: `--app-id` matches `^[a-z][a-z0-9_]{2,31}$`. `--title` is 1 to 60 characters of letters,
@@ -60,7 +60,7 @@ passes. On success it prints `SCAFFOLD_OK my_app <path>`; on failure it prints a
 What it generates:
 
 ```text
-domains/my_app/
+apps/my-app/domain/
   pyproject.toml        entry point  [project.entry-points."zogo.apps"]  my_app = "zogo_my_app.app:get_app"
   manifest.yaml
   env.example
@@ -69,17 +69,17 @@ domains/my_app/
                         tools, mission_types, verifiers, policies
   tests/                conftest and tests for settings, services and registration
   migrations/           alembic.ini skeleton, versions/, README.md (no revision yet)
-  frontend/README.md    how to build apps/my_app-web
+  frontend/README.md    how to build apps/my-app/web
 ```
 
 Make it live:
 
-1. `uv sync --all-packages` (the workspace glob `domains/*` picks the new member up and updates
+1. `uv sync --all-packages` (the workspace glob `apps/*/domain` picks the new member up and updates
    `uv.lock`).
-2. Add `"domains/my_app"` to `[tool.mypy] mypy_path` and `[tool.pytest.ini_options] pythonpath` in the
-   root `pyproject.toml`, next to `domains/cloud`. These are root settings, not core code.
-3. `uv run pytest domains/my_app/tests`.
-4. Copy the lines of `domains/my_app/env.example` into `.env`. The API exits at startup, naming the
+2. Add `"apps/my-app/domain"` to `[tool.mypy] mypy_path` and `[tool.pytest.ini_options] pythonpath` in the
+   root `pyproject.toml`, next to `apps/zogo-cloud/domain`. These are root settings, not core code.
+3. `uv run pytest apps/my-app/domain/tests`.
+4. Copy the lines of `apps/my-app/domain/env.example` into `.env`. The API exits at startup, naming the
    variable, if `ZOGO_DATABASE_URL_MY_APP`, `ZOGO_STORAGE_ACCESS_KEY_MY_APP` or
    `ZOGO_STORAGE_SECRET_KEY_MY_APP` is missing for any discovered app.
 5. Add a database tree when you need persistence (section 5), then install the app for a tenant.
@@ -159,7 +159,7 @@ ZOGO Home, which has one write-capable tool, declares six:
 
 ## 5. Database pattern
 
-Persistence is optional until you need it. The working reference is `domains/status-desk/`
+Persistence is optional until you need it. The working reference is `apps/status-desk/domain/`
 (`alembic.ini`, `migrations/env.py`, `migrations/versions/0001_status_desk_schema.py`). The
 scaffold's `migrations/README.md` has the full procedure; the rules are:
 
@@ -194,10 +194,10 @@ NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION`. It owns nothing.
 - **Reversible.** `downgrade()` drops this revision's tables in reverse order, revokes its grants
   with guarded statements and keeps the schema. The role is dropped only when
   `ZOGO_MIGRATION_DROP_ROLES=1`.
-- **Wiring.** `scripts/dev.py migrate` finds `domains/<app>/alembic.ini` at the domain root. The
+- **Wiring.** `scripts/dev.py migrate` finds `apps/<app>/domain/alembic.ini` at the domain root. The
   scaffold puts the skeleton in `migrations/`; copy it up and set `script_location` if you want
   `dev.py` to run it. `migrations/env.py` of a domain has the same module name as the root
-  `migrations/env.py`, so add it to `[tool.mypy] exclude` as Status Desk does.
+  `skeleton/migrations/env.py`, so add it to `[tool.mypy] exclude` as Status Desk does.
 
 Then replace `InMemoryMyAppRepository` with a SQL repository that implements the same Protocol
 and return it from `services.default_service`. Routes, tools and verifiers do not change.
@@ -345,8 +345,8 @@ evidence item for the read (`mission_core.services.evidence_service`) and return
 
 ## 11. Frontend pattern
 
-The domain package generates no UI. Build `apps/my_app-web/` on `@zogo/ui`; the reference is
-`apps/status-desk-web/`. `domains/my_app/frontend/README.md` has the step list.
+The domain package generates no UI. Build `apps/my-app/web/` on `@zogo/ui`; the reference is
+`apps/status-desk/web/`. `apps/my-app/domain/frontend/README.md` has the step list.
 
 - `src/main.tsx` renders
   `<ZogoApp config={parseZogoEnv(import.meta.env)} brand="My App">` around your pages.
@@ -356,7 +356,7 @@ The domain package generates no UI. Build `apps/my_app-web/` on `@zogo/ui`; the 
   Also set `VITE_ZOGO_API_BASE_URL=/api/v1` and `VITE_ZOGO_AUTH_MODE`.
 - `vite.config.ts` proxies `/api` to `http://127.0.0.1:8001` so local development needs no CORS
   setup, and calls `guardAuthMode()` so a build with `local-test` auth is refused.
-- Import only from `@zogo/ui`. Keep domain pages in your app. Add a component to `packages/ui`
+- Import only from `@zogo/ui`. Keep domain pages in your app. Add a component to `skeleton/packages/ui`
   only when two apps need it.
 - Every view has loading, empty, error and success states, semantic HTML and keyboard access.
 - `scripts/dev.py start` launches the three reference frontends only. Run yours with
@@ -385,10 +385,10 @@ A domain is complete when every item is true and you have run the check, not jus
 9. **Database.** The revision creates the role, RLS policies on `platform.current_tenant()` and
    `platform.current_app()`, least-privilege grants and a tested downgrade; the install row exists
    for the demo tenant. Skip only if you deliberately stay in memory, and say so in your README.
-10. **Frontend.** `apps/my_app-web` builds with the other apps absent
-    (`node scripts/check_frontend_isolation.mjs my_app-web`) and `VITE_ZOGO_APP_ID` equals the
+10. **Frontend.** `apps/my-app/web` builds with the other apps absent
+    (`node scripts/check_frontend_isolation.mjs my-app`) and `VITE_ZOGO_APP_ID` equals the
     server `app_id`.
-11. **Quality gates.** These exit 0: `uv run pytest domains/my_app/tests`, `uv run ruff check`,
+11. **Quality gates.** These exit 0: `uv run pytest apps/my-app/domain/tests`, `uv run ruff check`,
     `uv run mypy`, `uv run python scripts/validate_workspace.py`,
     `uv run python scripts/check_import_boundaries.py`. Docs and UI text make no claim your
     verifiers cannot back.
@@ -397,9 +397,9 @@ A domain is complete when every item is true and you have run the check, not jus
 
 | App         | Path                                                                             | Learn from it                                                                                                                  |
 | ----------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| ZOGO Home   | `domains/home/zogo_home/manifest.py`, `registry.py`                              | The ordered five-stage `register_home` hook and typed registry sinks. Simulator-first, one write-capable tool behind approval. |
-| ZOGO Cloud  | `domains/cloud/zogo_cloud/routes.py`, `settings.py`, `manifest.py`, `verifiers/` | Route and store wiring, a large validated settings class, `ToolRegistration` declarations, deterministic verifiers.            |
-| Status Desk | `domains/status-desk/`, `apps/status-desk-web/`                                  | A third-party app with its own Alembic tree (role, RLS, grants, downgrade) and a Vite frontend on `@zogo/ui`.                  |
+| ZOGO Home   | `apps/zogo-home/domain/zogo_home/manifest.py`, `registry.py`                              | The ordered five-stage `register_home` hook and typed registry sinks. Simulator-first, one write-capable tool behind approval. |
+| ZOGO Cloud  | `apps/zogo-cloud/domain/zogo_cloud/routes.py`, `settings.py`, `manifest.py`, `verifiers/` | Route and store wiring, a large validated settings class, `ToolRegistration` declarations, deterministic verifiers.            |
+| Status Desk | `apps/status-desk/domain/`, `apps/status-desk/web/`                                  | A third-party app with its own Alembic tree (role, RLS, grants, downgrade) and a Vite frontend on `@zogo/ui`.                  |
 
-Read these as references, not templates to copy. The scaffold in `domains/_template/` is the
+Read these as references, not templates to copy. The scaffold in `skeleton/template/` is the
 starting point, and `tests/` shows how reference apps are checked.

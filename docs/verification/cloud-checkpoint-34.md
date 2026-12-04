@@ -28,7 +28,7 @@ The last three were not caused by Cloud work; they came from earlier Home work i
 
 ## Fixes made
 
-- `.env.example` and `domains/cloud/env.example`: the comment for `ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT` now reads "local_checkout root. Optional: empty or an absolute existing directory. Only valid when ZOGO_ENV is local or test." `test_env_templates.py` passes after the change.
+- `.env.example` and `apps/zogo-cloud/domain/env.example`: the comment for `ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT` now reads "local_checkout root. Optional: empty or an absolute existing directory. Only valid when ZOGO_ENV is local or test." `test_env_templates.py` passes after the change.
 
 ## Not done
 
