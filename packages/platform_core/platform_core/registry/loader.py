@@ -66,6 +66,26 @@ def _default_discover(group: str) -> Iterable[EntryPointLike]:
     return entry_points(group=group)
 
 
+PROVIDER_ENTRY_POINT_GROUPS: frozenset[str] = frozenset({"zogo.purge"})
+
+
+def load_provider_factories(group: str) -> dict[str, Callable[[], object]]:
+    """Load the factories registered in an allowlisted non-app group, by entry point name.
+
+    Only groups in ``PROVIDER_ENTRY_POINT_GROUPS`` are accepted (``ValueError`` otherwise), so
+    callers cannot discover arbitrary groups. A failing entry point propagates its exception.
+    """
+    if group not in PROVIDER_ENTRY_POINT_GROUPS:
+        raise ValueError(f"entry point group not allowed: {group}")
+    factories: dict[str, Callable[[], object]] = {}
+    for ep in _default_discover(group):
+        produced = ep.load()
+        if not callable(produced):
+            raise TypeError(f"entry point {ep.name} in {group} is not callable")
+        factories[ep.name] = produced
+    return factories
+
+
 def load_apps(
     registry: AppRegistry,
     groups: frozenset[str] = ALLOWED_ENTRY_POINT_GROUPS,

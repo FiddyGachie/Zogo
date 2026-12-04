@@ -1,0 +1,36 @@
+{
+  "advisories": {
+    "9001": {
+      "id": 9001,
+      "module_name": "sample-pkg-alpha",
+      "severity": "low",
+      "title": "ZOGO-SAMPLE-0001 synthetic low advisory",
+      "url": "https://example.invalid/ZOGO-SAMPLE-0001",
+      "vulnerable_versions": "<1.0.0",
+      "patched_versions": ">=1.0.0",
+      "findings": [{"version": "0.9.0", "paths": [".>sample-pkg-alpha"]}]
+    },
+    "9002": {
+      "id": 9002,
+      "module_name": "sample-pkg-alpha",
+      "severity": "critical",
+      "title": "ZOGO-SAMPLE-0002 synthetic critical advisory",
+      "url": "https://example.invalid/ZOGO-SAMPLE-0002",
+      "vulnerable_versions": "<2.0.0"
+    },
+    "9003": {
+      "id": 9003,
+      "module_name": "sample-pkg-beta",
+      "severity": "moderate",
+      "title": "ZOGO-SAMPLE-0003 synthetic moderate advisory",
+      "url": "https://example.invalid/ZOGO-SAMPLE-0003",
+      "vulnerable_versions": ">=3.0.0 <3.4.0"
+    },
+    "9004": {
+      "id": 9004,
+      "module_name": "sample-pkg-gamma",
+      "severity": "high"
+    }
+  },
+  "metadata": {"vulnerabilities": {"low": 1, "moderate": 1, "high": 1, "critical": 1}}
+}

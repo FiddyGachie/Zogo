@@ -14,9 +14,9 @@ installed provider and deletes nothing.
 from __future__ import annotations
 
 from datetime import datetime
-from importlib.metadata import entry_points
-from typing import Protocol
+from typing import Protocol, cast
 
+from platform_core.registry.loader import load_provider_factories
 from sqlalchemy.engine import Connection
 
 
@@ -40,7 +40,10 @@ class PurgeProvider(Protocol):
 
 def installed_providers() -> dict[str, PurgeProvider]:
     """Every installed ``zogo.purge`` provider, by entry point name."""
-    return {ep.name: ep.load()() for ep in entry_points(group="zogo.purge")}
+    return {
+        name: cast(PurgeProvider, factory())
+        for name, factory in load_provider_factories("zogo.purge").items()
+    }
 
 
 def main() -> int:

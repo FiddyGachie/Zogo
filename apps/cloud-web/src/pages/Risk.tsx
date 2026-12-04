@@ -155,6 +155,12 @@ export function RiskPage(): ReactElement {
                 </BentoCell>
               ))}
             </BentoGrid>
+            {data.limitations.includes("working_tree_dirty") ? (
+              <InlineNotice tone="warning">
+                The files read are the working copy and can differ from the commit named in the scope statement. Uncommitted changes, or an
+                unknown working-tree state, are not reflected in that commit.
+              </InlineNotice>
+            ) : null}
             {data.limitations.length > 0 ? (
               <GlassCard as="section" title="Limitations" tone="warning">
                 <ul className="cloud-list">

@@ -52,6 +52,8 @@ INSTALLATIONS: Final[tuple[SeedInstallation, ...]] = (
     SeedInstallation(UUID("00000000-0000-4000-8000-00000000d002"), TENANT_ALPHA_ID, "home"),
     SeedInstallation(UUID("00000000-0000-4000-8000-00000000d003"), TENANT_BETA_ID, "cloud"),
     SeedInstallation(UUID("00000000-0000-4000-8000-00000000d004"), TENANT_BETA_ID, "home"),
+    # Status Desk is installed for tenant_alpha only, so tenant_beta shows the not-installed path.
+    SeedInstallation(UUID("00000000-0000-4000-8000-00000000d005"), TENANT_ALPHA_ID, "status_desk"),
 )
 
 SEEDED_TABLES: Final[tuple[str, ...]] = (

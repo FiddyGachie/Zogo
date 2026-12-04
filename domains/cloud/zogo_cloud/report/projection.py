@@ -24,6 +24,22 @@ class RiskReport(BaseModel):
     limitations: list[str]
 
 
+def local_checkout_evidence_source(full_name: str, commit_sha: str) -> str:
+    """Evidence_Item ``source`` of a ``local_checkout`` assessment (R30.9)."""
+    return f"git:local_checkout:{full_name}@{commit_sha}"
+
+
+def local_checkout_scope_statement(commit_sha: str, working_tree_dirty: bool | None) -> str:
+    """Scope statement naming the provider, the short commit and the dirty value (R30.13)."""
+    dirty = "unknown" if working_tree_dirty is None else str(working_tree_dirty).lower()
+    return (
+        "ZOGO Cloud read the local working copy (provider local_checkout) at commit "
+        f"{commit_sha[:12]}; working_tree_dirty: {dirty}. The files read can differ from that "
+        "commit when the working tree is dirty or its state is unknown. No runtime telemetry "
+        "or live scanner execution is in scope."
+    )
+
+
 def build_risk_report(
     assessment_id: UUID,
     commit_sha: str,

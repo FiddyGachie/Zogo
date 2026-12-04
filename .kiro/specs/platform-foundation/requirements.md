@@ -112,7 +112,7 @@ Acceptance: Z-001, Z-015.
 
 #### Acceptance Criteria
 
-1. THE ZOGO_Platform SHALL provide `.env.example` listing every platform environment variable read by the API and the worker, with one comment line per variable stating its purpose and whether it is required, and documenting the per-app naming convention `ZOGO_DATABASE_URL_{APP_ID_UPPER}`, `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}`, `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}` and `ZOGO_APPROVAL_TTL_SECONDS_{APP_ID_UPPER}` without enumerating any app.
+1. THE ZOGO*Platform SHALL provide `.env.example` listing every platform environment variable read by the API and the worker, with one comment line per variable stating its purpose and whether it is required, and documenting the per-app naming convention `ZOGO_DATABASE_URL*{APP*ID_UPPER}`, `ZOGO_STORAGE_ACCESS_KEY*{APP*ID_UPPER}`, `ZOGO_STORAGE_SECRET_KEY*{APP*ID_UPPER}`and`ZOGO_APPROVAL_TTL_SECONDS*{APP_ID_UPPER}` without enumerating any app.
 2. THE `.env.example` file SHALL contain placeholder values only, and SHALL produce zero findings when scanned with the secret-scanner rules configured for the Scan_Job.
 3. WHEN the API starts, THE API SHALL load configuration into a typed Pydantic settings model.
 4. IF a required environment variable is missing or fails validation at startup, THEN THE API SHALL exit with a non-zero exit code before binding a network port and SHALL write one log record per invalid variable that names the variable and omits its value.
@@ -135,7 +135,7 @@ Acceptance: Z-002.
 5. IF the token is valid and the Identity has no Membership in any Tenant, THEN THE API SHALL respond with HTTP 403 and an Error_Envelope whose `error.code` is `no_membership`.
 6. IF the JWKS endpoint is unreachable and no cached key set younger than `ZOGO_OIDC_JWKS_CACHE_SECONDS` (default 3600) exists, THEN THE API SHALL reject the token and respond with HTTP 503 and an Error_Envelope whose `error.code` is `auth_provider_unavailable`.
 7. THE Error_Envelope for authentication failures SHALL NOT contain the token value, the expected audience, the issuer URL or the exception text of the validation library.
-8. THE OIDC_Adapter SHALL depend on no Supabase-specific package, and Supabase Auth SHALL be usable by setting only the `ZOGO_OIDC_*` variables.
+8. THE OIDC*Adapter SHALL depend on no Supabase-specific package, and Supabase Auth SHALL be usable by setting only the `ZOGO_OIDC*\*` variables.
 9. THE ZOGO_Platform SHALL provide contract tests that run the same cases against the OIDC_Adapter (using a locally generated key pair and a local test JWKS server) and against Local_Test_Auth, covering valid token, expired token, wrong audience, wrong issuer, disallowed algorithm and tampered signature, and each failing case SHALL yield HTTP 401 with `error.code` equal to `unauthenticated`.
 
 ### Requirement 4: Deterministic local test authentication
@@ -219,7 +219,7 @@ Acceptance: Z-003.
 #### Acceptance Criteria
 
 1. THE Manifest_Schema SHALL be a Pydantic model with `extra="forbid"`, a required integer `manifest_version`, and required fields `app_id`, `display_name`, `description`, `modules`, `required_permissions` and `storage_prefix`.
-2. THE Manifest_Schema SHALL require `app_id` to match the regular expression `^[a-z][a-z0-9_]{2,31}$`.
+2. THE Manifest*Schema SHALL require `app_id` to match the regular expression `^[a-z]a-z0-9*]{2,31}$`.
 3. WHEN a valid App_Manifest is loaded, THE App_Registry SHALL store it under its `app_id` and return it by `app_id` with field values equal to the loaded values.
 4. IF an App_Manifest contains a field not defined in the Manifest_Schema, THEN THE App_Registry SHALL reject it with `error.code` equal to `invalid_manifest` and list each unknown field path in `error.details`, and the registration endpoint SHALL respond with HTTP 422.
 5. IF an App_Manifest has a `manifest_version` outside the supported set, THEN THE App_Registry SHALL reject it with `error.code` equal to `unsupported_manifest_version` and list the supported versions in `error.details`.
@@ -239,7 +239,7 @@ Acceptance: Z-003.
 19. THE ZOGO_Platform SHALL require no edit to `packages/`, `services/api/` or the Module_Allowlist of any other app in order to add an app that declares a `zogo.apps` entry point.
 20. THE `cloud` and `home` apps SHALL each declare a `zogo.apps` entry point in their own `domains/<app>/pyproject.toml`; WHERE an app is not yet migrated to an entry point, THE Composition_Root SHALL supply its App_Definition to the App_Registry; and THE ZOGO_Platform SHALL document in `docs/DEPLOYMENT.md` that the Composition_Root is transitional, is used by no app in the reference set, and is retained as a mechanism for unmigrated apps.
 21. IF an entry point fails to load or returns an invalid App_Definition, THEN THE API SHALL exit with a non-zero exit code before binding a network port and SHALL log the distribution name, the entry point name and each validation error.
-22. WHERE an App_Manifest contains the optional field `tools`, THE Manifest_Schema SHALL require each entry to match `^[a-zA-Z0-9_-]{1,64}$` and to contain no dot, and THE App_Registry SHALL reject any other entry with `error.code` equal to `invalid_manifest`.
+22. WHERE an App*Manifest contains the optional field `tools`, THE Manifest_Schema SHALL require each entry to match `^[a-zA-Z0-9*-]{1,64}$`and to contain no dot, and THE App_Registry SHALL reject any other entry with`error.code`equal to`invalid_manifest`.
 23. THE App_Definition SHALL name its App_Env_Template, and THE ZOGO_Platform SHALL provide `domains/cloud/env.example` and `domains/home/env.example`.
 
 ### Requirement 9: App data and storage boundaries
@@ -254,12 +254,12 @@ Acceptance: Z-003.
 2. THE ZOGO_Platform SHALL create the App_Roles `zogo_app_cloud` and `zogo_app_home`, where each holds USAGE and DML privileges on its own App_Schema and holds no privilege on the other App_Schema.
 3. WHEN the API handles a request routed to `app_id` `cloud`, THE API SHALL execute app-schema statements through the `zogo_app_cloud` connection, and WHEN routed to `home`, through the `zogo_app_home` connection.
 4. THE ZOGO_Platform SHALL provide a test that connects as `zogo_app_cloud` and asserts SQLSTATE `42501` for `SELECT` on every table in `app_home`, and the mirrored test for `zogo_app_home` against `app_cloud`.
-5. THE ZOGO_Platform SHALL read the App_Role connection string of each app from the variable `ZOGO_DATABASE_URL_{APP_ID_UPPER}` (for example `ZOGO_DATABASE_URL_CLOUD` and `ZOGO_DATABASE_URL_HOME`), so that one app deployment can be configured with only its own credentials.
-6. THE Storage_Adapter SHALL write every object under the Storage_Prefix, and each app SHALL use its own storage credentials from `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}` and `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}` (for example the `_CLOUD` and `_HOME` variants).
+5. THE ZOGO*Platform SHALL read the App_Role connection string of each app from the variable `ZOGO_DATABASE_URL*{APP_ID_UPPER}`(for example`ZOGO_DATABASE_URL_CLOUD`and`ZOGO_DATABASE_URL_HOME`), so that one app deployment can be configured with only its own credentials.
+6. THE Storage*Adapter SHALL write every object under the Storage_Prefix, and each app SHALL use its own storage credentials from `ZOGO_STORAGE_ACCESS_KEY*{APP*ID_UPPER}`and`ZOGO_STORAGE_SECRET_KEY*{APP_ID_UPPER}`(for example the`\_CLOUD`and`\_HOME` variants).
 7. WHERE the storage provider supports prefix-scoped credentials, `docs/DEPLOYMENT.md` SHALL describe the credential policy that limits each app credential to its `{app_id}/` prefix.
 8. THE ZOGO_Platform SHALL give `apps/cloud-web` and `apps/home-web` each their own Vite environment template, build command and deploy configuration, and a build of one frontend SHALL exit with code 0 with the other frontend's directory absent.
 9. THE API SHALL resolve `app_id` from the validated route and the Tenant's installed apps, and SHALL NOT use an `app_id` in a request body to select a database connection or Storage_Prefix.
-10. THE ZOGO_Platform SHALL derive per-app setting names, database role names and schema names from `app_id` only through one function, so that for every valid `app_id` the names are `ZOGO_DATABASE_URL_{APP_ID_UPPER}`, `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}`, `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}`, `ZOGO_APPROVAL_TTL_SECONDS_{APP_ID_UPPER}`, `zogo_app_{app_id}` and `app_{app_id}`. The foundation only names the approval TTL setting. Its meaning, default and validation are defined by mission-engine Requirement 11 (criterion 14), and it is not a required variable for startup under criterion 11.
+10. THE ZOGO*Platform SHALL derive per-app setting names, database role names and schema names from `app_id` only through one function, so that for every valid `app_id` the names are `ZOGO_DATABASE_URL*{APP*ID_UPPER}`, `ZOGO_STORAGE_ACCESS_KEY*{APP*ID_UPPER}`, `ZOGO_STORAGE_SECRET_KEY*{APP*ID_UPPER}`, `ZOGO_APPROVAL_TTL_SECONDS*{APP*ID_UPPER}`, `zogo_app*{app*id}`and`app*{app_id}`. The foundation only names the approval TTL setting. Its meaning, default and validation are defined by mission-engine Requirement 11 (criterion 14), and it is not a required variable for startup under criterion 11.
 11. IF a setting required by the naming convention for a discovered app is missing or invalid, THEN THE API SHALL exit with a non-zero exit code before binding a network port and SHALL log the variable name without its value.
 
 ### Requirement 10: Health and readiness endpoints
@@ -348,7 +348,7 @@ Acceptance: Z-001, Z-002.
 2. WHEN `uv run alembic upgrade head` runs a second time on the same database, THE ZOGO_Platform SHALL change no schema object and SHALL exit with code 0.
 3. THE ZOGO_Platform SHALL provide a CI test that runs `alembic upgrade head`, `alembic downgrade base` and `alembic upgrade head` on an empty database, asserts exit code 0 for each, and asserts a schema dump difference of zero lines between the first and last state.
 4. THE CI SHALL fail IF `alembic heads` outputs more than one revision.
-5. THE migration files SHALL contain no App_Role password, and the migration command SHALL read each role password from a `ZOGO_*` environment variable.
+5. THE migration files SHALL contain no App*Role password, and the migration command SHALL read each role password from a `ZOGO*\*` environment variable.
 6. WHEN the Seed_Script runs on a migrated database, THE Seed_Script SHALL insert the Tenants `tenant_alpha` and `tenant_beta` through the Tenant_Factory with `is_demo` equal to true, the Memberships `alice` (owner of alpha), `bob` (member of alpha), `carol` (owner of beta) and `dave` (member of alpha and beta), each with issuer equal to the Local_Issuer, and installations of `cloud` and `home` in both Tenants, using fixed UUIDs.
 7. WHEN the Seed_Script runs twice, THE Seed_Script SHALL leave the row count of every seeded table unchanged by the second run and SHALL exit with code 0 (idempotence).
 8. IF `ZOGO_ENV` is `staging` or `production`, THEN THE Seed_Script SHALL exit non-zero without writing any row.
@@ -436,3 +436,233 @@ Acceptance: Z-002.
 | Z-014 Observability (foundation portion)      | 10, 11, 12                    |
 | Z-015 Security hygiene (scanning portion)     | 2, 4, 10, 15                  |
 | Z-004 Mission durability (prerequisite only)  | 16                            |
+
+---
+
+# Amendment A: Real sign-in with Supabase Auth, onboarding and the Tailwind UI foundation
+
+This amendment adds Requirements 19 to 28. It does not change Requirements 1 to 18. Where it supersedes a criterion, the criterion is named in "Relationship to earlier requirements" at the end. Supabase Auth stays the reference OIDC provider behind the provider-neutral adapter (tech rule). Nothing here claims that the system is secure by itself. Each claim is tied to a test or to a documented provider setting that the owner must verify.
+
+## Amendment A Glossary
+
+- **Supabase_Auth**: The hosted Supabase Auth service (GoTrue) of one Supabase project, used as the reference OIDC provider. Its issuer is `https://<project-ref>.supabase.co/auth/v1`.
+- **Auth_Client**: The single browser module in `packages/ui/src/auth/` that imports the Supabase auth client library. No other module imports it.
+- **Public_Auth_Config**: The two public values `VITE_ZOGO_SUPABASE_URL` and `VITE_ZOGO_SUPABASE_ANON_KEY`. The key is the project's anon or publishable key, which is public by design and grants no access without Supabase policies.
+- **Auth_Session**: The access token, refresh token and expiry held by the Auth_Client for one browser tab.
+- **Workspace**: The user-facing word for a Tenant. Workspace ids are never shown for entry or sent by the client as scope.
+- **Invitation**: A server-side record that lets one Identity join one Tenant with one Role (not `owner`) by presenting an Invitation_Code.
+- **Invitation_Code**: A random secret of at least 128 bits, shown once to the inviter, stored only as a SHA-256 hash.
+- **Onboarding_State**: The server-derived answer to "which first step may this signed-in Identity take", computed from the validated Identity and its Memberships.
+- **Test_Credentials**: Email and password of Supabase test accounts that the owner creates. They are supplied through environment variables or a secret store and are never committed.
+- **Design_Tokens**: The CSS custom properties in `packages/ui/src/tokens.css` and the Tailwind theme entries that reference them.
+- **Component_Library**: The shared React components in `packages/ui` listed in Requirement 25.
+- **Auth_Screen**: One of sign in, sign up, verify email, forgot password, reset password, onboarding, signed-out.
+
+## Requirements (Amendment A)
+
+### Requirement 19: Sign-in, sign-up and session handling through Supabase Auth
+
+**User Story:** As a new or returning user, I want to create an account, verify my email, sign in, reset my password and sign out, so that I can use ZOGO with my own identity.
+
+Acceptance: Z-002.
+
+#### Acceptance Criteria
+
+1. WHERE `VITE_ZOGO_AUTH_MODE` equals `oidc`, THE Auth_Client SHALL provide sign up with email and password, sign in with email and password, password reset by email, sign out and session refresh through Supabase_Auth, configured only from the Public_Auth_Config.
+2. THE Auth_Client SHALL configure the PKCE flow for every flow that returns to the application by redirect (email verification and password reset), and SHALL NOT use the implicit flow or read an access token from a URL fragment or query string.
+3. THE Auth_Client SHALL keep the access token and refresh token in memory of the current tab only, and SHALL NOT write either token, or any value derived from them other than the non-secret expiry, to `localStorage`, `sessionStorage`, cookies, IndexedDB, logs or telemetry. The PKCE code verifier MAY be held in `sessionStorage` for the duration of one redirect and SHALL be removed after the code exchange or failure.
+4. WHEN the page is reloaded or the tab is closed, THE Auth_Client SHALL treat the user as signed out and the application SHALL show the sign-in screen with the original path preserved through `safeReturnTo`.
+5. WHEN a token is within 60 seconds of expiry, THE Auth_Client SHALL refresh it once through the refresh token before the next API call, and IF the refresh fails, THEN THE application SHALL clear the Auth_Session and the query cache and show the sign-in screen with the message `Your session is no longer valid. Sign in again to continue.`.
+6. WHEN the user signs out, THE Auth_Client SHALL revoke the session at Supabase_Auth for the current tab only, clear the Auth_Session, clear `zogo.session.*` keys and the React Query cache, and navigate to the signed-out screen.
+7. THE Auth_Client SHALL send the access token only in the `Authorization: Bearer` header of requests to the configured API base URL, and SHALL NOT attach it to any other origin.
+8. WHEN sign up succeeds or the email already exists, THE application SHALL show the same `Check your email` screen with identical wording and timing behaviour, and SHALL NOT reveal whether the address was already registered.
+9. WHEN a password reset is requested for any syntactically valid email, THE application SHALL show the same confirmation message whether or not an account exists.
+10. IF sign-in fails for any reason reported by Supabase_Auth (wrong password, unknown email, unconfirmed email, rate limit), THEN THE application SHALL show one generic message `The email or password is not correct, or the account is not ready. Try again or reset your password.` and a separate always-visible `Resend verification email` action, and SHALL NOT vary text, focus target or response time by failure reason; a rate-limit response MAY additionally show `Too many attempts. Wait a minute and try again.` without naming an account.
+11. THE application SHALL enforce a client-side password policy of at least 12 characters on sign up and reset, SHALL show validation messages linked to the field with `aria-describedby`, and SHALL treat the server-side Supabase_Auth policy as authoritative.
+12. IF the PKCE code exchange fails (for example the verification link was opened in a different browser or tab so the verifier is missing, or the code expired), THEN THE application SHALL show a screen that states the link could not be completed and offers `Back to sign in` and `Resend verification email`, and SHALL NOT sign the user in.
+13. THE Auth_Client SHALL be the only module that imports a Supabase package, and a lint test SHALL fail when another module under `packages/ui/src/` or `apps/*/src/` imports one.
+14. THE application SHALL NOT include a Supabase service-role key, secret key, JWT secret or database URL in any frontend bundle, and the bundle scan of Requirement 17.8 SHALL fail on `sb_secret_` keys and on any embedded JWT whose `role` claim is not `anon`.
+15. THE ZOGO_Platform SHALL document the Supabase project settings that this flow depends on in `docs/auth/supabase-setup.md`: email confirmation required, anonymous sign-ins disabled, exact redirect URL allowlist without wildcards, asymmetric JWT signing keys enabled, password policy, custom SMTP for production use, and provider rate limits (marked unverified until the owner checks the current project values).
+
+### Requirement 20: API validation of Supabase access tokens
+
+**User Story:** As a security reviewer, I want the API to accept only well-formed access tokens issued by the configured Supabase project for signed-in users, so that forged, expired or misdirected tokens are rejected.
+
+Acceptance: Z-002.
+
+#### Acceptance Criteria
+
+1. WHERE `ZOGO_AUTH_MODE` equals `oidc`, THE OIDC_Adapter SHALL validate the signature against the JWKS of `ZOGO_OIDC_ISSUER`, with `ZOGO_OIDC_JWKS_URL` defaulting to `<issuer>/.well-known/jwks.json`, and SHALL apply the checks of Requirement 3.2 and 3.3 unchanged (issuer, audience, expiry, `nbf`, algorithm allowlist, key ID, non-empty `sub`).
+2. THE ZOGO_Platform SHALL document `ZOGO_OIDC_AUDIENCE=authenticated` and `ZOGO_OIDC_ALLOWED_ALGS=ES256,RS256` for a Supabase project that uses asymmetric signing keys, and SHALL state that a project that signs access tokens with a shared HS256 secret is not supported because Requirement 3.3 rejects HMAC algorithms.
+3. THE OIDC_Adapter SHALL accept an optional settings value `ZOGO_OIDC_REQUIRED_CLAIMS` (comma-separated `name=value` pairs, default empty, documented as `role=authenticated` for Supabase) and SHALL reject a token whose claim differs or is absent.
+4. WHERE `ZOGO_OIDC_REJECT_ANONYMOUS` is `true` (the default in `staging` and `production`), THE OIDC_Adapter SHALL reject a token whose `is_anonymous` claim is `true`.
+5. THE OIDC_Adapter SHALL return an Identity whose issuer equals `ZOGO_OIDC_ISSUER` exactly and whose subject equals `sub`, and THE API SHALL map the Identity to Memberships only through the Identity_Key (issuer, subject) of Requirement 5.1, so that no new identity table is required.
+6. THE API SHALL NOT use the `email`, `user_metadata` or `app_metadata` claims to select a Tenant, a Role or a permission. THE API MAY read the `email` claim only to compare it with an Invitation bound to an email address (Requirement 21.7).
+7. THE API SHALL accept credentials only in the `Authorization: Bearer` header, SHALL ignore cookies for authentication, and SHALL answer cross-origin requests only for the exact origins in `ZOGO_CORS_ALLOWED_ORIGINS` (no wildcard, no `Access-Control-Allow-Credentials`).
+8. THE ZOGO_Platform SHALL provide negative contract tests, run against a locally generated key pair and a local JWKS server, that each yield HTTP 401 with `error.code` equal to `unauthenticated` and no detail about the cause for: a tampered payload, a tampered signature, an expired token, a token with `nbf` in the future beyond skew, a wrong issuer, a wrong audience, `alg` equal to `none`, an HS256 token signed with the public key as secret, an unknown `kid`, a missing `kid`, a missing `sub`, `role` equal to `anon`, `is_anonymous` equal to `true`, and a token whose `iss` is `zogo-local` presented in `oidc` mode.
+9. THE ZOGO_Platform SHALL provide tests showing that a valid token for an Identity with no Membership yields HTTP 403 `no_membership` on `/api/v1/me` and on every tenant-scoped route, and that a valid token for a member of Tenant B receives HTTP 404 for a Tenant A row and HTTP 403 `tenant_not_permitted` when `X-Zogo-Tenant` names Tenant A.
+
+### Requirement 21: Onboarding without a pre-existing Membership
+
+**User Story:** As a newly signed-up user, I want to create my own workspace or join one by invitation, so that I can start without an administrator creating my access by hand.
+
+Acceptance: Z-002.
+
+#### Acceptance Criteria
+
+1. WHEN an Identity is authenticated and holds no Membership, THE API SHALL grant it access only to the onboarding endpoints of this requirement, `GET /api/v1/me` returning 403 `no_membership` (Requirement 3.5), and the Health_Endpoint and Readiness_Endpoint, and SHALL grant no tenant data.
+2. THE API SHALL provide `GET /api/v1/onboarding`, requiring only a valid token, returning `{ "state": "no_workspace" | "has_workspace", "can_create_workspace": boolean }` computed server-side from the Identity_Key, without a Tenant identifier of any other Identity.
+3. THE API SHALL provide `POST /api/v1/onboarding/workspaces` with a body containing only `name` (1 to 80 characters, trimmed, no control characters) and the header `Idempotency-Key`, which SHALL create one Tenant through the Tenant_Factory with `is_demo` equal to false and one Membership with Role `owner` for the calling Identity_Key, in one transaction with one `audit_event`, and SHALL return HTTP 201 with the Workspace name and Role but not as an input to later scoping.
+4. THE API SHALL generate the Tenant identifier server-side, SHALL reject a body or query containing `tenant_id` or `app_id` with 422 `client_tenant_id_rejected` (Requirement 5.9), and SHALL return the same response for a repeated request with the same `Idempotency-Key` and Identity_Key without creating a second Tenant.
+5. THE API SHALL limit the number of Tenants an Identity can own to `ZOGO_ONBOARDING_MAX_OWNED_TENANTS` (default 1), and SHALL answer an excess request with HTTP 409 `workspace_limit_reached`.
+6. WHEN a workspace is created through the web application of app `X`, THE API SHALL install on it only the app named by the validated route or `X-Zogo-App` header IF that app is registered and listed in `ZOGO_ONBOARDING_INSTALLABLE_APPS`, and OTHERWISE SHALL install no app and the owner SHALL install apps through the `app.install` permission.
+7. THE API SHALL provide `POST /api/v1/invitations` (permission `membership.manage`), which creates an Invitation for a Role other than `owner`, with optional `email` binding, a lifetime of at most `ZOGO_INVITATION_TTL_HOURS` (default 72, maximum 168), and returns the Invitation_Code exactly once; and `DELETE /api/v1/invitations/{id}` to revoke. An `admin` SHALL NOT create an Invitation for the Role `admin` or higher unless the permission matrix allows it.
+8. THE API SHALL provide `POST /api/v1/onboarding/invitations/accept` with a body containing only `invitation_code`, which, through one narrow database function (Requirement 21.9), adds a Membership for the calling Identity_Key to the Tenant of the Invitation with the stored Role, marks the Invitation used, and writes an `audit_event`, IF the Invitation exists, is unexpired, unrevoked and unused, and its bound email, when present, equals the case-folded `email` claim of the validated token.
+9. THE ZOGO_Platform SHALL implement Invitation lookup before the Tenant is known only through a `SECURITY DEFINER` function owned by a dedicated `NOLOGIN` role with a fixed `search_path`, granted `EXECUTE` only to `zogo_platform`, taking the SHA-256 hash of the code and the validated Identity_Key as arguments, returning only the Tenant identifier and Role needed to create the Membership, and held to the same negative tests as Requirement 18.6 and 18.7.
+10. THE API SHALL answer an unknown, expired, revoked, used or email-mismatched Invitation_Code with one identical response (HTTP 400 `invalid_invitation`), SHALL store only the hash of the code, and SHALL never log or audit the code.
+11. THE API SHALL write an `audit_event` for workspace creation, Invitation creation, revocation and acceptance, recording actor Identity_Key hash, Tenant, action, target identifier and Correlation_ID, without the Invitation_Code or the email address.
+12. THE ZOGO_Platform SHALL provide negative tests for: a new Identity reading any Tenant row before onboarding, creating a workspace twice with different keys beyond the limit, replaying an Invitation_Code, an expired Invitation, a revoked Invitation, an Invitation bound to another email, an Invitation_Code of Tenant A used to read Tenant B, a client-supplied `tenant_id`, a `viewer` or `member` creating an Invitation, an Invitation for Role `owner`, and a second Identity guessing codes (rate limit, Requirement 22.4).
+13. THE ZOGO_Platform SHALL document that the foundation sends no email: the inviter shares the Invitation_Code out of band, and email delivery of invitations is outside this amendment.
+
+### Requirement 22: Abuse resistance, CSRF, headers and configuration
+
+**User Story:** As a security reviewer, I want sign-in, onboarding and configuration to resist enumeration, automation and leakage, so that real accounts do not weaken the tenant boundary.
+
+Acceptance: Z-002, Z-015.
+
+#### Acceptance Criteria
+
+1. THE ZOGO_Platform SHALL document that credential requests (sign up, sign in, reset, resend) go from the browser directly to Supabase_Auth, so that rate limiting and bot protection of those calls are provided by Supabase_Auth settings (and CAPTCHA if the owner enables it), and SHALL NOT claim that the ZOGO API rate-limits them.
+2. THE application SHALL disable the submit control while a credential request is pending, SHALL apply an exponential client-side delay after consecutive failures in one tab (this reduces accidental hammering and is not a security control), and SHALL return focus to the form heading or first invalid field after a failed submit in the same way for every failure reason.
+3. THE API SHALL apply a rate limit of `ZOGO_RATE_LIMIT_AUTH_FAILURES_PER_MINUTE` (default 30) failed authentications per client address and `ZOGO_RATE_LIMIT_ONBOARDING_PER_MINUTE` (default 10) onboarding calls per Identity_Key, SHALL answer excess requests with HTTP 429 `rate_limited` and a `Retry-After` header, and SHALL derive the client address only from the configured number of trusted proxy hops `ZOGO_TRUSTED_PROXY_COUNT`.
+4. THE API SHALL apply a stricter limit of `ZOGO_RATE_LIMIT_INVITATION_ACCEPT_PER_HOUR` (default 10) to Invitation acceptance per Identity_Key and per client address.
+5. THE ZOGO_Platform SHALL document that the in-process limiter protects one API instance only, and that a multi-instance deployment needs a shared store or an edge rate limit, which is outside this amendment.
+6. THE ZOGO_Platform SHALL document that, because authentication uses a bearer header and no cookie, cross-site request forgery against the API does not apply to authenticated routes, and that login CSRF and code injection into the redirect are addressed by PKCE and by the Supabase redirect URL allowlist.
+7. THE Content-Security-Policy built by `packages/ui/vite/securityHeaders.ts` and written in each `amplify.yml` SHALL add the single origin of `VITE_ZOGO_SUPABASE_URL` to `connect-src`, SHALL add `font-src 'self'`, SHALL add no other origin, SHALL keep `script-src 'self'`, `style-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'` and `object-src 'none'`, and SHALL add no `unsafe-inline` to the strict (preview and hosted) policy. The Auth_Client SHALL use only the auth client library so that no Supabase realtime WebSocket origin is needed.
+8. THE production build SHALL set `build.assetsInlineLimit` so that no font is inlined as a `data:` URI, so that `font-src 'self'` suffices.
+9. THE frontend SHALL read Supabase configuration only from `VITE_ZOGO_SUPABASE_URL` and `VITE_ZOGO_SUPABASE_ANON_KEY`, SHALL validate the URL as https without credentials (http only for loopback) and SHALL name only the variable, never the value, in configuration errors. WHEN `VITE_ZOGO_AUTH_MODE` equals `oidc` and either variable is absent, THE build guard SHALL fail the build.
+10. THE guard of `guardAuthMode.ts` SHALL continue to refuse a `local-test` build unless `VITE_ZOGO_ALLOW_LOCAL_TEST_BUILD` equals `1`, and each `amplify.yml` SHALL continue to fail unless `VITE_ZOGO_AUTH_MODE` equals `oidc`.
+11. THE API and the logs SHALL NOT contain an access token, refresh token, Invitation_Code, password or email address of a user in any log record, audit event or error body, and the canary test of Requirement 11.7 SHALL include these values.
+12. THE sign-in, sign-up, verify, reset and onboarding responses rendered in the UI SHALL show `error.correlation_id` only for API errors (Requirement 17.4) and SHALL NOT show provider error text.
+
+### Requirement 23: Local test sign-in without preconfigured identities
+
+**User Story:** As a developer, I want local and automated tests to keep working without Supabase, and as a user I do not want to see a list of ready-made accounts.
+
+Acceptance: Z-002, Z-015.
+
+#### Acceptance Criteria
+
+1. THE sign-in screen SHALL NOT render a list, card, button or hint naming a seeded identity, a seeded Tenant, a Role or a tenant UUID in any mode.
+2. WHERE `VITE_ZOGO_AUTH_MODE` equals `local-test`, THE sign-in screen SHALL render the same form layout as the `oidc` mode with one field `Test username`, the visible notice `Local test sign-in. Development only.`, and no password field, because Local_Test_Auth has no password; the valid usernames SHALL be documented only in `docs/auth/local-test.md` and the README.
+3. THE ZOGO_Platform SHALL delete `packages/ui/src/auth/seedIdentities.ts` and its imports, so that an `oidc` build contains none of the strings `alice`, `bob`, `carol`, `dave`, `tenant_alpha`, `tenant_beta`, `zogo_handoff` or `Sign in as` (closing findings F4 and F5 of `docs/verification/ui-auth-security-review.md`), and a CI check on `dist/` SHALL assert it.
+4. THE tenant picker in `local-test` mode SHALL obtain the list of Workspaces from the API (`/me` and the Request_Context error responses), not from client-side constants.
+5. THE ZOGO_Platform SHALL document the Test_Credentials in `docs/auth/test-credentials.md` as variable names, role of each account (for example one account without a workspace, one workspace owner, one second-workspace owner for cross-tenant tests), the steps the owner follows in the Supabase dashboard to create them, and where the values live (hosting secret store and CI secrets), and SHALL contain no password, token or email address belonging to a real person.
+6. THE secret scanner SHALL include a rule that fails on assignments of a value to `ZOGO_E2E_*` password variables in any committed file, and a test SHALL assert that `docs/auth/test-credentials.md` yields zero findings.
+7. THE existing `local_test` authentication of Requirements 4.1 to 4.8 SHALL remain unchanged on the API.
+
+### Requirement 24: Design system on Tailwind CSS
+
+**User Story:** As a user, I want a calm, professional light interface that is consistent in all four applications, so that the product looks trustworthy and works on any screen.
+
+Acceptance: Z-003.
+
+#### Acceptance Criteria
+
+1. THE ZOGO_Platform SHALL build the web UI with Tailwind CSS v4 through its Vite plugin, installed in `packages/ui` and in each app that builds CSS, with exact versions pinned only after the compatibility test of task 21.1 and recorded in `docs/compatibility.md`.
+2. THE Design_Tokens SHALL remain defined once in `packages/ui/src/tokens.css` with hex or `rgba()` literals, and the Tailwind theme SHALL reference them through `@theme inline` entries, so that the per-app `[data-app]` accent override and the contrast test of `tokens.test.ts` keep working.
+3. THE UI SHALL use a self-hosted variable text font from an npm package (`@fontsource-variable/inter`, latin subset) and the existing self-hosted Material Symbols, and SHALL load no stylesheet, font or script from a third-party origin.
+4. THE UI SHALL follow the design direction of `design.md` section "Design direction": one light theme, solid surfaces for dense content (tables, forms), glass only for chrome (header, rail, bottom bar, sheets), per-app accent through `[data-app]`, and a type scale, spacing scale, elevation levels and motion durations defined as tokens.
+5. WHILE `prefers-reduced-motion: reduce` is set, THE UI SHALL disable transitions, animations and smooth scrolling, and SHALL keep every state change visible without motion.
+6. WHILE `prefers-reduced-transparency: reduce`, `prefers-contrast: more` or `forced-colors: active` is set, or WHERE `backdrop-filter` is unsupported, THE UI SHALL fall back to opaque surfaces, dark borders and system colours as `tokens.css` does today, and focus indicators SHALL stay visible.
+7. EVERY text and background pair, and every control border and focus ring against its background, in the Tailwind theme SHALL meet WCAG 2.2 AA (4.5:1 text, 3:1 large text and non-text), verified by an extended `tokens.test.ts`.
+8. THE UI SHALL be responsive at the existing breakpoints (below 48rem, 48rem to below 80rem, 80rem and above) and SHALL show no horizontal page scroll at a 320 CSS pixel viewport width, except inside tables with their own scroll container.
+9. THE built CSS SHALL contain no `url()` to a third-party origin, no `@import` of a remote file and no inline style needed by the strict CSP.
+
+### Requirement 25: Shared component library
+
+**User Story:** As a developer, I want one set of accessible components in `packages/ui`, so that apps do not duplicate UI code.
+
+Acceptance: Z-003.
+
+#### Acceptance Criteria
+
+1. THE Component_Library SHALL provide: app header, footer panel, collapsible side navigation (rail, icon rail, bottom bar), adaptive grid, button (primary, secondary, ghost, destructive; sizes; loading state), form field (label, hint, error, required, `aria-describedby`, `aria-invalid`), text input, password input with a show-hide toggle, select, checkbox, modal dialog, drawer, toast region, card, table, badge, page header, and empty, loading and error states.
+2. EACH Component_Library component SHALL be typed with strict TypeScript props, SHALL contain no business logic and no data fetching, and SHALL be exported from `packages/ui/src/index.ts`.
+3. THE button in loading state SHALL set `aria-busy="true"`, SHALL keep its width, SHALL be disabled for activation without being removed from the tab order unexpectedly, and SHALL announce the pending state to assistive technology.
+4. THE modal dialog and drawer SHALL: move focus into the surface on open, trap Tab and Shift+Tab inside it, close on Escape and on the close button, return focus to the opener on close, mark the rest of the page `inert` (and `aria-hidden` fallback) while open, lock body scroll, and have an accessible name and `aria-modal="true"`.
+5. THE toast region SHALL use a polite live region for success and information and an assertive one for errors, SHALL keep error toasts until dismissed, SHALL pause auto-dismiss on hover and focus, and SHALL never be the only place a form error appears.
+6. THE table component SHALL use semantic `table`, `th scope`, a caption or accessible name, a keyboard-reachable scroll container when it overflows, and explicit empty, loading and error states.
+7. THE collapsible side navigation SHALL keep Requirement 17.6 and the rail behaviours documented in `docs/design/cloud-ux-rationale.md` section 7 (`aria-current`, arrow-key movement, collapse toggle with `aria-expanded`, 44px targets on tablet and mobile).
+8. THE footer panel SHALL show the product name, a link to the documentation of limitations, and the scope statement of the app, and SHALL contain no claim of guaranteed protection or prediction.
+9. THE ZOGO_Platform SHALL provide Vitest tests for every component (rendering, keyboard, states, accessible names), an axe check with zero serious or critical violations per component story, and a component catalogue page at `/dev/components` mounted only in development and test builds.
+
+### Requirement 26: Authentication screens
+
+**User Story:** As a user on any device, I want clear sign-in, sign-up, verification, reset and onboarding screens, so that I can reach my workspace without help.
+
+Acceptance: Z-002, Z-003.
+
+#### Acceptance Criteria
+
+1. THE application SHALL provide the routes `/sign-in`, `/sign-up`, `/verify-email`, `/forgot-password`, `/reset-password`, `/auth/callback`, `/onboarding` and a signed-out state, rendered by `packages/ui` for all four apps, and SHALL NOT change any existing route of any app.
+2. EACH Auth_Screen SHALL render the app header and the footer panel, one `h1`, a `main` landmark, a skip link, and labelled fields with visible labels (placeholder text is not a label).
+3. THE sign-in screen SHALL offer links to sign up and to forgot password, SHALL submit on Enter, SHALL set `autocomplete` to `email`, `current-password`, `new-password` and `one-time-code` as appropriate, and SHALL allow paste into the password field.
+4. THE verify-email screen SHALL show the address the message was sent to only when it was typed in the same tab, SHALL offer a resend action with a visible cooldown, and SHALL move focus to its heading on load.
+5. THE reset-password screen SHALL be reachable only through a completed PKCE exchange of a recovery link, and SHALL otherwise redirect to `/forgot-password` with a non-revealing message.
+6. THE onboarding screen SHALL offer two paths, `Create a workspace` (name field) and `Join with an invitation code`, SHALL show no Workspace identifier, and SHALL after success navigate to the stored `returnTo` or to `/`.
+7. THE signed-out state SHALL be shown after sign-out and after session expiry, SHALL state which of the two happened, and SHALL offer `Sign in`.
+8. THE Auth_Screens SHALL provide explicit loading, error, empty (where relevant) and success states, SHALL show validation errors inline linked to fields, SHALL summarise multiple errors in a focusable region, and SHALL never rely on colour alone.
+9. THE Auth_Screens SHALL be operable by keyboard alone, SHALL have a visible focus indicator, SHALL meet WCAG 2.2 AA, and SHALL be verified at viewport widths 320, 375, 768 and 1280 by Playwright with axe (zero serious or critical violations) and screenshot checks (Requirement 28.4).
+10. THE Auth_Screens SHALL use copy that describes ZOGO accurately (bounded, evidence-first, read-only by default) and SHALL NOT use the words `guarantee`, `guaranteed`, `unbreakable` or `100%`; a test SHALL grep UI strings for them.
+
+### Requirement 27: Migration of all four applications
+
+**User Story:** As a maintainer, I want every app to use the shared components without behaviour changes, so that the interface is consistent and tests keep their value.
+
+Acceptance: Z-003.
+
+#### Acceptance Criteria
+
+1. THE ZOGO_Platform SHALL migrate `apps/cloud-web`, `apps/home-web`, `apps/status-desk-web` and `apps/portal-web` to the Tailwind-based Component_Library, with every existing route, URL, data call, permission check and visible behaviour unchanged.
+2. EACH app SHALL keep its own env template, build command and deploy configuration (Requirement 9.8), SHALL import the shared stylesheet from `@zogo/ui`, and SHALL build with the other apps' directories absent.
+3. THE migration SHALL keep Home's `SIMULATED` labelling and Disclaimer_Text, Cloud's scope strip and sample mode, and every `role="status"`, `role="alert"` and `data-region-state` contract used by existing tests.
+4. THE existing Vitest and Playwright tests SHALL pass after migration, OR SHALL be updated in the same change with a note in the change description of what selector or text changed and why, and a test SHALL NOT be deleted to make a build pass.
+5. THE migration SHALL be done one app at a time, each leaving the repository building and its tests passing, in the order `status-desk-web`, `portal-web`, `home-web`, `cloud-web`.
+6. THE migration SHALL remove replaced hand-written CSS only after the replacing component has a test, and the old `components.css`, `shell.css` and `styles.css` rules SHALL be deleted or reduced to the minimum that Tailwind utilities cannot express (container-query bento grid, glass fallbacks).
+
+### Requirement 28: Verification of the amendment
+
+**User Story:** As a reviewer, I want executed evidence for the claims of this amendment, so that nothing is marked complete on assumption.
+
+Acceptance: Z-002, Z-015.
+
+#### Acceptance Criteria
+
+1. THE ZOGO_Platform SHALL provide the API negative tests of Requirements 20.8, 20.9 and 21.12, and SHALL record their executed output in `docs/verification/supabase-auth-review.md`.
+2. THE ZOGO_Platform SHALL provide Vitest tests asserting that no token or refresh token is written to `localStorage`, `sessionStorage` or `document.cookie` during sign up, sign in, refresh and sign out (spying on `Storage.prototype.setItem` and the cookie setter), that the Auth_Client is configured for the PKCE flow, and that failure messages are identical across failure reasons.
+3. THE ZOGO_Platform SHALL provide a Playwright suite against `local-test` mode that covers the Auth_Screen keyboard paths and the unchanged routes of the four apps, and a second suite against a real Supabase project, marked `live-auth`, that runs only when the Test_Credentials variables are set, and that is reported as `not run` (not as passed) when they are absent.
+4. THE ZOGO_Platform SHALL provide visual checks: Playwright screenshot comparisons for each Auth_Screen and each shared component at widths 375, 768 and 1280, in normal, reduced-motion and forced-colors modes, with baselines committed after a human review of the images.
+5. THE CI SHALL run the bundle checks of Requirements 19.14, 22.7 and 23.3 on the `oidc` build output of all four apps.
+6. NO task of Amendment A SHALL be marked complete without executed test output, and the final task (28 in `tasks.md`) SHALL stay blocked until the owner has created the Supabase project and Test_Credentials.
+
+## Relationship to earlier requirements (Amendment A)
+
+| Earlier criterion                                                     | Effect of Amendment A                                                                                    |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| R3.8 (no Supabase package in the OIDC_Adapter)                        | Kept for the API. The browser Auth_Client is the only module that imports a Supabase package (R19.13).   |
+| R3.5, R5.3 (`no_membership` 403)                                      | Kept. The UI sends a `no_membership` user to onboarding (R21, R26.6).                                    |
+| R4.1 to R4.8 (local test auth)                                        | Kept on the API (R23.7).                                                                                 |
+| R17.3 (401 shows a sign-in prompt)                                    | Refined: the prompt is the sign-in screen of R26.                                                        |
+| R17.6 and R17.7                                                       | Kept and extended to the Auth_Screens. R21.3 body contains `name` only, never `tenant_id` or `app_id`.   |
+| R9.8, R17 (two apps)                                                  | Extended to four apps in R27.                                                                            |
+| Findings F4, F5, F6 of `docs/verification/ui-auth-security-review.md` | Closed by R23.3 and R19.6.                                                                               |
+| `VITE_ZOGO_OIDC_AUTHORIZE_URL`                                        | No longer needed for the Supabase flow; the placeholder `OidcRedirectAuthProvider` is replaced (design). |
+
+## Traceability addendum
+
+| Acceptance ID                             | Added requirements         |
+| ----------------------------------------- | -------------------------- |
+| Z-002 Authentication and tenant isolation | 19, 20, 21, 22, 23, 26, 28 |
+| Z-003 Two independent applications        | 24, 25, 26, 27             |
+| Z-015 Security hygiene                    | 22, 23, 28                 |

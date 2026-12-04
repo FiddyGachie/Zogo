@@ -2,8 +2,15 @@ import { describe, expect, it } from "vitest";
 import componentsRaw from "./components.css?raw";
 import tokensRaw from "./tokens.css?raw";
 
-const tokens = tokensRaw.replace(/\r\n/g, "\n");
-const components = componentsRaw.replace(/\r\n/g, "\n");
+/** Undo formatter line-wrapping so assertions match the CSS rule, not its line breaks. */
+const unwrap = (css: string): string =>
+  css
+    .replace(/\r\n/g, "\n")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+\)/g, ")")
+    .replace(/,[ \t]*\n\s*/g, ", ");
+const tokens = unwrap(tokensRaw);
+const components = unwrap(componentsRaw);
 
 type Rgba = readonly [number, number, number, number];
 

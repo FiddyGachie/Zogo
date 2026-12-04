@@ -2,13 +2,16 @@ import { ActionLink, Badge, BentoCell, BentoGrid, GlassCard, SampleBadge, Region
 import type { ReactElement } from "react";
 import { useRepositories, useRepository, useScanImports } from "../cloud/data";
 import { formatTime, humanize } from "../cloud/present";
+import { ConnectRepositoryPanel } from "../components/ConnectRepositoryForm";
 import { Page } from "../components/Frame";
+import { RepositoryActionsPanel } from "../components/RepositoryActions";
 import { Facts } from "../components/Parts";
 
 export function RepositoriesPage(): ReactElement {
   const { state, reload } = useRepositories();
   return (
     <Page title="Repositories" description="Repositories connected to this workspace. Access is read-only.">
+      <ConnectRepositoryPanel onConnected={reload} />
       <RemoteView
         state={state}
         onRetry={reload}
@@ -19,7 +22,7 @@ export function RepositoriesPage(): ReactElement {
             <RegionEmpty
               headingLevel={2}
               title="No repositories connected"
-              description="A workspace admin connects a repository with a read-only credential reference. Scan files are then imported per repository. None are connected yet."
+              description="A workspace admin or owner connects a repository with a read-only credential reference. Members and viewers cannot connect one. Scan files are then imported per repository. None are connected yet."
             />
           ) : null
         }
@@ -117,6 +120,7 @@ export function RepositoryDetailPage({ repositoryId }: { readonly repositoryId: 
           </BentoGrid>
         )}
       </RemoteView>
+      <RepositoryActionsPanel repositoryId={repositoryId} imports={imports.state} reloadImports={imports.reload} />
     </Page>
   );
 }

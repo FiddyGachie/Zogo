@@ -326,7 +326,7 @@ export async function stubApi(page: Page): Promise<ApiStub> {
         tenant_id: tenant.tenant.id,
         tenant_name: tenant.tenant.name,
         role: tenant.tenant.role,
-        apps: ["cloud", "home", "status-desk"],
+        apps: ["cloud", "home", "status_desk"],
       });
       return;
     }

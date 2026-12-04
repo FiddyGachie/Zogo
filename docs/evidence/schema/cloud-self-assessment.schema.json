@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zogo.invalid/schema/cloud-self-assessment.schema.json",
+  "title": "ZOGO Cloud self-assessment snapshot",
+  "description": "Scrubbed snapshot written by scripts/cloud_self_assess.py --write-snapshot. Counts and statuses only: no paths, no tool text, no secrets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "executed_at",
+    "zogo_commit",
+    "working_tree_dirty",
+    "provider_id",
+    "tools",
+    "scans",
+    "finding_counts",
+    "limitations",
+    "cross_check"
+  ],
+  "properties": {
+    "schema_version": {"const": "1"},
+    "executed_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"},
+    "zogo_commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
+    "working_tree_dirty": {"type": ["boolean", "null"]},
+    "provider_id": {"const": "local_checkout"},
+    "tools": {
+      "type": "object",
+      "propertyNames": {"enum": ["pip-audit", "pnpm-audit", "ruff"]},
+      "additionalProperties": {"type": ["string", "null"], "pattern": "^\\d+\\.\\d+(\\.\\d+)?$"}
+    },
+    "scans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["scan", "status", "result_count"],
+        "properties": {
+          "scan": {"enum": ["pip-audit", "pnpm-audit", "ruff"]},
+          "status": {
+            "enum": [
+              "imported",
+              "tool_missing",
+              "offline_unavailable",
+              "tool_failed",
+              "tool_unsupported",
+              "format_unrecognised",
+              "skipped"
+            ]
+          },
+          "result_count": {"type": ["integer", "null"], "minimum": 0}
+        }
+      }
+    },
+    "finding_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "by_finding_type": {"$ref": "#/$defs/counts"},
+        "by_risk_band": {"$ref": "#/$defs/counts"}
+      }
+    },
+    "limitations": {"type": "array", "items": {"type": "string", "maxLength": 200}},
+    "cross_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["performed", "unknown_identifier_count"],
+      "properties": {
+        "performed": {"type": "boolean"},
+        "unknown_identifier_count": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "additionalProperties": {"type": "integer", "minimum": 0}
+    }
+  }
+}

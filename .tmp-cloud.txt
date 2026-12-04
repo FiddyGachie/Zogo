@@ -1,0 +1,413 @@
+
+Running 34 tests using 3 workers
+
+(node:28588) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1740) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:6636) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  1 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:36:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ signed-in page: skip link moves focus to main and the header has the three controls (16.8s)
+  x   3 [cloud] ÔÇ║ tests\e2e\reference-app.spec.ts:23:1 ÔÇ║ provides keyboard access, visible focus, landmarks, and accessible content (18.2s)
+  x   2 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:17:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ sign-in page: one main, skip link focuses main, headings start at h1 (19.2s)
+(node:24616) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:22104) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x   4 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:53:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ every tabbable control on the sign-in and first pages shows a focus indicator (7.5s)
+  ok  5 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:140:3 ÔÇ║ keyboard only ÔÇ║ Escape does nothing harmful when no menu is open, and Tab leaving a menu closes it (11.1s)
+(node:18664) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok  8 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:155:3 ÔÇ║ keyboard only ÔÇ║ tenant switcher can be driven by keyboard for dave (25.2s)
+  x   6 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:95:3 ÔÇ║ keyboard only ÔÇ║ signs in, opens and closes every header menu, and signs out without a pointer (52.1s)
+(node:25776) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x   7 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:177:3 ÔÇ║ reflow at 320 px ÔÇ║ sign-in and every page fit without horizontal scrolling (58.0s)
+  -  10 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:33:3 ÔÇ║ ZOGO Home ÔÇ║ the SIMULATED banner is the first element inside main on every page, and the footer carries the disclaimer
+  -  11 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:98:3 ÔÇ║ ZOGO Home ÔÇ║ a record the server does not flag as simulated is rejected, not shown
+(node:21232) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  -  12 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:135:3 ÔÇ║ ZOGO Home ÔÇ║ the incident page never claims containment or verification success
+  -  14 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:72:3 ÔÇ║ ZOGO Home ÔÇ║ data records on the pages are labelled SIMULATED and no page claims real protection
+  ok 15 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:203:3 ÔÇ║ ZOGO Cloud ÔÇ║ an empty forecast shows no invented scenario (16.7s)
+  x   9 [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:210:3 ÔÇ║ axe on every page ÔÇ║ zero WCAG 2.2 AA violations on each page, with one main landmark (37.9s)
+(node:26000) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 17 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:258:3 ÔÇ║ ZOGO Cloud ÔÇ║ the footer states that scores and forecasts are probabilistic (13.4s)
+  -  18 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:274:3 ÔÇ║ ZOGO Status Desk ÔÇ║ the notice form validates before it sends anything and the footer states the approval rule
+  x  13 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:160:3 ÔÇ║ ZOGO Cloud ÔÇ║ the forecast is labelled probabilistic and shows its assumptions (58.1s)
+(node:27272) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 19 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:29:3 ÔÇ║ sign-in ÔÇ║ lists the seeded identities and signs in as each single-tenant user (27.9s)
+  ok 20 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:68:3 ÔÇ║ sign-in ÔÇ║ deep link while signed out goes to sign-in and returns to the deep link (10.6s)
+  ok 21 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:90:3 ÔÇ║ sign-in ÔÇ║ a hostile returnTo is not followed (8.0s)
+  x  16 [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:225:3 ÔÇ║ ZOGO Cloud ÔÇ║ no banned phrase appears on any page, and no page promises certainty (1.0m)
+(node:29852) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 22 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:100:3 ÔÇ║ tenants ÔÇ║ dave (two tenants) is asked to choose, then sees that tenant's data only (18.5s)
+  ok 23 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:154:3 ÔÇ║ tenants ÔÇ║ carol with a stale tenant_alpha selection gets a 403 prompt and can recover (18.8s)
+  ok 24 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:233:3 ÔÇ║ session ÔÇ║ a 401 from /me signs out with the same message (14.3s)
+  ok 25 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:204:3 ÔÇ║ session ÔÇ║ a 401 from the API signs out and tells the user why (22.5s)
+  ok 28 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:335:3 ÔÇ║ app switcher ÔÇ║ a stale or unseeded hand-off is ignored and removed (8.6s)
+  x  26 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:251:3 ÔÇ║ session ÔÇ║ sign-out returns to sign-in and the protected page is no longer reachable (20.6s)
+(node:28752) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  x  27 [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:299:3 ÔÇ║ app switcher ÔÇ║ opens the other app already signed in and removes the hand-off fragment (17.8s)
+(node:17380) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ok 30 [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:45:3 ÔÇ║ top-level pages ÔÇ║ an unknown route shows a not-found state, not a blank page (24.6s)
+  ok 31 [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:62:3 ÔÇ║ list states ÔÇ║ an empty list shows an empty state with guidance (22.0s)
+  ok 32 [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:72:3 ÔÇ║ list states ÔÇ║ an API failure shows an error state with the correlation id, and retry recovers (22.1s)
+  ok 33 [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:88:3 ÔÇ║ list states ÔÇ║ a response that breaks the contract is an error, never rendered as success (13.3s)
+  ok 34 [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:97:3 ÔÇ║ list states ÔÇ║ an unreachable server is an error state (11.1s)
+  x  29 [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:6:3 ÔÇ║ top-level pages ÔÇ║ every page shows loading, then data, reached with the keyboard (1.0m)
+
+
+  1) [cloud] ÔÇ║ tests\e2e\reference-app.spec.ts:23:1 ÔÇ║ provides keyboard access, visible focus, landmarks, and accessible content 
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('navigation', { name: 'Apps' })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('navigation', { name: 'Apps' }) with timeout 5000ms
+      - waiting for getByRole('navigation', { name: 'Apps' })
+
+
+      27 |   await expect(page).toHaveTitle(title);
+      28 |   await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+    > 29 |   await expect(page.getByRole("navigation", { name: "Apps" })).toBeVisible();
+         |                                                                ^
+      30 |   await expect(page.getByRole("main")).toBeVisible();
+      31 |
+      32 |   const appLinks = page.getByRole("navigation", { name: "Apps" }).getByRole("link");
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\reference-app.spec.ts:29:64
+
+    Error Context: test-results\reference-app-provides-key-41eb5-arks-and-accessible-content-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\reference-app-provides-key-41eb5-arks-and-accessible-content-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\reference-app-provides-key-41eb5-arks-and-accessible-content-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  2) [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:17:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ sign-in page: one main, skip link focuses main, headings start at h1 
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('link', { name: 'Skip to main content' })
+    Expected: focused
+    Received: inactive
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toBeFocused" getByRole('link', { name: 'Skip to main content' }) with timeout 5000ms
+      - waiting for getByRole('link', { name: 'Skip to main content' })
+        12 ├ù locator resolved to <a href="#zogo-main" class="zogo-skip-link">Skip to main content</a>
+           - unexpected value "inactive"
+
+
+      27 |     await page.keyboard.press("Tab");
+      28 |     const skip = page.getByRole("link", { name: "Skip to main content" });
+    > 29 |     await expect(skip).toBeFocused();
+         |                        ^
+      30 |     await expect(skip).toBeVisible();
+      31 |     await page.keyboard.press("Enter");
+      32 |     await expect(page.getByRole("main")).toBeFocused();
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-a11y.spec.ts:29:24
+
+    Error Context: test-results\zogo-a11y-landmarks-skip-l-e7857-s-main-headings-start-at-h1-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-a11y-landmarks-skip-l-e7857-s-main-headings-start-at-h1-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-a11y-landmarks-skip-l-e7857-s-main-headings-start-at-h1-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  3) [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:53:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ every tabbable control on the sign-in and first pages shows a focus indicator 
+
+    Error: tabbable controls reached
+
+    expect(received).toBeGreaterThan(expected)
+
+    Expected: > 4
+    Received:   4
+
+      68 |       if (!hasVisibleIndicator(indicator)) missing.push(`${info.key} ${JSON.stringify(indicator)}`);
+      69 |     }
+    > 70 |     expect(seen.size, "tabbable controls reached").toBeGreaterThan(4);
+         |                                                    ^
+      71 |     expect(missing, "controls without a visible focus indicator").toEqual([]);
+      72 |
+      73 |     await signInAs(page, "alice");
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-a11y.spec.ts:70:52
+
+    Error Context: test-results\zogo-a11y-landmarks-skip-l-573be-ges-shows-a-focus-indicator-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-a11y-landmarks-skip-l-573be-ges-shows-a-focus-indicator-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-a11y-landmarks-skip-l-573be-ges-shows-a-focus-indicator-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  4) [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:95:3 ÔÇ║ keyboard only ÔÇ║ signs in, opens and closes every header menu, and signs out without a pointer 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toBeFocused() failed
+
+    Locator:  getByRole('button', { name: 'Apps' })
+    Expected: focused
+    Received: inactive
+
+    Call log:
+      - Expect "toBeFocused" getByRole('button', { name: 'Apps' }) with timeout 5000ms
+      - waiting for getByRole('button', { name: 'Apps' })
+        8 ├ù locator resolved to <button type="button" class="zogo-button" aria-expanded="false" data-variant="secondary">Apps</button>
+          - unexpected value "inactive"
+      - Test timeout of 30000ms exceeded.
+
+
+      124 |     await tabTo(page, account(page));
+      125 |     await page.keyboard.press("Shift+Tab");
+    > 126 |     await expect(page.getByRole("button", { name: "Apps" })).toBeFocused();
+          |                                                              ^
+      127 |     await page.keyboard.press("Shift+Tab");
+      128 |     await expect(page.getByRole("button", { name: /^Tenant:/ })).toBeFocused();
+      129 |
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-a11y.spec.ts:126:62
+
+    Error Context: test-results\zogo-a11y-keyboard-only-si-77e6a-signs-out-without-a-pointer-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-a11y-keyboard-only-si-77e6a-signs-out-without-a-pointer-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-a11y-keyboard-only-si-77e6a-signs-out-without-a-pointer-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  5) [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:177:3 ÔÇ║ reflow at 320 px ÔÇ║ sign-in and every page fit without horizontal scrolling 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Repositories', level: 1 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Repositories', level: 1 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Repositories', level: 1 })
+
+
+      190 |     for (const entry of app.pages) {
+      191 |       await page.goto(entry.path);
+    > 192 |       await expect(page.getByRole("heading", { level: 1, name: entry.heading })).toBeVisible();
+          |                                                                                  ^
+      193 |       await expect(entry.success(page, ALPHA_NAME)).toBeVisible();
+      194 |       await check(entry.name);
+      195 |       await expectNoAxeViolations(page, `${app.brand} ${entry.name} at 320px`);
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-a11y.spec.ts:192:82
+
+    Error Context: test-results\zogo-a11y-reflow-at-320-px-4530b-ithout-horizontal-scrolling-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-a11y-reflow-at-320-px-4530b-ithout-horizontal-scrolling-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-a11y-reflow-at-320-px-4530b-ithout-horizontal-scrolling-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  6) [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:210:3 ÔÇ║ axe on every page ÔÇ║ zero WCAG 2.2 AA violations on each page, with one main landmark 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('heading', { name: 'Findings', level: 1 })
+    Expected: visible
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('heading', { name: 'Findings', level: 1 }) with timeout 5000ms
+      - waiting for getByRole('heading', { name: 'Findings', level: 1 })
+      - Test timeout of 30000ms exceeded.
+
+
+      214 |     for (const entry of app.pages) {
+      215 |       await page.goto(entry.path);
+    > 216 |       await expect(page.getByRole("heading", { level: 1, name: entry.heading })).toBeVisible();
+          |                                                                                  ^
+      217 |       await expect(entry.success(page, ALPHA_NAME)).toBeVisible();
+      218 |       await expectOneMain(page);
+      219 |       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-a11y.spec.ts:216:82
+
+    Test timeout of 30000ms exceeded.
+
+    Error Context: test-results\zogo-a11y-axe-on-every-pag-3f742-page-with-one-main-landmark-cloud\error-context.md
+
+  7) [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:160:3 ÔÇ║ ZOGO Cloud ÔÇ║ the forecast is labelled probabilistic and shows its assumptions 
+
+    Test timeout of 30000ms exceeded.
+
+    Error Context: test-results\zogo-app-specific-ZOGO-Clo-90608-c-and-shows-its-assumptions-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-app-specific-ZOGO-Clo-90608-c-and-shows-its-assumptions-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-app-specific-ZOGO-Clo-90608-c-and-shows-its-assumptions-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  8) [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:225:3 ÔÇ║ ZOGO Cloud ÔÇ║ no banned phrase appears on any page, and no page promises certainty 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('main').getByRole('heading', { level: 1 })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('main').getByRole('heading', { level: 1 }) with timeout 5000ms
+      - waiting for getByRole('main').getByRole('heading', { level: 1 })
+
+
+      241 |       await expect(
+      242 |         page.getByRole("main").getByRole("heading", { level: 1 }),
+    > 243 |       ).toBeVisible();
+          |         ^
+      244 |       await expect(
+      245 |         page.getByRole("main").locator('[data-kind="loading"]'),
+      246 |       ).toHaveCount(0);
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-app-specific.spec.ts:243:9
+
+    Tearing down "context" exceeded the test timeout of 30000ms.
+
+    Error: browserContext.close: Target page, context or browser has been closed
+
+    Error Context: test-results\zogo-app-specific-ZOGO-Clo-cb03e--no-page-promises-certainty-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-app-specific-ZOGO-Clo-cb03e--no-page-promises-certainty-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-app-specific-ZOGO-Clo-cb03e--no-page-promises-certainty-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  9) [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:251:3 ÔÇ║ session ÔÇ║ sign-out returns to sign-in and the protected page is no longer reachable 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /\/sign-in/
+    Received string:  "about:blank"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        13 ├ù locator resolved to <html>ÔÇª</html>
+           - unexpected value "about:blank"
+
+
+      276 |     const before = api.requests.length;
+      277 |     await page.goBack();
+    > 278 |     await expect(page).toHaveURL(/\/sign-in/);
+          |                        ^
+      279 |     await page.goto(app.deepPath);
+      280 |     await expect(page).toHaveURL(/\/sign-in\?returnTo=/);
+      281 |     await expect(
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-journeys.spec.ts:278:24
+
+    Error Context: test-results\zogo-journeys-session-sign-0f2bb-page-is-no-longer-reachable-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-journeys-session-sign-0f2bb-page-is-no-longer-reachable-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-journeys-session-sign-0f2bb-page-is-no-longer-reachable-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  10) [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:299:3 ÔÇ║ app switcher ÔÇ║ opens the other app already signed in and removes the hand-off fragment 
+
+    Error: expect(page).toHaveURL(expected) failed
+
+    Expected pattern: /^http:\/\/127\.0\.0\.1:5174\/?$/
+    Received string:  "http://127.0.0.1:5174/#zogo_handoff=alice~1796164366302"
+    Timeout: 5000ms
+
+    Call log:
+      - Expect "toHaveURL" with timeout 5000ms
+        10 ├ù locator resolved to <html lang="en">ÔÇª</html>
+           - unexpected value "http://127.0.0.1:5174/#zogo_handoff=alice~1796164366302"
+
+
+      322 |     await link.click();
+      323 |
+    > 324 |     await expect(page).toHaveURL(
+          |                        ^
+      325 |       new RegExp(`^http://127\\.0\\.0\\.1:${app.switchTo.port}/?$`),
+      326 |     );
+      327 |     const target = appFor(app.switchTo.project);
+        at C:\Users\kephotho\Devpost\ZOGO\tests\e2e\zogo-journeys.spec.ts:324:24
+
+    Error Context: test-results\zogo-journeys-app-switcher-1a18d-moves-the-hand-off-fragment-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-journeys-app-switcher-1a18d-moves-the-hand-off-fragment-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-journeys-app-switcher-1a18d-moves-the-hand-off-fragment-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  11) [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:6:3 ÔÇ║ top-level pages ÔÇ║ every page shows loading, then data, reached with the keyboard 
+
+    Test timeout of 30000ms exceeded.
+
+    Tearing down "context" exceeded the test timeout of 30000ms.
+
+    Error: browserContext.close: Target page, context or browser has been closed
+
+    Error Context: test-results\zogo-pages-top-level-pages-405cb-a-reached-with-the-keyboard-cloud\error-context.md
+
+    attachment #2: trace (application/zip) ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+    test-results\zogo-pages-top-level-pages-405cb-a-reached-with-the-keyboard-cloud\trace.zip
+    Usage:
+
+        pnpm exec playwright show-trace test-results\zogo-pages-top-level-pages-405cb-a-reached-with-the-keyboard-cloud\trace.zip
+
+    ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
+
+  11 failed
+    [cloud] ÔÇ║ tests\e2e\reference-app.spec.ts:23:1 ÔÇ║ provides keyboard access, visible focus, landmarks, and accessible content 
+    [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:17:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ sign-in page: one main, skip link focuses main, headings start at h1 
+    [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:53:3 ÔÇ║ landmarks, skip link and focus ÔÇ║ every tabbable control on the sign-in and first pages shows a focus indicator 
+    [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:95:3 ÔÇ║ keyboard only ÔÇ║ signs in, opens and closes every header menu, and signs out without a pointer 
+    [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:177:3 ÔÇ║ reflow at 320 px ÔÇ║ sign-in and every page fit without horizontal scrolling 
+    [cloud] ÔÇ║ tests\e2e\zogo-a11y.spec.ts:210:3 ÔÇ║ axe on every page ÔÇ║ zero WCAG 2.2 AA violations on each page, with one main landmark 
+    [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:160:3 ÔÇ║ ZOGO Cloud ÔÇ║ the forecast is labelled probabilistic and shows its assumptions 
+    [cloud] ÔÇ║ tests\e2e\zogo-app-specific.spec.ts:225:3 ÔÇ║ ZOGO Cloud ÔÇ║ no banned phrase appears on any page, and no page promises certainty 
+    [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:251:3 ÔÇ║ session ÔÇ║ sign-out returns to sign-in and the protected page is no longer reachable 
+    [cloud] ÔÇ║ tests\e2e\zogo-journeys.spec.ts:299:3 ÔÇ║ app switcher ÔÇ║ opens the other app already signed in and removes the hand-off fragment 
+    [cloud] ÔÇ║ tests\e2e\zogo-pages.spec.ts:6:3 ÔÇ║ top-level pages ÔÇ║ every page shows loading, then data, reached with the keyboard 
+  5 skipped
+  18 passed (7.2m)

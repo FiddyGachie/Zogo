@@ -19,6 +19,24 @@ class Package:
     manifest_path: str
     scope: Literal["runtime", "development", "unknown"]
     resolved: bool
+    # False when the lockfile says the package does not come from the public registry.
+    registry_source: bool = True
+
+
+_PUBLIC_PYPI_INDEX = "https://pypi.org/simple"
+
+
+def _uv_source_is_public_registry(source: object) -> bool:
+    if source is None:
+        return True
+    if not isinstance(source, dict):
+        return False
+    registry = source.get("registry")
+    return (
+        len(source) == 1
+        and isinstance(registry, str)
+        and registry.rstrip("/") == _PUBLIC_PYPI_INDEX
+    )
 
 
 @dataclass(frozen=True)
@@ -107,6 +125,7 @@ def parse_uv_lock(text: str, path: str) -> ParseResult:
                     path,
                     "runtime",
                     True,
+                    _uv_source_is_public_registry(source),
                 )
             )
     return ParseResult(tuple(packages), ())

@@ -67,7 +67,7 @@ export function parseFrontendEnv(env: PublicEnv): FrontendConfig {
 export const SWITCHER_APPS = [
   { id: "cloud", label: "ZOGO Cloud", envKey: "VITE_ZOGO_APP_URL_CLOUD" },
   { id: "home", label: "ZOGO Home", envKey: "VITE_ZOGO_APP_URL_HOME" },
-  { id: "status-desk", label: "ZOGO Status Desk", envKey: "VITE_ZOGO_APP_URL_STATUS_DESK" },
+  { id: "status_desk", label: "ZOGO Status Desk", envKey: "VITE_ZOGO_APP_URL_STATUS_DESK" },
 ] as const;
 
 export interface AppLinkTarget {

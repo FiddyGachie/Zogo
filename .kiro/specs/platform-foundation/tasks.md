@@ -493,7 +493,211 @@ The user accepted these decisions. They are encoded in the requirements and desi
     { "id": 41, "tasks": ["17.5"] },
     { "id": 42, "tasks": ["18.1"] },
     { "id": 43, "tasks": ["18.2"] },
-    { "id": 44, "tasks": ["19"] }
+    { "id": 44, "tasks": ["19"] },
+    { "id": 45, "tasks": ["20.1", "21.1"] },
+    { "id": 46, "tasks": ["20.2", "20.3", "21.2"] },
+    { "id": 47, "tasks": ["20.4", "20.5", "21.3", "21.4"] },
+    { "id": 48, "tasks": ["20.6", "20.7", "21.5", "22.1", "22.2", "22.3"] },
+    { "id": 49, "tasks": ["22.4", "23.1", "23.5"] },
+    { "id": 50, "tasks": ["22.5", "22.6", "23.2", "23.4"] },
+    { "id": 51, "tasks": ["23.3"] },
+    { "id": 52, "tasks": ["23.6", "24.1"] },
+    { "id": 53, "tasks": ["24.2"] },
+    { "id": 54, "tasks": ["24.3"] },
+    { "id": 55, "tasks": ["24.4"] },
+    { "id": 56, "tasks": ["24.5"] },
+    { "id": 57, "tasks": ["24.6"] },
+    { "id": 58, "tasks": ["25.1", "25.4", "26.1"] },
+    { "id": 59, "tasks": ["25.2", "25.3", "26.2"] },
+    { "id": 60, "tasks": ["27"] },
+    { "id": 61, "tasks": ["28.1"] },
+    { "id": 62, "tasks": ["28.2", "28.3"] },
+    { "id": 63, "tasks": ["28.4"] }
   ]
 }
 ```
+
+---
+
+## Amendment A tasks: Supabase Auth sign-in, onboarding and Tailwind UI
+
+These sections implement Requirements 19 to 28 and Amendment A of `design.md`. Tasks 1 to 19 are unchanged. Nothing below is complete; a task is marked complete only with executed test output. Tasks marked `*` are optional tests. Task 28 is blocked on the owner. Constraints for every task: no `.env` reading, no Docker, no secrets in the repository, versions pinned only after the compatibility test of task 21.1.
+
+- [ ] 20. API: Supabase token checks, onboarding, invitations, limits
+  - [ ] 20.1 Add claim checks and settings to the OIDC path
+    - `required_claims` and `reject_anonymous` on `OIDCAdapter`; settings `ZOGO_OIDC_REQUIRED_CLAIMS`, `ZOGO_OIDC_REJECT_ANONYMOUS`, `ZOGO_CORS_ALLOWED_ORIGINS`, `ZOGO_ONBOARDING_MAX_OWNED_TENANTS`, `ZOGO_ONBOARDING_INSTALLABLE_APPS`, `ZOGO_INVITATION_TTL_HOURS`, `ZOGO_RATE_LIMIT_*`, `ZOGO_TRUSTED_PROXY_COUNT` with startup validation, defaults, and entries in the root `.env.example` (placeholders only); extend the settings-completeness test
+    - Checks run after signature verification and fail with `unauthenticated`; no claim value in logs
+    - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 20.6, 20.7, 22.3, 22.4_
+
+  - [ ]\* 20.2 Write Supabase-shaped negative contract tests
+    - Local key pair and JWKS server; tampered payload and signature, expired, future `nbf`, wrong issuer, wrong audience, `alg` none, HS256 with public key as secret, unknown and missing `kid`, missing `sub`, `role=anon`, `is_anonymous=true`, `iss=zogo-local` in `oidc` mode; valid token with no Membership returns 403 `no_membership`; cross-tenant 404 and `tenant_not_permitted`
+    - _Requirements: 20.8, 20.9_
+
+  - [ ] 20.3 Create the onboarding migration
+    - New Alembic revision (single head): `platform.invitation` (RLS enabled and forced, `tenant_isolation` policy, role CHECK excludes `owner`, expiry CHECK of at most 7 days, hash columns only), `platform.workspace_creation` (idempotency), `NOLOGIN` role `zogo_invitation_acceptor`, `SECURITY DEFINER` function `platform.accept_invitation` with fixed `search_path`, `EXECUTE` only to `zogo_platform`; verify and document that workspace creation passes the existing policies, otherwise add a `platform.create_workspace` function with equally narrow grants
+    - Migration reversible and idempotent on a second `upgrade head`; no password in the file
+    - _Requirements: 21.3, 21.7, 21.8, 21.9, 14.1, 14.2_
+
+  - [ ] 20.4 Implement onboarding service and endpoints
+    - `get_identity` dependency (validated Identity, no Request_Context); `GET /onboarding`, `POST /onboarding/workspaces` (name validation, `Idempotency-Key`, owned-tenant limit, optional app install per allow-list), `POST /onboarding/invitations/accept`, `POST /invitations`, `DELETE /invitations/{id}`; service and repository modules, no SQLAlchemy in routes; one `invalid_invitation` response; audit events without code or email; route-enumeration test that only the three onboarding routes use `get_identity`; contracts updated in task 23.5
+    - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.10, 21.11, 5.9_
+
+  - [ ] 20.5 Implement rate limiting, trusted-proxy address and CORS
+    - `platform_core.ratelimit` sliding window with injected clock; 429 `rate_limited` with `Retry-After`; failed-auth limiter per client address, onboarding limiter per Identity_Key, stricter invitation-accept limiter; exact-origin CORS without credentials; document the single-instance limit in `docs/DEPLOYMENT.md`
+    - _Requirements: 20.7, 22.3, 22.4, 22.5_
+
+  - [ ]\* 20.6 Write onboarding integration and privilege tests
+    - Cases of Requirement 21.12 including parallel create with one key, parallel accept, expired, revoked, used, email-mismatch, owner-role invitation refused, `member` and `viewer` forbidden, client `tenant_id` rejected, new Tenant invisible to Tenant B under RLS; SQLSTATE `42501` privilege tests for the acceptor function and role; extend the canary log test with token, refresh token, code, password and email
+    - _Requirements: 21.9, 21.12, 22.11, 28.1_
+
+  - [ ]\* 20.7 Write property tests 40 to 43
+    - **Property 40: Invalid tokens never authenticate (Supabase shape)**
+    - **Property 41: Identity is the pair (issuer, sub)**
+    - **Property 42: Workspace creation is idempotent**
+    - **Property 43: Invitation single use**
+    - **Validates: Requirements 20.1 to 20.8, 21.3, 21.4, 21.8, 21.10**
+
+- [ ] 21. Tailwind, fonts, tokens and CSP
+  - [ ] 21.1 Run the compatibility test and pin versions
+    - In a scratch branch of the workspace, install and build with Tailwind CSS v4, `@tailwindcss/vite`, `@fontsource-variable/inter` and `@supabase/auth-js` on the repository's Node, pnpm, Vite and Vitest versions; confirm `@import` of a workspace package stylesheet, `@source` paths, `@theme inline` with `[data-app]` overrides, font files emitted with `assetsInlineLimit: 0`, Vitest with CSS, and auth-js storage options (PKCE verifier handling); record exact versions, results and any workaround in `docs/compatibility.md`; only then pin in `package.json` and refresh `pnpm-lock.yaml`; run `scripts/validate_workspace.py`
+    - _Requirements: 24.1, 1.9, 1.10_
+
+  - [ ] 21.2 Set up Tailwind in the pnpm workspace
+    - Dependencies in `packages/ui`; shared helper `packages/ui/vite/tailwind.ts`; shared stylesheet `packages/ui/src/styles/zogo.css` exported as `@zogo/ui/styles.css`; each app imports it and adds its own `@source`; no `tailwind.config.js`; no CDN
+    - _Requirements: 24.1, 24.2, 24.3, 27.2_
+
+  - [ ] 21.3 Map design tokens and fonts
+    - `@theme inline` entries referencing `tokens.css`; add `--zogo-text-xs`, `--zogo-space-8`, elevation level 3 and weight tokens; Inter variable (latin) and tabular numerals; keep Material Symbols; extend `tokens.test.ts` to cover every Tailwind theme colour pair, control border and focus ring against AA; verify reduced-motion, reduced-transparency, forced-colors and contrast fallbacks
+    - _Requirements: 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.9_
+
+  - [ ] 21.4 Update CSP, headers and build config
+    - `securityHeaders.ts`: `supabaseOrigin`, `font-src 'self'`, `headersFromEnv` reads `VITE_ZOGO_SUPABASE_URL`; `build.assetsInlineLimit: 0`; each `amplify.yml` gets the second origin placeholder; script that compares `amplify.yml` CSP with `buildCsp`; update `vitePlugins.test.ts`
+    - _Requirements: 22.7, 22.8, 24.9_
+
+  - [ ] 21.5 Update design documentation
+    - `docs/design/cloud-ux-rationale.md`: surface rule (glass for chrome, solid for content), Tailwind mapping, new tokens, Auth layout, sections 9 and 10 consistent; keep claims limited to what is built
+    - _Requirements: 24.4_
+
+- [ ] 22. Shared component library
+  - [ ] 22.1 Build form and action primitives
+    - `Button` (variants, sizes, loading), `Field`, `TextInput`, `PasswordInput`, `Select`, `Checkbox`, `Card`, `Badge`, `Callout`, `PageHeader` on Tailwind; strict props; no business logic
+    - _Requirements: 25.1, 25.2, 25.3_
+
+  - [ ] 22.2 Build Dialog, Drawer and `useModalSurface`
+    - Focus trap, Escape, focus return, `inert` background with `aria-hidden` fallback, scroll lock, accessible name; migrate `Sheet` consumers
+    - _Requirements: 25.4_
+
+  - [ ] 22.3 Build ToastRegion, Table and state components
+    - Live regions, pause on hover and focus, persistent errors; semantic table with scroll container; Empty, Loading and Error states keeping `role` and `data-region-state` contracts
+    - _Requirements: 25.5, 25.6_
+
+  - [ ] 22.4 Build AppHeader, FooterPanel, SideNav, AdaptiveGrid and AuthLayout
+    - Keep rail, icon rail and bottom bar behaviour of `cloud-ux-rationale.md` sections 3 and 7; footer panel copy without guarantee wording
+    - _Requirements: 25.1, 25.7, 25.8, 26.2_
+
+  - [ ] 22.5 Add the development-only component catalogue
+    - `/dev/components` mounted only in development and test builds; absent from production bundles (asserted in task 25.4)
+    - _Requirements: 25.9_
+
+  - [ ]\* 22.6 Write component tests
+    - Vitest per component (render, keyboard, states, names), axe per catalogue section; property-style tests for Dialog focus wrap
+    - _Requirements: 25.9, 28.2_
+
+- [ ] 23. Auth client, session and screens
+  - [ ] 23.1 Implement the Auth_Client
+    - `supabaseAuthClient.ts` implementing `CredentialAuth`; PKCE; memory-only token storage with verifier in `sessionStorage` for one redirect; shared refresh promise; local-scope sign-out; generic outcomes; lint rule limiting Supabase imports to this module; remove `OidcRedirectAuthProvider`
+    - _Requirements: 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.13_
+
+  - [ ] 23.2 Update configuration, guard and session provider
+    - `parseZogoEnv` returns `supabase`; stop requiring `VITE_ZOGO_OIDC_AUTHORIZE_URL`; build guard fails `oidc` builds without the two public variables; `SessionProvider` selects the provider, handles reload as signed out with `safeReturnTo`, routes `no_membership` to onboarding; update each app `.env.example`
+    - _Requirements: 19.4, 22.9, 22.10_
+
+  - [ ] 23.3 Build the Auth_Screens
+    - Sign in, sign up, verify email, forgot password, reset password, `/auth/callback`, onboarding (create or join), signed-out; routes added in `ZogoApp` without altering existing app routes; copy per Requirement 26.10; identical failure outcomes
+    - _Requirements: 19.8, 19.9, 19.10, 19.11, 19.12, 26.1 to 26.10_
+
+  - [ ] 23.4 Replace seeded one-click sign-in
+    - Delete `seedIdentities.ts` and its uses; `local-test` form with one `Test username` field and the development notice; tenant picker data from the API only; write `docs/auth/local-test.md`
+    - _Requirements: 23.1, 23.2, 23.3, 23.4, 23.7_
+
+  - [ ] 23.5 Extend `packages/contracts`
+    - Zod schemas and types for onboarding responses, invitation create and accept, `rate_limited`, `workspace_limit_reached` and `invalid_invitation` error codes
+    - _Requirements: 17.9, 21.2, 21.3, 21.7, 21.8_
+
+  - [ ]\* 23.6 Write Auth_Client and screen tests, property tests 44 and 45
+    - Storage spies, PKCE configuration, generic failure equality, refresh sharing, sign-out clearing; per-screen state, validation and focus tests
+    - **Property 44: Failure messages are independent of cause**
+    - **Property 45: Tokens are never persisted**
+    - **Validates: Requirements 19.3, 19.8, 19.9, 19.10, 28.2**
+
+- [ ] 24. Migrate the four applications
+  - [ ] 24.1 Migrate the shared `ZogoApp` shell
+    - Header, footer, navigation and states on the new components; existing shell tests pass or are updated with a note
+    - _Requirements: 27.1, 27.4, 27.6_
+
+  - [ ] 24.2 Migrate `apps/status-desk-web`
+    - Same routes and behaviour; tests pass
+    - _Requirements: 27.1, 27.2, 27.4, 27.5_
+
+  - [ ] 24.3 Migrate `apps/portal-web`
+    - First read its source and list its routes; same routes and behaviour; tests pass
+    - _Requirements: 27.1, 27.2, 27.4, 27.5_
+
+  - [ ] 24.4 Migrate `apps/home-web`
+    - Keep `SIMULATED` labels, Disclaimer_Text and `simulation-banner`; tests pass
+    - _Requirements: 27.1, 27.3, 27.4, 27.5_
+
+  - [ ] 24.5 Migrate `apps/cloud-web`
+    - Keep scope strip, sample mode, bento grid and `RemoteView` contracts; tests pass
+    - _Requirements: 27.1, 27.3, 27.4, 27.5_
+
+  - [ ] 24.6 Remove replaced CSS
+    - Delete or reduce `components.css`, `shell.css`, `styles.css` after each replacement has a test
+    - _Requirements: 27.6_
+
+- [ ] 25. Accessibility, visual and bundle verification
+  - [ ] 25.1 Write Playwright Auth_Screen suites (`local-test`)
+    - Keyboard-only paths, axe at 320, 375, 768 and 1280, reduced-motion and forced-colors emulation, unchanged routes of the four apps
+    - _Requirements: 26.9, 28.3_
+
+  - [ ] 25.2 Add visual regression checks
+    - Screenshots per Auth_Screen and per component page at 375, 768 and 1280; baselines on one pinned runner OS after human review of the images; document tolerance
+    - _Requirements: 28.4_
+
+  - [ ] 25.3 Write the manual accessibility checklist
+    - `docs/verification/ui-a11y-checklist.md`: keyboard order, 200 percent zoom and 400 percent reflow, screen reader spot check; record who ran it and when
+    - _Requirements: 26.9_
+
+  - [ ] 25.4 Add bundle and CSP CI checks
+    - On the `oidc` build of all four apps: forbidden seed strings, `sb_secret_`, JWT role check, no `url(data:font`, no remote `@import`, no `/dev/components` route, CSP parity with `amplify.yml`; secret scanner rule for `ZOGO_E2E_*` password assignments
+    - _Requirements: 19.14, 22.7, 22.8, 23.3, 23.6, 28.5_
+
+- [ ] 26. Documentation
+  - [ ] 26.1 Write auth documentation
+    - `docs/auth/supabase-setup.md` (owner checklist of A6, all items marked to verify), `docs/auth/test-credentials.md` (variable names, account roles, creation steps, storage location, no values), update `docs/DEPLOYMENT.md`, `docs/compatibility.md`, the root and app `.env.example` files
+    - _Requirements: 19.15, 22.1, 22.5, 22.6, 23.5_
+
+  - [ ] 26.2 Update the verification record
+    - `docs/verification/supabase-auth-review.md` with executed commands and results only; mark findings F4, F5 and F6 of `ui-auth-security-review.md` closed with the evidence reference
+    - _Requirements: 28.1_
+
+- [ ] 27. Checkpoint - Amendment A without Supabase
+  - Run Python unit, contract and integration tests, `mypy --strict`, `tsc --noEmit`, ESLint, Vitest, Playwright (`local-test`), bundle checks; record results; ask the user if questions arise.
+
+- [ ] 28. Live Supabase verification (BLOCKED on the owner)
+  - Blocked until the owner has created a Supabase project, configured it per `docs/auth/supabase-setup.md`, created the Test_Credentials, and provided the public values and redirect URLs. Do not start, and do not mark complete, before then.
+  - [ ] 28.1 Confirm project facts
+    - Check the issuer, JWKS URL, signing algorithm, audience and `role` claim of a real access token (decode without logging it); record non-secret facts in `docs/auth/supabase-setup.md`; correct the defaults of `ZOGO_OIDC_*` if they differ
+    - _Requirements: 20.1, 20.2, 19.15_
+
+  - [ ] 28.2 Run the `live-auth` suite
+    - Sign-in, wrong-password generic message, reset request, sign-out, onboarding create and join, cross-tenant check with two accounts; report `not run` items honestly
+    - _Requirements: 28.3_
+
+  - [ ] 28.3 Verify the hosted CSP and redirects
+    - On a hosted preview of one app: CSP in the response includes only the API and Supabase origins, verification and recovery links return to the allowlisted URLs, and the PKCE failure screen appears when a link is opened in another browser
+    - _Requirements: 22.7, 19.12_
+
+  - [ ] 28.4 Final evidence
+    - Update `docs/verification/supabase-auth-review.md` with live results and any provider quota observed (email rate limits, auth rate limits) marked as observed on the date
+    - _Requirements: 28.1, 28.6_

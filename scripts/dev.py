@@ -5,7 +5,8 @@ Usage: ``uv run python scripts/dev.py {setup,migrate,seed,start,check,stop} [opt
 * ``setup``    ``uv sync --all-packages`` then ``pnpm install``. Needs no .env and no database.
 * ``migrate``  ``alembic upgrade head`` (root tree, then each ``domains/*/alembic.ini`` tree).
 * ``seed``  the idempotent demo-tenant seed.
-* ``start``    API (uvicorn, 8001), mission worker, Vite for cloud/home/status-desk/portal (5173-5176)
+* ``start``    API (uvicorn, 8001), mission worker, Vite for cloud/home/status-desk/portal
+               (5173-5176)
                as child processes. Logs go to ``build/dev/*.log``. Readiness waits are bounded.
                Ctrl+C kills every process tree (``taskkill /T /F`` on Windows).
 * ``check``    User-view smoke checks over HTTP against the running stack with
@@ -73,7 +74,7 @@ FRONTENDS: Final = (
         "status-desk-web",
         "@zogo/status-desk-web",
         STATUS_DESK_PORT,
-        "status-desk",
+        "status_desk",
         "status-desk-test",
     ),
     # Static portal: no sign-in, so the subject is unused (the shared env helper still sets it).

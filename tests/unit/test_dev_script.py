@@ -710,7 +710,7 @@ def test_status_desk_web_is_started_on_5175_with_its_own_log_and_app_id() -> Non
     by_label = {entry[0]: entry for entry in sc.FRONTENDS}
     assert list(by_label) == ["cloud-web", "home-web", "status-desk-web", "portal-web"]
     _, package, port, app_id, _subject = by_label["status-desk-web"]
-    assert (package, port, app_id) == ("@zogo/status-desk-web", 5175, "status-desk")
+    assert (package, port, app_id) == ("@zogo/status-desk-web", 5175, "status_desk")
     assert sc.FRONTEND_PORTS == (5173, 5174, 5175, 5176)
     assert len(set(sc.FRONTEND_PORTS)) == len(sc.FRONTEND_PORTS)
 
@@ -734,8 +734,8 @@ def test_vite_command_pins_the_status_desk_port_and_never_uses_a_shell_string() 
 
 
 def test_vite_env_for_status_desk_carries_only_public_settings() -> None:
-    env = sc.vite_env({"PATH": "p"}, "status-desk", "status-desk-test")
-    assert env["VITE_ZOGO_APP_ID"] == "status-desk"
+    env = sc.vite_env({"PATH": "p"}, "status_desk", "status-desk-test")
+    assert env["VITE_ZOGO_APP_ID"] == "status_desk"
     assert env["VITE_ZOGO_API_BASE_URL"] == "/api/v1"
     assert env["VITE_ZOGO_AUTH_MODE"] == "local-test"
 

@@ -8,19 +8,35 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from platform_core.permissions import Role
 from platform_core.request_context import RequestContext
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from zogo_api.dependencies import get_request_context, require_app
 from zogo_api.errors import ApiError
 
+from .capabilities import build_capabilities
+from .provider_errors import provider_error_to_api
+from .providers.factory import ProviderFactory
+from .providers.full_names import (
+    FullNameError,
+    canonical_names_match,
+    connection_request_violations,
+    resolve_provider_instance,
+    validate_ref,
+)
+from .providers.http_client import ProviderError
 from .settings import create_cloud_redactor, load_cloud_settings
 from .store import CloudStore
 
 
 class RepositoryRequest(BaseModel):
+    """Body of ``POST /cloud/repositories``; any other field (``base_url``, ``url``, ``host``,
+    ``api_url``, ``endpoint``) is a 422 ``validation_error`` (R2.24)."""
+
     model_config = ConfigDict(extra="forbid")
-    provider_id: Literal["github", "local_fixture"]
-    full_name: str = Field(min_length=3, max_length=201)
-    credential_ref: str = Field(min_length=3, max_length=64)
+    provider_id: Literal["github", "gitlab", "local_fixture", "local_checkout"]
+    provider_instance: str | None = Field(default=None, max_length=64)
+    full_name: str = Field(min_length=1, max_length=512)
+    credential_ref: str | None = Field(default=None, max_length=64)
+    read_only_attestation: bool | None = None
     default_branch: str = "main"
     criticality: Literal["low", "medium", "high", "critical"] = "medium"
 
@@ -33,6 +49,17 @@ class CriticalityRequest(BaseModel):
 class AssessmentRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ref: str | None = None
+
+    @field_validator("ref")
+    @classmethod
+    def _check_ref(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                validate_ref(value)
+            except FullNameError:
+                raise ValueError("invalid ref") from None
+        return value
+
     scan_import_ids: list[UUID] = Field(default_factory=list, max_length=10)
     forecast_horizon_days: int | None = None
 
@@ -56,6 +83,13 @@ def _store(request: Request) -> CloudStore:
     return store
 
 
+def _provider_factory(store: CloudStore) -> ProviderFactory | None:
+    """The store's factory; built once from the settings when none was injected."""
+    if store.provider_factory is None and store.settings is not None:
+        store.provider_factory = ProviderFactory(store.settings, redactor=store.redactor)
+    return store.provider_factory
+
+
 def _require_write(ctx: RequestContext) -> None:
     if ctx.role not in (Role.MEMBER, Role.ADMIN, Role.OWNER):
         raise ApiError("forbidden", "Forbidden")
@@ -77,9 +111,58 @@ def build_router() -> APIRouter:
         _app: Annotated[str, Depends(require_app)],
     ) -> dict[str, object]:
         _require_admin(ctx)
+        store = _store(request)
+        settings = store.settings
+        violations = connection_request_violations(
+            provider_id=body.provider_id,
+            provider_instance=body.provider_instance,
+            full_name=body.full_name,
+            credential_ref=body.credential_ref,
+            read_only_attestation=body.read_only_attestation,
+            allowed_labels=[item.label for item in settings.gitlab_instances] if settings else [],
+        )
+        if violations:
+            raise ApiError(
+                "validation_error",
+                "Request validation failed",
+                details=[{"loc": ["body", name], "msg": "Invalid value"} for name in violations],
+            )
+        data = body.model_dump()
+        factory = _provider_factory(store)
+        if factory is None:
+            raise ApiError("provider_not_enabled", "Provider is not enabled")
         try:
-            row = _store(request).add_repository(
-                ctx.tenant_id, body.model_dump(), correlation_id=ctx.correlation_id
+            connection = await factory.check_connection(
+                body.provider_id,
+                resolve_provider_instance(
+                    body.provider_id,
+                    body.provider_instance,
+                    [item.label for item in settings.gitlab_instances] if settings else [],
+                ),
+                body.full_name,
+                body.credential_ref,
+                attested=body.read_only_attestation is True,
+                attested_by=(ctx.issuer, ctx.subject),
+            )
+        except ProviderError as error:
+            raise provider_error_to_api(error) from None
+        if connection.canonical_full_name is not None:
+            if not canonical_names_match(body.full_name, connection.canonical_full_name):
+                raise ApiError(
+                    "validation_error",
+                    "Request validation failed",
+                    details=[{"loc": ["body", "full_name"], "msg": "Invalid value"}],
+                )
+            data["full_name"] = connection.canonical_full_name
+        if connection.default_branch is not None:
+            data["default_branch"] = connection.default_branch
+        try:
+            row = store.add_repository(
+                ctx.tenant_id,
+                data,
+                correlation_id=ctx.correlation_id,
+                credential_check=connection.credential_check,
+                visibility=connection.visibility,
             )
         except ValueError as error:
             code = str(error)
@@ -87,6 +170,18 @@ def build_router() -> APIRouter:
                 code if code in ("repository_already_connected",) else "validation_error", code
             ) from None
         return row.model_dump(mode="json")
+
+    @router.get("/capabilities")
+    async def capabilities(
+        request: Request,
+        ctx: Annotated[RequestContext, Depends(get_request_context)],
+        _app: Annotated[str, Depends(require_app)],
+    ) -> dict[str, object]:
+        del ctx
+        settings = _store(request).settings
+        if settings is None:
+            raise ApiError("feature_disabled", "Cloud settings are not configured")
+        return build_capabilities(settings)
 
     @router.get("/repositories")
     async def list_repositories(
@@ -182,6 +277,14 @@ def build_router() -> APIRouter:
                 if idempotency_key
                 else None
             )
+            factory = _provider_factory(store)
+            if factory is not None and replay is None:
+                # One adapter per run; the repository is resolved in this tenant and app first,
+                # so an identifier of another tenant is not_found before any provider request.
+                run = factory.open_run(
+                    store, ctx.tenant_id, _app, repository_id, correlation_id=ctx.correlation_id
+                )
+                await run.begin(store)
             result = store.create_assessment(
                 ctx.tenant_id,
                 repository_id,
@@ -194,6 +297,8 @@ def build_router() -> APIRouter:
             return result
         except KeyError:
             raise ApiError("not_found", "Not found") from None
+        except ProviderError as error:
+            raise provider_error_to_api(error) from None
 
     @router.get("/findings")
     async def list_findings(

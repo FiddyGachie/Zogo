@@ -73,6 +73,12 @@ ERROR_STATUS: Final[Mapping[str, int]] = {
     "feature_disabled": 503,
     "containment_disabled": 503,
     "containment_policy_misconfigured": 503,
+    # Git provider codes (design error-code table; R2.6, R2.13, R2.22, R3.15, R27.6, R30.12).
+    "provider_not_enabled": 422,
+    "credential_write_scope_detected": 422,
+    "provider_base_url_not_allowed": 503,
+    "git_provider_unavailable": 503,
+    "git_provider_rate_limited": 503,
 }
 
 # Status codes of framework HTTPException that have a table code.

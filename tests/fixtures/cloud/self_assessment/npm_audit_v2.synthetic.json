@@ -1,0 +1,26 @@
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {
+    "sample-pkg-delta": {
+      "name": "sample-pkg-delta",
+      "severity": "high",
+      "isDirect": true,
+      "via": [
+        {
+          "source": 9101,
+          "name": "sample-pkg-delta",
+          "dependency": "sample-pkg-delta",
+          "title": "ZOGO-SAMPLE-0101 synthetic advisory",
+          "url": "https://example.invalid/ZOGO-SAMPLE-0101",
+          "severity": "high",
+          "range": "<1.2.0"
+        }
+      ],
+      "effects": [],
+      "range": "<1.2.0",
+      "nodes": ["node_modules/sample-pkg-delta"],
+      "fixAvailable": true
+    }
+  },
+  "metadata": {"vulnerabilities": {"high": 1, "total": 1}}
+}

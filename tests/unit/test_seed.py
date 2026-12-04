@@ -59,7 +59,10 @@ def test_constants_match_requirement_14_6() -> None:
         ("dave", beta, "member"),
     }
     installed = {(i.tenant_id, i.app_id) for i in constants.INSTALLATIONS}
-    assert installed == {(t, a) for t in (alpha, beta) for a in ("cloud", "home")}
+    # Status Desk is installed for tenant_alpha only (tenant_beta is the not-installed case).
+    assert installed == {(t, a) for t in (alpha, beta) for a in ("cloud", "home")} | {
+        (alpha, "status_desk")
+    }
 
 
 def test_fixed_uuids_are_unique_and_valid() -> None:

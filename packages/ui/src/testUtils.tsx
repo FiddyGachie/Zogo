@@ -16,7 +16,7 @@ export function config(overrides: Partial<ZogoConfig> = {}): ZogoConfig {
     appLinks: [
       { id: "cloud", label: "ZOGO Cloud", url: "http://localhost:5173/" },
       { id: "home", label: "ZOGO Home", url: "http://localhost:5174/" },
-      { id: "status-desk", label: "ZOGO Status Desk", url: "http://localhost:5175/" },
+      { id: "status_desk", label: "ZOGO Status Desk", url: "http://localhost:5175/" },
     ],
     ...overrides,
   };

@@ -64,7 +64,7 @@ export {
   type AppLinkTarget,
   type ZogoConfig,
 } from "./frontendConfig";
-export { apiRequest, type ApiRequestOptions } from "./api";
+export { apiRequest, type ApiRequestOptions, type RawBody } from "./api";
 export { ZogoApp, type ZogoAppProps } from "./ZogoApp";
 export {
   AppShell,
@@ -140,6 +140,7 @@ export {
   useApiClient,
   SESSION_EXPIRED_MESSAGE,
   type ApiClient,
+  type ApiClientRequestOptions,
   type OidcCallbackHandler,
   type SessionStatus,
   type SessionValue,

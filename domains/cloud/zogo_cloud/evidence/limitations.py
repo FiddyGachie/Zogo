@@ -19,6 +19,9 @@ LIMITATION_TEXT = {
     "credential_scope_unverified": "Repository credential scope could not be verified.",
     "visibility_unknown": "Repository visibility is unknown.",
     "explanation_unavailable": "The model explanation was unavailable or rejected.",
+    "working_tree_dirty": (
+        "The files read are the working copy and can differ from the commit named in the report."
+    ),
 }
 
 
@@ -48,6 +51,8 @@ def derive_limitations(persisted: dict[str, object]) -> list[dict[str, object]]:
         "credential_scope_unverified": bool(conditions.get("credential_scope_unverified")),
         "visibility_unknown": bool(conditions.get("visibility_unknown")),
         "explanation_unavailable": bool(conditions.get("explanation_unavailable")),
+        # True and unknown (None) both apply; an explicit False or an absent key does not.
+        "working_tree_dirty": conditions.get("working_tree_dirty", False) is not False,
     }
     for code in sorted(code_conditions):
         if code_conditions[code]:

@@ -41,7 +41,8 @@ export interface CloudResult<T> extends RemoteResult<T> {
 
 const NOOP = (): void => undefined;
 
-export const SAMPLE_MISSING_MESSAGE = "This record is not part of the sample workspace.";
+export const SAMPLE_MISSING_MESSAGE =
+  "This record is not part of the sample workspace.";
 
 /** True only when the build allows sample mode and the user turned it on. */
 export function useSampleActive(): boolean {
@@ -58,7 +59,10 @@ function useCloudResource<T>(
   const live = useRemote(sampleOn ? null : path, parse);
   if (__ZOGO_SAMPLE_WORKSPACE__ && sampleOn) {
     const data = fromSample(getSampleWorkspace());
-    const state: Remote<T> = data === undefined ? { status: "error", error: new Error(SAMPLE_MISSING_MESSAGE) } : { status: "success", data };
+    const state: Remote<T> =
+      data === undefined
+        ? { status: "error", error: new Error(SAMPLE_MISSING_MESSAGE) }
+        : { status: "success", data };
     return { state, reload: NOOP, source: "sample" };
   }
   return { ...live, source: "live" };
@@ -67,51 +71,101 @@ function useCloudResource<T>(
 const seg = (id: string): string => encodeURIComponent(id);
 
 export const useRepositories = (): CloudResult<readonly Repository[]> =>
-  useCloudResource("/cloud/repositories", parseRepositories, (s) => s.repositories);
+  useCloudResource(
+    "/cloud/repositories",
+    parseRepositories,
+    (s) => s.repositories,
+  );
 
 export const useRepository = (id: string): CloudResult<Repository> =>
-  useCloudResource(`/cloud/repositories/${seg(id)}`, parseRepository, (s) => s.repositories.find((r) => r.repository_id === id));
+  useCloudResource(`/cloud/repositories/${seg(id)}`, parseRepository, (s) =>
+    s.repositories.find((r) => r.repository_id === id),
+  );
 
-export const useScanImports = (repositoryId: string): CloudResult<readonly ScanImport[]> =>
-  useCloudResource(`/cloud/repositories/${seg(repositoryId)}/scan-imports`, parseScanImports, (s) => s.scanImports[repositoryId]);
+export const useScanImports = (
+  repositoryId: string,
+): CloudResult<readonly ScanImport[]> =>
+  useCloudResource(
+    `/cloud/repositories/${seg(repositoryId)}/scan-imports`,
+    parseScanImports,
+    (s) => s.scanImports[repositoryId],
+  );
 
-export const useFindings = (): CloudResult<readonly Finding[]> => useCloudResource("/cloud/findings", parseFindings, (s) => s.findings);
+export const useFindings = (): CloudResult<readonly Finding[]> =>
+  useCloudResource("/cloud/findings", parseFindings, (s) => s.findings);
 
 export const useFinding = (id: string): CloudResult<Finding> =>
-  useCloudResource(`/cloud/findings/${seg(id)}`, parseFinding, (s) => s.findings.find((f) => f.finding_id === id));
+  useCloudResource(`/cloud/findings/${seg(id)}`, parseFinding, (s) =>
+    s.findings.find((f) => f.finding_id === id),
+  );
 
-export const useRiskReport = (): CloudResult<RiskReport> => useCloudResource("/cloud/risk-report", parseRiskReport, (s) => s.riskReport);
+export const useRiskReport = (): CloudResult<RiskReport> =>
+  useCloudResource("/cloud/risk-report", parseRiskReport, (s) => s.riskReport);
 
 /** `assessmentId === null` keeps the region idle; the caller renders its own empty state. */
-export const useForecast = (assessmentId: string | null): CloudResult<Forecast> =>
-  useCloudResource(assessmentId === null ? null : `/cloud/assessments/${seg(assessmentId)}/forecast`, parseForecast, (s) =>
-    assessmentId === null ? undefined : s.forecasts[assessmentId],
+export const useForecast = (
+  assessmentId: string | null,
+): CloudResult<Forecast> =>
+  useCloudResource(
+    assessmentId === null
+      ? null
+      : `/cloud/assessments/${seg(assessmentId)}/forecast`,
+    parseForecast,
+    (s) => (assessmentId === null ? undefined : s.forecasts[assessmentId]),
   );
 
 export const useMission = (id: string): CloudResult<Mission> =>
-  useCloudResource(`/missions/${seg(id)}`, parseMission, (s) => s.missions.find((m) => m.mission_id === id));
+  useCloudResource(`/missions/${seg(id)}`, parseMission, (s) =>
+    s.missions.find((m) => m.mission_id === id),
+  );
 
-export const useMissionEvents = (id: string): CloudResult<readonly MissionEvent[]> =>
-  useCloudResource(`/missions/${seg(id)}/events`, parseMissionEvents, (s) => s.missionEvents[id]);
+export const useMissionEvents = (
+  id: string,
+): CloudResult<readonly MissionEvent[]> =>
+  useCloudResource(
+    `/missions/${seg(id)}/events`,
+    parseMissionEvents,
+    (s) => s.missionEvents[id],
+  );
 
-export const useMissionEvidence = (id: string): CloudResult<readonly MissionEvidenceItem[]> =>
-  useCloudResource(`/missions/${seg(id)}/evidence`, parseMissionEvidence, (s) => s.missionEvidence[id]);
+export const useMissionEvidence = (
+  id: string,
+): CloudResult<readonly MissionEvidenceItem[]> =>
+  useCloudResource(
+    `/missions/${seg(id)}/evidence`,
+    parseMissionEvidence,
+    (s) => s.missionEvidence[id],
+  );
 
 export const useMissionReport = (id: string): CloudResult<MissionReport> =>
-  useCloudResource(`/missions/${seg(id)}/report`, parseMissionReport, (s) => s.missionReports[id]);
+  useCloudResource(
+    `/missions/${seg(id)}/report`,
+    parseMissionReport,
+    (s) => s.missionReports[id],
+  );
 
 export const useRemediation = (id: string): CloudResult<Remediation> =>
-  useCloudResource(`/cloud/remediations/${seg(id)}`, parseRemediation, (s) => s.remediations.find((r) => r.remediation_id === id));
+  useCloudResource(`/cloud/remediations/${seg(id)}`, parseRemediation, (s) =>
+    s.remediations.find((r) => r.remediation_id === id),
+  );
 
 /**
  * The API has no list endpoint for missions or remediations; records are opened by ID.
  * In sample mode the fixtures are small enough to list. Returns null for live data.
  */
-export function useSampleLists(): { readonly missions: readonly Mission[]; readonly remediations: readonly Remediation[]; readonly assessmentId: string } | null {
+export function useSampleLists(): {
+  readonly missions: readonly Mission[];
+  readonly remediations: readonly Remediation[];
+  readonly assessmentId: string;
+} | null {
   const sampleOn = useSampleActive();
   if (!(__ZOGO_SAMPLE_WORKSPACE__ && sampleOn)) return null;
   const sample = getSampleWorkspace();
-  return { missions: sample.missions, remediations: sample.remediations, assessmentId: sample.assessmentId };
+  return {
+    missions: sample.missions,
+    remediations: sample.remediations,
+    assessmentId: sample.assessmentId,
+  };
 }
 
 function countOf<T>(state: Remote<readonly T[]>): number | null {
@@ -133,12 +187,30 @@ export function useOverview(): OverviewData {
   const workflow = deriveWorkflow({
     repositories: countOf(repositories.state),
     findings: countOf(findings.state),
-    scoredRisks: risk.state.status === "success" ? risk.state.data.items.length : null,
+    scoredRisks:
+      risk.state.status === "success" ? risk.state.data.items.length : null,
   });
-  return { repositories, findings, risk, workflow, source: repositories.source };
+  return {
+    repositories,
+    findings,
+    risk,
+    workflow,
+    source: repositories.source,
+  };
 }
 
 export type RemediationKind = "issue" | "patch";
+
+/**
+ * Whether the `issue` remediation control is offered. The finding payload carries no repository,
+ * so the answer is `false` only when repositories loaded and none of them is on GitHub; while
+ * loading or on error the control stays (the server still refuses an unsupported request).
+ */
+export function useIssueRemediationAvailable(): boolean {
+  const { state } = useRepositories();
+  if (state.status !== "success" || state.data.length === 0) return true;
+  return state.data.some((repository) => repository.provider_id === "github");
+}
 
 export interface RemediationRequestState {
   readonly busy: RemediationKind | null;
@@ -149,7 +221,9 @@ export interface RemediationRequestState {
 }
 
 /** POSTs a remediation request. It only queues work for human approval; nothing is applied. */
-export function useRemediationRequest(findingId: string): RemediationRequestState {
+export function useRemediationRequest(
+  findingId: string,
+): RemediationRequestState {
   const client = useApiClient();
   const blocked = useSampleActive();
   const [busy, setBusy] = useState<RemediationKind | null>(null);
@@ -160,15 +234,22 @@ export function useRemediationRequest(findingId: string): RemediationRequestStat
       setBusy(kind);
       setFailure(null);
       try {
-        const row = await client.request(`/cloud/findings/${seg(findingId)}/remediations`, {
-          method: "POST",
-          body: { remediation_type: kind },
-          parse: parseRemediation,
-        });
+        const row = await client.request(
+          `/cloud/findings/${seg(findingId)}/remediations`,
+          {
+            method: "POST",
+            body: { remediation_type: kind },
+            parse: parseRemediation,
+          },
+        );
         setBusy(null);
         return row;
       } catch (error) {
-        setFailure(error instanceof ApiError ? error.message : "The remediation request failed.");
+        setFailure(
+          error instanceof ApiError
+            ? error.message
+            : "The remediation request failed.",
+        );
         setBusy(null);
         return null;
       }
@@ -183,11 +264,16 @@ export interface ApprovalState {
   readonly failure: string | null;
   readonly blocked: boolean;
   /** Returns a validation message, or null after the decision was recorded (or failed; see `failure`). */
-  approve(rationale: string): Promise<{ readonly ok: boolean; readonly validation: string | null }>;
+  approve(
+    rationale: string,
+  ): Promise<{ readonly ok: boolean; readonly validation: string | null }>;
 }
 
 /** Records an approval decision. The server checks the approver's role and re-validates policy. */
-export function useRemediationApproval(remediationId: string, onDone: () => void): ApprovalState {
+export function useRemediationApproval(
+  remediationId: string,
+  onDone: () => void,
+): ApprovalState {
   const client = useApiClient();
   const blocked = useSampleActive();
   const [busy, setBusy] = useState(false);
@@ -195,20 +281,28 @@ export function useRemediationApproval(remediationId: string, onDone: () => void
   const approve = useCallback(
     async (rationale: string) => {
       const text = rationale.trim();
-      if (text === "") return { ok: false, validation: "A rationale is required." };
+      if (text === "")
+        return { ok: false, validation: "A rationale is required." };
       if (blocked) return { ok: false, validation: null };
       setFailure(null);
       setBusy(true);
       try {
-        await client.request(`/cloud/remediations/${seg(remediationId)}/decision`, {
-          method: "POST",
-          body: { decision: "approve", rationale: text },
-          parse: parseRemediation,
-        });
+        await client.request(
+          `/cloud/remediations/${seg(remediationId)}/decision`,
+          {
+            method: "POST",
+            body: { decision: "approve", rationale: text },
+            parse: parseRemediation,
+          },
+        );
         onDone();
         return { ok: true, validation: null };
       } catch (cause) {
-        setFailure(cause instanceof ApiError ? cause.message : "The decision could not be recorded.");
+        setFailure(
+          cause instanceof ApiError
+            ? cause.message
+            : "The decision could not be recorded.",
+        );
         return { ok: false, validation: null };
       } finally {
         setBusy(false);

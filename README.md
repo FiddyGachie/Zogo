@@ -273,7 +273,9 @@ here claims hosted availability, predictive accuracy or security certification; 
 recorded execution evidence are treated as verified.
 
 ZOGO Cloud imports SARIF, `pip-audit` and `npm audit` result files; it does not execute security
-scanners. GitHub is stub/fixture-only and is not verified against the live service. Cloud
+scanners. The `github` and `gitlab`
+adapters can call the live services but are not verified against the live service. `local_fixture`
+and `local_checkout` are development-only. Cloud
 remediation remains approval-gated and fails closed without configured policy and independent
 verification. Seeded fixture metrics are recorded at
 [docs/evidence/cloud-evaluation.json](docs/evidence/cloud-evaluation.json), not as live or

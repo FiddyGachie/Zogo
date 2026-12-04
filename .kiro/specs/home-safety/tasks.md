@@ -2,7 +2,7 @@
 
 ## Overview
 
-This plan implements the `home` app of ZOGO from `requirements.md` (31 requirements) and `design.md` (42 correctness properties, 15 resolved decisions and decisions D16 to D24 of the document amendment). Requirements 1 to 21 are the simulator-first hazard feature (sections 1 to 25). Requirements 22 to 31 are the utility document ingestion amendment (sections 26 to 42), which handles real user data and is not simulated. The implementation language is Python for `domains/home/` and the API, and React with strict TypeScript for `apps/home-web/`. Both come from the design, so no language question applies.
+This plan implements the `home` app of ZOGO from `requirements.md` (42 requirements: 1 to 31 as below, and 32 to 42 for public dataset replay in sections 43 to 53) and `design.md` (42 correctness properties, 15 resolved decisions and decisions D16 to D24 of the document amendment). Requirements 1 to 21 are the simulator-first hazard feature (sections 1 to 25). Requirements 22 to 31 are the utility document ingestion amendment (sections 26 to 42), which handles real user data and is not simulated. The implementation language is Python for `domains/home/` and the API, and React with strict TypeScript for `apps/home-web/`. Both come from the design, so no language question applies.
 
 Everything is simulator-first. No task operates, connects to, or claims to operate a physical device. Every record, action, receipt and verification produced here is labelled `simulated`, and verification of a simulated closure verifies only the simulated world state. Thresholds are demonstration values and make no claim of conformity with any safety standard.
 
@@ -899,11 +899,188 @@ Open questions of the owner (design section `Open questions for the owner`, Q1 t
     - Report the results without any accuracy claim, and do not use real documents
     - _Requirements: 24.5, 24.6, 25.16_
 
+### Public dataset replay (Requirements 32 to 42)
+
+Sections 43 to 53 implement the amendment of Requirements 32 to 42 and the design section `Public Dataset Replay`. They are appended after section 42 so that no existing task id or checkbox changes. Replayed data stays simulated: every task keeps the labels `SIMULATED`, `PUBLIC DATASET` and `SYNTHETIC OVERLAY`, and no task claims that replayed data came from a household connected to ZOGO or that ZOGO detects, prevents or protects against a hazard.
+
+Constraints for every task of this part: no dataset is downloaded by any task unless it is the opt-in task 53.1, no dataset payload is committed unless its manifest has `redistribution: allowed` and the file is at most 262144 bytes, the `.env` file is neither read nor edited (only `.env.example`), and default tests use generated fixtures and `localhost` only.
+
+Dependencies: 44 to 46 depend on section 1 and on 6.1. 47 depends on 2.1 and 2.2 (and C9 of the design: no in-memory shortcut). 48 depends on 7.2, 7.3, 7.4, 10.2 and 15.x. 49 depends on 1.4 and 4.1. 50 depends on 19.x. 51 depends on 44.2 and 50.2. Tasks 43.1, 44.2, 46.2, 47.2 and 53.1 are blocked until the owner confirms the dataset list and licences.
+
+| Requirement | Tasks                              | Requirement | Tasks                        |
+| ----------- | ---------------------------------- | ----------- | ---------------------------- |
+| 32          | 43.1, 44.1 to 44.3                 | 38          | 46.2, 46.3, 49.1, 49.2       |
+| 33          | 45.1, 45.2, 49.1, 53.1             | 39          | 44.2, 49.1, 49.3, 51.1       |
+| 34          | 46.1 to 46.5                       | 40          | 47.2, 48.3, 50.1             |
+| 35          | 48.1, 48.3, 48.5, 48.6             | 41          | 50.1 to 50.3                 |
+| 36          | 47.1, 47.3, 48.1, 48.4, 48.5, 48.6 | 42          | 47.3, 48.5, 50.3, 51.1, 53.1 |
+| 37          | 48.2, 48.5                         |             |                              |
+
+- [ ] 43. Public datasets: owner confirmation of the dataset list and licences (BLOCKED on the owner)
+  - [ ] 43.1 Owner confirms the dataset list and licences
+    - Blocked until the owner answers Q11 to Q17 of the design. Then check each candidate on its source page (URL, licence, required attribution text, redistribution terms, file names, sizes, columns, sampling, time zone) and record the results in `docs/DATASETS.md`
+    - Decide the final list (recommended: `uci-household-power`, `uci-occupancy-room`, `smoke-iot-lab`; optional `refit-load`, `battledim-leakage`), whether the hand-coded Scenarios are demoted or retired (Q12), whether `electric_power` is added (Q13), the PM2.5 proxy (Q14), and search for a licensed household water meter or gas dataset (Q15)
+    - Set `licence.verification_state` to `verified` and `verified_on` only for rows that were checked, and leave every other dataset `enabled: false`
+    - Run no download. Checksums stay `unpinned` until a human runs the pinning step of 53.1
+    - _Requirements: 32.4, 32.5, 32.6, 39.4, 39.6_
+
+- [ ] 44. Dataset registry and manifests
+  - [ ] 44.1 Implement the manifest schema, licence gate and registry
+    - Create `zogo_home/datasets/manifest.py` with `DatasetManifest` (`extra="forbid"`, fields of R32.2), the licence allowlist `CC0-1.0`, `CC-BY-4.0`, `ODC-By-1.0`, `disabled_reason` derivation, and `DatasetRegistry` that loads manifests and mappings with no network and no cache access
+    - Wire it into `register_home` so an invalid manifest exits non-zero before a port is bound, logging the path and field name only
+    - Create `domains/home/datasets/manifests/`, `mappings/` and `overlays/` directories with a README that states that no payload is stored there
+    - _Requirements: 32.1, 32.2, 32.3, 32.4, 32.5, 32.6, 32.7, 32.9_
+
+  - [ ] 44.2 Author the manifests of the confirmed datasets (blocked on 43.1)
+    - Write one manifest per confirmed dataset with verified licence data, attribution text, citation, redistribution status, time zone policy, signal list and personal-data review, with `checksum_state: unpinned` and `enabled: false` until pinning (53.1)
+    - Add the attribution and licence rows to `docs/DATASETS.md` so check H14 passes
+    - _Requirements: 32.2, 32.8, 39.1, 39.6_
+
+  - [ ] 44.3 Write registry unit tests
+    - One failing fixture for each rule of R32.1 to R32.7, a test that unknown fields, duplicate ids and a missing `mapping_ref` exit non-zero, a licence-gate table (each allowed, share-alike, non-commercial, no-derivatives and `to_verify` case), and a test that startup reads no cache file and opens no connection
+    - _Requirements: 32.3, 32.4, 32.5, 32.10_
+
+- [ ] 45. Fetch command and cache
+  - [ ] 45.1 Implement the fetcher, cache layout and safe archive extraction
+    - Create `fetch.py` (the only HTTP client importer), `cache.py`, `archive.py` and `cli.py` with the subcommands `list`, `fetch`, `verify`, `import` (calls 46.1) and `clean`, and the thin entry `zogo/scripts/home_dataset.py`
+    - Enforce the guards of R33.2 and R33.3 (`ZOGO_HOME_DATASET_FETCH_ALLOWED`, `--accept-licence`, CI refusal), https and manifest hosts only, at most 3 redirects, size and time caps, hash while writing, atomic rename, `--pin`, `access: manual` with `--from-file`, and exit codes 0, 2, 3, 4 and 5
+    - Resolve every cache path from a registry id and a validated profile id only, add `.cache/zogo/datasets/` to `.gitignore`, and add the dataset settings of R40.7 to `HomeSettings` and `.env.example` (never touch `.env`)
+    - _Requirements: 33.1, 33.2, 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 33.9, 33.10, 33.11, 40.7, 40.8_
+
+  - [ ] 45.2 Write fetcher tests against a local HTTP server
+    - Use a `localhost` server for: success, checksum mismatch (cache unchanged), redirect to a foreign host, oversize body, timeout, zip-slip entry, zip bomb, link entry, unpinned manifest, `--pin`, the CI guard (0 connections), interrupted download, and `--from-file` verification
+    - Assert the final cache state in each case and that no secret or header other than the minimum is sent
+    - _Requirements: 33.3, 33.4, 33.5, 33.6, 33.7, 33.8, 33.12_
+
+- [ ] 46. Importer and mappings
+  - [ ] 46.1 Implement the mapping schema and the streaming importer
+    - Create `mapping.py` (`DatasetMapping`, `ReplayProfile`, the closed transform table `identity`, `scale`, `offset_scale`, `piecewise_linear`, fidelity derivation, `proxy_note` requirement) and `importer.py` with the stages of the design: column allowlist, `Decimal` parsing, sentinel gaps, unit conversion with round-half-even to 4 places, `zoneinfo` conversion with `dst_gap` and `dst_ambiguous` counters, floating-time offsets, range drop with no clamp, opt-in MAD `degraded` flag, bucket aggregation, `validate_reading`
+    - Write the Normalised_Stream as RFC 8785 JSON lines plus `meta.json` with `stream_sha256` and counts, enforce `ZOGO_HOME_IMPORT_MAX_MEMORY_MB`, `ZOGO_HOME_REPLAY_MAX_READINGS` and `profile_rate_unsafe` from the worst-case slice computation, and refuse any mapping of a forbidden, free-text, occupancy or presence column
+    - Use no wall clock beyond the injected Clock and no network
+    - _Requirements: 34.1, 34.2, 34.3, 34.4, 34.5, 34.6, 34.7, 34.8, 34.9, 34.10, 34.11, 35.6, 38.2, 38.7_
+
+  - [ ] 46.2 Author the mappings and Replay_Profiles (blocked on 43.1)
+    - Write `domains/home/datasets/mappings/{dataset_id}.json` for each confirmed dataset using the mapping tables of the design (power with sub-meter conversion, room temperature, smoke with the proxy `piecewise_linear` points and the `Fire Alarm` label kept as an evaluation file), confirm column names against the first real file in task 53.1, and document each proxy scaling in `docs/DATASETS.md`
+    - Use template labels only and run `detect_personal_data` over them
+    - _Requirements: 34.2, 34.3, 36.7, 38.2, 38.4_
+
+  - [ ] 46.3 Write importer unit tests with generated fixtures
+    - Create `tests/fixtures/home/datasets/generate.py` that writes files with the exact column names, separators, sentinels and timestamp formats of each recommended dataset from a seed, with synthetic values
+    - Test each transform, both DST cases, a floating source, `?` sentinels, out-of-range rows, a MAD outlier, each aggregation, bucket alignment, the row-conservation identity, byte-identical reruns on Windows and Linux, the memory cap, `profile_too_large`, `profile_rate_unsafe`, and the refusal to map an `Occupancy` column
+    - Add the privacy canary test `ZOGOHOMEDATACANARY` for unmapped columns, file comments and source house identifiers
+    - _Requirements: 34.12, 38.6, 38.7_
+
+  - [ ] 46.4 Add committed excerpts where the licence allows (blocked on 43.1 and 44.2)
+    - For each dataset whose manifest has `redistribution: allowed`, commit one excerpt of at most 262144 bytes under `tests/fixtures/home/datasets/{dataset_id}/` with `ATTRIBUTION.txt`, record its SHA-256 in the manifest, and add a parse test of the raw format. Commit nothing for any other dataset
+    - _Requirements: 39.3, 39.5_
+
+  - [ ]\* 46.5 Write property tests for the importer
+    - **Property 43: Importer determinism and conservation**
+    - **Property 44: Imported readings are valid**
+    - **Validates: Requirements 34.5, 34.6, 34.8, 34.9, 34.10**
+
+- [ ] 47. Schema, source and catalog changes
+  - [ ] 47.1 Create Alembic revision `home_safety_0003`
+    - Extend the `home_reading.source` CHECK to `simulator`, `public_dataset`, `device_adapter` with the `simulated` rule of R36.1, create `home_reading_provenance` with forced RLS and the `tenant_app_isolation` policy and cascade delete, add the `home_simulation` source and dataset columns, add nullable provenance copy columns to `home_incident_signal`, add the deferrable trigger that requires one provenance row for each `public_dataset` Reading and each overlay Reading, and register the new table in the tenant-table registry
+    - Set the parent revision to `home_safety_0002` and keep the zero-line schema dump difference for upgrade, downgrade and upgrade. Grant `SELECT` and `INSERT` only on the new table to `zogo_app_home`, none to `zogo_app_cloud`
+    - _Requirements: 36.1, 36.3, 36.6, 42.2_
+
+  - [ ] 47.2 Add the `electric_power` Sensor_Type and `sensor-catalog-v2` (blocked on Q13 in 43.1)
+    - Add `electric_power` (`kw`, 0.0 to 50.0, Max_Age 300, `ZOGO_HOME_MAX_AGE_ELECTRIC_POWER_SECONDS`) to `SENSOR_CATALOG`, the `sensor_type` CHECK (a second step of the migration), the models, the Zod schemas and `.env.example`, keep every rule of `home-rules-v1` unchanged, and add table-driven tests with 3 valid and 3 invalid values
+    - Add the type to the device and sensor lists of the registry so `device_type_unsupported` does not reject it
+    - _Requirements: 3.10, 40.7_
+
+  - [ ] 47.3 Write migration and database tests
+    - Test upgrade, downgrade and upgrade, the extended CHECK (`device_adapter` with `simulated` true rejected, `public_dataset` with `simulated` false rejected), the provenance trigger, cascade delete through the purge command, forced RLS, Tenant B sees 0 rows, `zogo_app_cloud` gets SQLSTATE `42501`, and the exact grant list
+    - _Requirements: 36.1, 36.3, 42.2_
+
+- [ ] 48. Replay, overlays, provenance and verification integrity
+  - [ ] 48.1 Implement `DatasetScenario`, the stream loader and the pure `replay_slice`
+    - Create `replay.py` and `stream.py`: the canonical-form `DatasetScenario`, a loader that verifies the stream SHA-256 and the manifest and mapping versions, the pure re-anchoring and event-id logic (UUID version 5 of `{simulation_id}:{sensor_ref}:{stream_row_index}`), `preserve_time_of_day` anchoring, `replay_exhausted`, the 60-second slice emitter with batches of at most 100, and the `origin="dataset_replay"` path of `IngestionService.ingest` that sets provenance in the same transaction and is the only path that may write `source=public_dataset`
+    - Cap one Simulation at `ZOGO_HOME_REPLAY_MAX_READINGS`
+    - _Requirements: 35.1, 35.2, 35.3, 35.4, 35.6, 35.7, 35.8, 36.2, 36.3, 42.4_
+
+  - [ ] 48.2 Implement overlays and the shipped overlay files
+    - Create `overlay.py` (`SyntheticOverlay` `extra="forbid"`, `own_sensor` and `add_to_channel`, `background_value`, compatibility check) and the files `overlay_water_leak_basement`, `overlay_gas_leak_kitchen` and `overlay_fire_step`, with responsive `valve_position`, `flow_rate` and `gas_flow` channels driven by `home_sim_device_state` and the same Failure_Mode behaviour as the hand-coded Scenarios
+    - Add a test that no shipped overlay can push a value outside the Sensor_Catalog range and that an overlay never changes a `public_dataset` Reading
+    - _Requirements: 37.1, 37.2, 37.3, 37.4, 37.5, 37.7_
+
+  - [ ] 48.3 Extend `SimulationService`, routes and error codes
+    - Accept the `dataset` body object (mutually exclusive with `scenario_id`), register the profile and overlay Zones, Sensors and Devices with `simulated` true, store the dataset columns on `home_simulation`, return `data_origin_summary`, write the Audit_Events `home_dataset_replay_started` and `home_dataset_replay_stopped`, and add `GET /datasets` and `GET /datasets/{dataset_id}` that read manifests and file metadata only
+    - Add the error codes of R40.4 and `source_not_permitted` to the code table and `docs/API-ERRORS.md`, reject provenance fields and `source=public_dataset` on `POST /readings`, and add `data_origin` and the `dataset` object to the response models of R36.4
+    - _Requirements: 35.1, 35.2, 36.2, 36.4, 36.11, 40.1, 40.2, 40.3, 40.4, 40.5, 40.6_
+
+  - [ ] 48.4 Implement provenance in evidence, limitations, verifiers and the claims guard
+    - Add provenance to Evidence_Items from `home_readings_collect`, copy origin fields to Incident_Signals, add the Limitations `public_dataset_background`, `synthetic_overlay_present` and `proxy_mapping_used` to `derive_limitations`, add the report `datasets` block and appendix, filter the Readback to `simulator` and `synthetic_overlay` origins in `counting_readings`, extend `home.simulated_flag_consistent`, and register `home.dataset_provenance_complete` for every Home Mission_Type
+    - Extend `banned_phrases.json` with the dataset-wording patterns and add the 5 violating and 5 acceptable phrases of R36.10, and add the Limitation texts and the Public_Dataset_Notice to the acceptable set
+    - _Requirements: 36.4, 36.5, 36.6, 36.7, 36.8, 36.9, 36.10_
+
+  - [ ] 48.5 Write replay and verification integration tests
+    - Per recommended dataset: a golden-file test from a generated fixture (byte-identical on Windows and Linux), replay with advances of 1, 10, 60 and 600 seconds giving equal Readings and Incidents, no `rate_limited` result, `replay_exhausted`, `dataset_not_available` when the stream is absent, and the same rejection codes as the endpoint
+    - Run each shipped overlay to its expected Incident set, then containment to `verified_contained`, and with `valve_stuck_open` to `verification_failed`, and a test that altering `public_dataset` Readings changes no verdict. Run the Z-011 end-to-end check of R36.12 and the latency evidence of R42.3
+    - _Requirements: 35.5, 35.6, 35.7, 35.8, 35.10, 36.8, 36.12, 37.7, 42.3_
+
+  - [ ]\* 48.6 Write property tests for replay and provenance
+    - **Property 45: Replay speed invariance**
+    - **Property 46: Replay never trips the rate limiter**
+    - **Property 47: Containment verdicts ignore datasets**
+    - **Property 48: Provenance and labelling completeness**
+    - **Validates: Requirements 35.4, 35.5, 35.6, 36.1, 36.3, 36.4, 36.8, 37.2**
+
+- [ ] 49. Privacy review, static checks and licence compliance
+  - [ ] 49.1 Amend H9 and add the checks H14 to H17 to `scripts/validate_workspace.py`
+    - Keep the strict synthetic scan of `tests/fixtures/home/` and `domains/home/scenarios/`, add branch H9b for listed dataset excerpts (email pattern plus separator-form telephone pattern, manifest listing, SHA-256, size cap)
+    - Add H14 (manifests valid, allowlisted licence when enabled, no `to_verify` when enabled, attribution, licence URL and title present in `docs/DATASETS.md`), H15 (cache ignored, nothing tracked under it, no oversize file), H16 (no network client outside `fetch.py`, no fetch call in startup, tests, package scripts or `.github/workflows/*.yml` without the opt-in flags), H17 (every committed dataset file listed once with its SHA-256 under a `redistribution: allowed` manifest)
+    - Add one failing and one passing fixture per check to `tests/unit/test_home_boundaries.py`, and do not read `.env`
+    - _Requirements: 33.2, 33.9, 38.5, 39.3, 39.4, 39.7_
+
+  - [ ] 49.2 Write privacy review tests
+    - Test that a manifest with `review.outcome` other than `passed` is `disabled`, that mapping and overlay labels pass `detect_personal_data`, that source dates are absent from dashboards and the API list response, and that `source_timestamp` is returned only in the appendix for `member`, `admin` and `owner`
+    - _Requirements: 38.1, 38.3, 38.4_
+
+  - [ ] 49.3 Write attribution tests
+    - Test that `attribution.py` builds the record only from the manifest plus the generated changes statement, that the API, report and `docs/DATASETS.md` contain the record for every dataset in use, and that attribution text in a mapping or in the source data is ignored
+    - _Requirements: 39.1, 39.2_
+
+  - [ ]\* 49.4 Write property test for attribution completeness
+    - **Property 49: Attribution completeness**
+    - **Validates: Requirements 39.1, 39.2**
+
+- [ ] 50. Home web: dataset picker, attribution panel and labels
+  - [ ] 50.1 Add the dataset source selector and replay controls
+    - Add the source selector, dataset list (`Available`, `Not downloaded`, `Not available` as text), profile and overlay selects, speed presets and a `Play` toggle that sends one `advance` per second and stops on an Error_Envelope or `replay_exhausted`, with Zod schemas for the new responses, no `tenant_id` or `app_id` in any request, and Role hiding for `viewer` and `member`
+    - _Requirements: 40.3, 41.1, 41.3, 41.5, 41.7_
+
+  - [ ] 50.2 Add labels, the Public_Dataset_Notice, fidelity and the attribution panel
+    - Show the Public_Dataset_Notice after the Simulation_Banner while a Dataset_Scenario runs, add `PUBLIC DATASET` and `SYNTHETIC OVERLAY` text labels next to `SIMULATED` on every list row and heading, add the fidelity column with the proxy note, add the attribution `section` reachable from the simulation, incident and report pages, render all dataset strings escaped, and keep the Disclaimer_Text in the footer
+    - Add the dataset block and appendix to the report page
+    - _Requirements: 37.6, 41.2, 41.4, 41.6, 41.8_
+
+  - [ ] 50.3 Write web tests
+    - Add Vitest tests for each state and Role rule, an axe check with zero serious or critical violations on the dataset states, the 360-pixel layout, the bundle banned-phrase test and a test that the bundle contains no manifest string, and a Playwright flow with Local_Test_Auth and a generated fixture stream: pick a dataset, start with an overlay, play at `60x`, see the three labels and the attribution panel, and run containment to `Containment verified by simulated sensor readings`
+    - _Requirements: 41.8, 41.9, 42.2_
+
+- [ ] 51. Documentation and sample data
+  - [ ] 51.1 Write the docs and adapt the sample loader
+    - Write `docs/DATASETS.md` (table of R39.6, fetch and import commands, hosted-demo note), update `README.md`, `docs/DEPLOYMENT.md`, `docs/THREAT-MODEL.md` (fetch egress, archive extraction, forged provenance, proxy mapping), `docs/API-ERRORS.md`, `docs/compatibility.md` (importer and archive versions, `zoneinfo` data on Windows) and `apps/home-web/README.md`, with the statements of R42.8 and no banned phrase
+    - Let `scripts/load_sample_data.py` and `config/sample-data/home/dataset.json` optionally name a `dataset` block that loads only when its stream is present, otherwise SKIP with the precise reason `dataset_not_available`, and never download
+    - _Requirements: 39.6, 42.8_
+
+- [ ] 52. Checkpoint - Ensure all tests pass
+  - Ensure all tests of sections 44 to 51 pass with no network access outside `localhost`, ask the user if questions arise.
+
+- [ ] 53. Opt-in verification against the real datasets (blocked on 43.1 and on an owner-approved fetch)
+  - [ ] 53.1 Fetch, pin, import and replay the real data on request
+    - Blocked until the owner has run task 43.1. Run `home_dataset fetch --accept-licence` for each confirmed dataset with `--pin`, compare each digest with the source page where one is published, commit the digests to the manifests in a reviewed change, then fetch with pinning and run `import` for every profile
+    - Run the `network` tests with `ZOGO_HOME_DATASET_NETWORK_TESTS=true`, confirm the column names of 46.2, replay one day of each dataset, and write `docs/evidence/home-dataset-import.json` with versions, digests, import counts, duration, peak memory and, for `smoke-iot-lab`, the true and false positive and negative counts of the hazard rules against the `Fire Alarm` label
+    - Report the results without a detection or protection claim, and commit no real data unless 46.4 allows it
+    - _Requirements: 33.3, 33.5, 42.6, 42.7_
+
 ## Notes
 
 - Tasks marked with a trailing `*` are optional property tests and can be skipped for a faster MVP. All other tests are required.
 - Every task cites granular requirement criteria for traceability, and each property test cites its design property number and the requirement clauses it checks.
-- Checkpoints 5, 11, 17, 21, 25, 36 and 41 ensure incremental validation. Task 42.1 is not a checkpoint dependency because it needs an owner decision.
+- Checkpoints 5, 11, 17, 21, 25, 36 and 41 ensure incremental validation. Task 42.1 is not a checkpoint dependency because it needs an owner decision. Checkpoint 52 covers sections 44 to 51. Tasks 43.1, 44.2, 46.2, 46.4, 47.2 and 53.1 are blocked on the owner confirming the dataset list and licences, and tasks 53.1 and 42.1 are not checkpoint dependencies.
 - A Worker that supplies no FencedTxFactory leaves containment disabled with 503 `containment_disabled`, a runtime degradation. The registry, simulator, ingestion, rules, incidents and investigation stay available.
 - This workflow produces planning artifacts only. Execute tasks by opening this file and choosing Start task next to a task item.
 
@@ -1011,7 +1188,17 @@ Open questions of the owner (design section `Open questions for the owner`, Q1 t
       "tasks": ["39.1", "39.2", "39.3", "39.4", "39.5", "39.6", "40.1", "40.2"]
     },
     { "id": 83, "tasks": ["41"] },
-    { "id": 84, "tasks": ["42.1"] }
+    { "id": 84, "tasks": ["42.1"] },
+    { "id": 85, "tasks": ["43.1", "44.1", "47.1"] },
+    { "id": 86, "tasks": ["44.3", "45.1", "46.1", "47.3", "49.1"] },
+    { "id": 87, "tasks": ["44.2", "45.2", "46.2", "46.3", "46.5", "47.2"] },
+    { "id": 88, "tasks": ["46.4", "48.1", "49.2"] },
+    { "id": 89, "tasks": ["48.2", "48.3", "48.4"] },
+    { "id": 90, "tasks": ["48.5", "48.6", "49.3", "49.4", "50.1"] },
+    { "id": 91, "tasks": ["50.2"] },
+    { "id": 92, "tasks": ["50.3", "51.1"] },
+    { "id": 93, "tasks": ["52"] },
+    { "id": 94, "tasks": ["53.1"] }
   ]
 }
 ```

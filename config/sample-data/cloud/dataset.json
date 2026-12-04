@@ -2,11 +2,11 @@
   "app_id": "cloud",
   "schema_version": 1,
   "repositories": [
-    {"key": "payments-api", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/payments-api", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "critical"},
-    {"key": "web-storefront", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/web-storefront", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "high"},
-    {"key": "internal-tools", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/internal-tools", "credential_ref": "sample-local-fixture", "default_branch": "develop", "criticality": "low"},
-    {"key": "ledger-service", "tenant": "tenant_beta", "actor": "carol", "provider_id": "local_fixture", "full_name": "sample-org-beta/ledger-service", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "high"},
-    {"key": "docs-site", "tenant": "tenant_beta", "actor": "carol", "provider_id": "local_fixture", "full_name": "sample-org-beta/docs-site", "credential_ref": "sample-local-fixture", "default_branch": "main", "criticality": "medium"}
+    {"key": "payments-api", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/payments-api", "credential_ref": "SAMPLE_LOCAL_FIXTURE", "default_branch": "main", "criticality": "critical"},
+    {"key": "web-storefront", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/web-storefront", "credential_ref": "SAMPLE_LOCAL_FIXTURE", "default_branch": "main", "criticality": "high"},
+    {"key": "internal-tools", "tenant": "tenant_alpha", "actor": "alice", "provider_id": "local_fixture", "full_name": "sample-org/internal-tools", "credential_ref": "SAMPLE_LOCAL_FIXTURE", "default_branch": "develop", "criticality": "low"},
+    {"key": "ledger-service", "tenant": "tenant_beta", "actor": "carol", "provider_id": "local_fixture", "full_name": "sample-org-beta/ledger-service", "credential_ref": "SAMPLE_LOCAL_FIXTURE", "default_branch": "main", "criticality": "high"},
+    {"key": "docs-site", "tenant": "tenant_beta", "actor": "carol", "provider_id": "local_fixture", "full_name": "sample-org-beta/docs-site", "credential_ref": "SAMPLE_LOCAL_FIXTURE", "default_branch": "main", "criticality": "medium"}
   ],
   "scan_imports": [
     {"repository": "payments-api", "actor": "bob", "file": "scans/payments-api.pip-audit.json", "format": "pip_audit", "expect": "accepted"},

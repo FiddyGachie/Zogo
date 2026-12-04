@@ -76,7 +76,9 @@ mypy_path = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers"
+# live_provider and self_assessment need the network or the developer's own tooling. They are
+# deselected here and run only with an explicit `-m live_provider` / `-m self_assessment`.
+addopts = "--strict-markers -m \"not live_provider and not self_assessment\""
 pythonpath = [
     ".",
     "packages/platform_core",
@@ -112,6 +114,8 @@ markers = [
     "z015: security hygiene evidence",
     "dod02: data boundary release evidence",
     "injection: prompt-injection and malicious-document evidence",
+    "live_provider: sends real GET/HEAD requests to GitHub or GitLab (opt-in, ZOGO_CLOUD_LIVE_TEST_* variables); excluded by default",
+    "self_assessment: runs developer-run audit tools (pip-audit, pnpm audit) over the network; excluded by default",
 ]
 
 [dependency-groups]

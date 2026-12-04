@@ -142,14 +142,14 @@ All interfaces are typed Python Protocols or ABCs with strict mypy. Signatures d
 
 `Settings(BaseSettings)` in `services/api/zogo_api/settings.py` is a Pydantic model with `extra="forbid"` semantics for known `ZOGO_` keys.
 
-| Group         | Variables                                                                                                                                                                                                                                                                                             |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core          | `ZOGO_ENV` (`local`, `test`, `staging`, `production`), `ZOGO_AUTH_MODE` (`oidc`, `local_test`)                                                                                                                                                                                                        |
-| Database      | `ZOGO_DATABASE_URL` (platform role), `ZOGO_DATABASE_URL_{APP_ID_UPPER}` (for example `_CLOUD`, `_HOME`), `ZOGO_MIGRATION_DATABASE_URL`, `ZOGO_TEST_DATABASE_URL`                                                                                                                                                     |
-| OIDC          | `ZOGO_OIDC_ISSUER`, `ZOGO_OIDC_AUDIENCE`, `ZOGO_OIDC_ALLOWED_ALGS` (default `RS256,ES256`), `ZOGO_OIDC_JWKS_CACHE_SECONDS` (default 3600)                                                                                                                                                             |
+| Group         | Variables                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core          | `ZOGO_ENV` (`local`, `test`, `staging`, `production`), `ZOGO_AUTH_MODE` (`oidc`, `local_test`)                                                                                                                                                          |
+| Database      | `ZOGO_DATABASE_URL` (platform role), `ZOGO_DATABASE_URL_{APP_ID_UPPER}` (for example `_CLOUD`, `_HOME`), `ZOGO_MIGRATION_DATABASE_URL`, `ZOGO_TEST_DATABASE_URL`                                                                                        |
+| OIDC          | `ZOGO_OIDC_ISSUER`, `ZOGO_OIDC_AUDIENCE`, `ZOGO_OIDC_ALLOWED_ALGS` (default `RS256,ES256`), `ZOGO_OIDC_JWKS_CACHE_SECONDS` (default 3600)                                                                                                               |
 | Storage       | `ZOGO_STORAGE_ENDPOINT`, `ZOGO_STORAGE_BUCKET`, `ZOGO_STORAGE_REGION`, `ZOGO_STORAGE_ACCESS_KEY_{APP_ID_UPPER}`, `ZOGO_STORAGE_SECRET_KEY_{APP_ID_UPPER}`, `ZOGO_STORAGE_MAX_OBJECT_BYTES` (default 26214400), `ZOGO_STORAGE_CONTRACT_ENDPOINT` (tests) |
-| Worker        | `ZOGO_WORKER_POLL_INTERVAL_SECONDS` (1 to 60, default 5), `ZOGO_WORKER_LEASE_SECONDS` (10 to 900, default 60)                                                                                                                                                                                         |
-| Observability | `OTEL_EXPORTER_OTLP_ENDPOINT` (optional)                                                                                                                                                                                                                                                              |
+| Worker        | `ZOGO_WORKER_POLL_INTERVAL_SECONDS` (1 to 60, default 5), `ZOGO_WORKER_LEASE_SECONDS` (10 to 900, default 60)                                                                                                                                           |
+| Observability | `OTEL_EXPORTER_OTLP_ENDPOINT` (optional)                                                                                                                                                                                                                |
 
 Validators: env enum; `ZOGO_OIDC_ISSUER` must not equal `zogo-local` [R4.8]; `local_test` forbidden when env is `staging` or `production` (error code `insecure_auth_mode`); `lease_seconds > 2 * poll_interval_seconds` with a message naming both variables; required-variable errors reported per variable name without the value. Secret fields use `SecretStr`. A startup function converts a `ValidationError` into one log record per invalid variable and `sys.exit(1)` before the server binds a port.
 
@@ -716,7 +716,7 @@ _For any_ route in the OpenAPI document under `/api/v1/` other than the health a
 
 ### Property 23: Correlation ID selection and propagation
 
-_For any_ `X-Correlation-ID` header value, the request Correlation_ID SHALL equal the header value if it matches `^[A-Za-z0-9._-]{8,64}$` and otherwise SHALL be a UUID v4, and the same value SHALL appear in the response header, in `error.correlation_id` of any error response, and in every log record written for that request.
+_For any_ `X-Correlation-ID` header value, the request Correlation*ID SHALL equal the header value if it matches `^[A-Za-z0-9.*-]{8,64}$`and otherwise SHALL be a UUID v4, and the same value SHALL appear in the response header, in`error.correlation_id` of any error response, and in every log record written for that request.
 
 **Validates: Requirements 11.2, 11.3, 11.4**
 
@@ -861,18 +861,18 @@ Dual approach: example-based unit and integration tests for concrete behaviour, 
 
 ### Mapping of properties to layers
 
-| Properties                                   | Layer                                                                                   | Notes                                             |
-| -------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| Properties                                           | Layer                                                                                   | Notes                                             |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | 1, 2, 7, 9, 13 (limit logic), 24, 29, 31, 35, 37, 38 | pure unit                                                                               | no I/O                                            |
-| 3, 4, 5, 6                                   | contract (ASGI app + local JWKS)                                                        | same suite runs for both adapters                 |
-| 8, 20, 22, 23, 28                            | API contract tests                                                                      | enumerate OpenAPI routes where relevant           |
-| 10, 11                                       | unit with SQL compilation and a recording session                                       | no database needed                                |
-| 12, 13, 14, 15, 16, 39                           | integration on PostgreSQL                                                               | application role, not superuser                   |
-| 17, 18, 19                                   | unit                                                                                    | manifest generators include nested forbidden keys |
-| 21, 25, 26, 27                               | unit and API contract with canary secrets                                               | log capture and in-memory span exporter           |
-| 30, 32                                       | storage contract (fake always; real endpoint when `ZOGO_STORAGE_CONTRACT_ENDPOINT` set) |                                                   |
-| 33, 34                                       | integration on a scratch database                                                       | uses migration role                               |
-| 36                                           | Vitest with fast-check, plus Python cross-check                                         |                                                   |
+| 3, 4, 5, 6                                           | contract (ASGI app + local JWKS)                                                        | same suite runs for both adapters                 |
+| 8, 20, 22, 23, 28                                    | API contract tests                                                                      | enumerate OpenAPI routes where relevant           |
+| 10, 11                                               | unit with SQL compilation and a recording session                                       | no database needed                                |
+| 12, 13, 14, 15, 16, 39                               | integration on PostgreSQL                                                               | application role, not superuser                   |
+| 17, 18, 19                                           | unit                                                                                    | manifest generators include nested forbidden keys |
+| 21, 25, 26, 27                                       | unit and API contract with canary secrets                                               | log capture and in-memory span exporter           |
+| 30, 32                                               | storage contract (fake always; real endpoint when `ZOGO_STORAGE_CONTRACT_ENDPOINT` set) |                                                   |
+| 33, 34                                               | integration on a scratch database                                                       | uses migration role                               |
+| 36                                                   | Vitest with fast-check, plus Python cross-check                                         |                                                   |
 
 ### Example-based and integration tests (not property-based)
 
@@ -913,3 +913,371 @@ PBT applies to the pure logic (settings, token validation, tenant resolution, ma
 ### Resolved decisions
 
 The three open items of the first draft were accepted: the identity lookup role and function (R18), the registration endpoint mounted only in `local` and `test` (R8.15, R8.16), and the seed subjects under issuer `zogo-local` (R4.7, R5.1). Entry-point app discovery (R8.17 to R8.21) and the demo-tenant flag (R14.11 to R14.13) were added afterwards.
+
+---
+
+# Amendment A design: Supabase Auth sign-in, onboarding and the Tailwind UI foundation
+
+This part implements Requirements 19 to 28. Requirement numbers appear in brackets. It supersedes the sentence in "Frontend shell [R17]" that calls the OIDC redirect implementation a placeholder. Nothing in this part changes the locked architecture: one modular monolith, no Docker, no new service, Supabase Auth behind the provider-neutral adapter.
+
+## A1. Decisions and trade-offs
+
+| #   | Decision                                                                                                                                                                                                                     | Alternatives considered                                                     | Trade-off                                                                                                                                                                                                                                                                                                                         |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | Browser uses the auth-only Supabase client (`@supabase/auth-js`), isolated in one module `packages/ui/src/auth/supabaseAuthClient.ts` behind the existing `AuthProvider` interface [R19.13].                                 | Hand-written OIDC code flow against Supabase endpoints; full `supabase-js`. | auth-js gives tested PKCE, refresh and password endpoints. A hand-written flow would re-implement them. Full `supabase-js` pulls realtime, which needs a `wss` origin in the CSP [R22.7].                                                                                                                                         |
+| A2  | Access and refresh tokens live in memory only. A reload signs the user out [R19.3, R19.4].                                                                                                                                   | Refresh token in `sessionStorage` to survive reload.                        | Memory-only removes token theft by script reading storage, at the price of re-sign-in on reload. `sessionStorage` would be readable by any XSS. Owner may relax this later as an explicit decision; the CSP and the lack of inline script reduce XSS risk but do not remove it.                                                   |
+| A3  | Email and password calls go straight from the browser to Supabase. The API does not proxy them.                                                                                                                              | A ZOGO `/auth/*` proxy that rate-limits.                                    | A proxy would put passwords through ZOGO servers and logs, and duplicate Supabase. Rate limiting and bot protection of credential calls are therefore Supabase settings [R22.1].                                                                                                                                                  |
+| A4  | PKCE applies to flows that return by redirect: email verification link and password recovery link. Email and password sign-in itself is a direct password grant to Supabase Auth and is not an OIDC authorization-code flow. | Force every login through a hosted authorization page.                      | The owner asked for "Authorization Code with PKCE (no implicit flow)". Supabase email and password has no code flow for the password step. This document states the limit openly. If the owner wants a code flow for sign-in, the option is social or SSO providers through `signInWithOAuth` (PKCE), which is out of scope here. |
+| A5  | New users have no Membership. Onboarding creates a Tenant they own, or joins one by an Invitation_Code [R21].                                                                                                                | Auto-create a personal tenant at first token; allow-list only.              | Auto-create would give a Tenant to every signed-up address. An explicit, rate-limited, idempotent step keeps creation auditable.                                                                                                                                                                                                  |
+| A6  | Invitations are bound to a secret code (and optionally to an email claim), not to a Tenant id the client types.                                                                                                              | Invite by email only.                                                       | Email-only needs outbound email in the foundation and a reliably verified email claim. The code works without email delivery.                                                                                                                                                                                                     |
+| A7  | `local-test` UI has a typed username field and no list [R23].                                                                                                                                                                | Add a password to Local_Test_Auth.                                          | A password with no server check would look like security that does not exist. A fake check in the frontend would put a secret in the bundle.                                                                                                                                                                                      |
+| A8  | Anon or publishable key is accepted in the bundle as public configuration; a scanner rule distinguishes it from secrets [R19.14].                                                                                            | Hide the key behind a ZOGO proxy.                                           | The key is designed to be public. A legacy anon key is a JWT and would trip the existing JWT bundle rule, so the rule is refined (A9). The publishable key format (`sb_publishable_...`) avoids this and is preferred when the project offers it.                                                                                 |
+| A9  | Tailwind v4 reads colour, radius and font values from the existing tokens through `@theme inline`; `tokens.css` stays the contrast-tested source [R24.2].                                                                    | Move tokens into Tailwind-only `@theme`.                                    | Keeping `tokens.css` keeps `[data-app]` accent overrides, `prefers-*` fallbacks and `tokens.test.ts` working unchanged.                                                                                                                                                                                                           |
+| A10 | Dialogs are custom (focus trap, `inert`, Escape, focus return) built from the existing `Sheet` logic.                                                                                                                        | Native `<dialog>` with `showModal()`.                                       | Native `<dialog>` gives inert background and Escape for free, but jsdom support is partial, and the existing `Sheet` has tests. A shared hook can later be swapped for `<dialog>` without changing the component API.                                                                                                             |
+
+## A2. Authentication architecture
+
+```mermaid
+flowchart LR
+    B[Browser: packages/ui] -->|"email + password, reset, resend (HTTPS)"| S[(Supabase Auth)]
+    S -->|"PKCE code in redirect"| B
+    B -->|"Bearer access token"| API[FastAPI]
+    API -->|"JWKS fetch, cached"| S
+    API --> DB[(PostgreSQL)]
+```
+
+Responsibilities:
+
+- **Supabase Auth** stores credentials, sends verification and recovery email, issues JWTs signed with an asymmetric key, and enforces its own rate limits.
+- **Browser Auth_Client** performs the calls, keeps tokens in memory, refreshes, and exposes `getToken()`.
+- **API OIDC_Adapter** validates every request token independently. It never trusts the browser's claim that it is signed in.
+- **Platform database** owns the Identity_Key to Tenant mapping (Memberships). No Supabase table is read.
+
+### Sign-up and verification sequence
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant W as Web app (packages/ui)
+    participant S as Supabase Auth
+    participant M as Mail
+    participant A as ZOGO API
+    U->>W: submit email + password (sign-up form)
+    W->>S: signUp(email, password, emailRedirectTo=<origin>/auth/callback)
+    S->>M: verification message (PKCE link)
+    W-->>U: "Check your email" (same screen for new and existing address)
+    U->>M: open link (same browser)
+    M->>S: GET /verify
+    S->>W: redirect /auth/callback?code=...
+    W->>S: exchangeCodeForSession(code, verifier from sessionStorage)
+    S-->>W: access + refresh token (kept in memory)
+    W->>W: remove verifier, strip ?code from URL (history.replaceState)
+    W->>A: GET /api/v1/me  (Bearer)
+    A-->>W: 403 no_membership
+    W->>A: GET /api/v1/onboarding
+    A-->>W: state=no_workspace
+    W-->>U: onboarding screen
+```
+
+Failure branch: if the link is opened in another browser, the verifier is absent, `exchangeCodeForSession` fails, and the callback screen shows the failure state with `Back to sign in` and `Resend verification email` [R19.12]. No session is created. The generic nature of this message is deliberate.
+
+### Sign-in, refresh and sign-out
+
+1. `signInWithPassword(email, password)` returns a session or an error. Any error maps to one UI message and one focus target [R19.10]. The error object is never rendered or logged.
+2. `AuthProvider.getToken()` returns the access token. If it expires within 60 seconds it calls `refreshSession()` once and shares the pending promise between concurrent API calls, so one refresh serves many requests.
+3. A 401 from the API calls `session.signOut(SESSION_EXPIRED_MESSAGE)` as today (clears keys, query cache) [R19.5].
+4. `signOut()` calls `auth.signOut({ scope: "local" })` so other devices keep their sessions, then clears `zogo.session.*` and the query cache, then navigates to the signed-out screen [R19.6]. This closes finding F6 of the UI security review for the Supabase provider.
+5. Cross-app: each app has its own origin, so each has its own in-memory session. Signing in on one app does not sign in another. The existing local-test hand-off (`handoff.ts`) stays local-test only and is not extended to `oidc`.
+
+### Auth_Client configuration
+
+```ts
+// Shape only. Implementation belongs to the tasks.
+const client = new AuthClient({
+  url: `${supabaseUrl}/auth/v1`,
+  headers: { apikey: anonKey },
+  flowType: "pkce",
+  autoRefreshToken: false, // refresh is done on demand by getToken()
+  persistSession: true, // required to keep the verifier across the redirect
+  storage: memoryTokenStorage, // see below
+  detectSessionInUrl: false, // the callback route calls exchangeCodeForSession explicitly
+});
+```
+
+`memoryTokenStorage` implements the storage interface with a `Map`, except that keys ending in `-code-verifier` go to `sessionStorage` and are removed after the exchange. Unit tests assert that `localStorage` is never written and that no token string reaches `sessionStorage` [R28.2]. The exact option names are confirmed against the installed library version during task 23.1; if the library cannot split storage by key, the design falls back to a small custom PKCE implementation inside the same module, which keeps the module boundary and the tests.
+
+### Interface change in `packages/ui`
+
+```ts
+interface AuthProvider {
+  getToken(): Promise<string | null>;
+  signOut(): Promise<void>;
+}
+interface CredentialAuth extends AuthProvider {
+  signUp(email: string, password: string): Promise<void>; // never reveals existence
+  signIn(email: string, password: string): Promise<SignInOutcome>; // outcome: ok | failed
+  requestPasswordReset(email: string): Promise<void>;
+  resendVerification(email: string): Promise<void>;
+  completeRedirect(url: URL): Promise<"signed_in" | "recovery" | "failed">;
+  updatePassword(newPassword: string): Promise<"ok" | "failed">;
+}
+```
+
+`LocalTestAuthProvider` keeps `getToken()` (`test:<subject>`). `OidcRedirectAuthProvider` is removed. `SessionProvider` selects the provider by `VITE_ZOGO_AUTH_MODE`. `SignInOutcome` has no reason field.
+
+### Frontend configuration
+
+| Variable                       | Public | Notes                                                                           |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------- |
+| `VITE_ZOGO_AUTH_MODE`          | yes    | `oidc` for hosted builds, `local-test` for dev and tests only (existing guard). |
+| `VITE_ZOGO_SUPABASE_URL`       | yes    | `https://<ref>.supabase.co`, validated by `assertHttpUrl` with `httpsOnly`.     |
+| `VITE_ZOGO_SUPABASE_ANON_KEY`  | yes    | Anon or publishable key. Never a service-role or secret key.                    |
+| `VITE_ZOGO_OIDC_AUTHORIZE_URL` | n/a    | Removed from the Supabase flow. `parseZogoEnv` stops requiring it.              |
+
+`parseZogoEnv` returns `supabase: { url, anonKey } | null`. In `oidc` mode a missing value throws a configuration error naming the variable. The Vite guard plugin fails the build in the same case [R22.9].
+
+## A3. API token validation
+
+The existing `OIDCAdapter` already enforces issuer, audience, expiry, `nbf`, algorithm allowlist (`ES256`, `RS256`), `kid` resolution and `sub`. Amendment A adds two claim checks, both provider-neutral:
+
+- `required_claims: Mapping[str, str]` from `ZOGO_OIDC_REQUIRED_CLAIMS` (Supabase value: `role=authenticated`). This rejects the project's anon key, which is itself a JWT with `role=anon`.
+- `reject_anonymous: bool` from `ZOGO_OIDC_REJECT_ANONYMOUS`. Supabase marks anonymous sign-ins with `is_anonymous=true`.
+
+Supabase values: `ZOGO_OIDC_ISSUER=https://<ref>.supabase.co/auth/v1`, `ZOGO_OIDC_AUDIENCE=authenticated`, `ZOGO_OIDC_ALLOWED_ALGS=ES256,RS256`. The default JWKS URL (`<issuer>/.well-known/jwks.json`) matches the Supabase location, to be confirmed against the owner's project in task 28.1. A project still on a shared HS256 secret is not supported (Requirement 3.3 rejects HMAC); the setup document tells the owner to enable asymmetric signing keys.
+
+Order of checks is unchanged and fails closed with the single reason `unauthenticated`. The new checks run after signature verification so that unsigned content is never inspected.
+
+Identity mapping: `Identity(subject=sub, issuer=ZOGO_OIDC_ISSUER)`; `memberships_for_subject(issuer, sub)` returns the Memberships. A user with none gets `NoMembership` (403) from every tenant route. No `email` claim participates in authorization, except the optional Invitation email binding in A4.
+
+Settings added: `ZOGO_OIDC_REQUIRED_CLAIMS`, `ZOGO_OIDC_REJECT_ANONYMOUS`, `ZOGO_CORS_ALLOWED_ORIGINS`, `ZOGO_ONBOARDING_MAX_OWNED_TENANTS`, `ZOGO_ONBOARDING_INSTALLABLE_APPS`, `ZOGO_INVITATION_TTL_HOURS`, `ZOGO_RATE_LIMIT_AUTH_FAILURES_PER_MINUTE`, `ZOGO_RATE_LIMIT_ONBOARDING_PER_MINUTE`, `ZOGO_RATE_LIMIT_INVITATION_ACCEPT_PER_HOUR`, `ZOGO_TRUSTED_PROXY_COUNT`. Each is validated at startup, listed in the root `.env.example`, and fails without echoing values (Requirement 2). In `staging` and `production`, `ZOGO_CORS_ALLOWED_ORIGINS` must be non-empty exact https origins.
+
+## A4. Onboarding
+
+### Endpoints
+
+| Method and path                              | Auth            | Permission           | Body                               | Result                                                   |
+| -------------------------------------------- | --------------- | -------------------- | ---------------------------------- | -------------------------------------------------------- |
+| `GET /api/v1/onboarding`                     | token only      | none                 | none                               | `{state, can_create_workspace}`                          |
+| `POST /api/v1/onboarding/workspaces`         | token only      | none (limit applies) | `{name}`, header `Idempotency-Key` | 201 `{workspace_name, role}`                             |
+| `POST /api/v1/onboarding/invitations/accept` | token only      | none                 | `{invitation_code}`                | 200 `{workspace_name, role}` or 400 `invalid_invitation` |
+| `POST /api/v1/invitations`                   | token + context | `membership.manage`  | `{role, email?}`                   | 201 `{id, invitation_code, expires_at}` once             |
+| `DELETE /api/v1/invitations/{id}`            | token + context | `membership.manage`  | none                               | 204                                                      |
+
+These routes are mounted under the same `require_auth` but use a lighter dependency `get_identity` (validated Identity, no Request_Context) for the three onboarding paths. A test enumerates routes and asserts that only these three use `get_identity`.
+
+### Data
+
+`platform.invitation` (Tenant_Owned_Entity, RLS enabled and forced, `tenant_isolation` policy like every other table):
+
+| Column                                    | Type                  | Notes                                                                  |
+| ----------------------------------------- | --------------------- | ---------------------------------------------------------------------- |
+| `id`                                      | uuid PK               | server generated                                                       |
+| `tenant_id`                               | uuid NOT NULL         | FK to `platform.tenant`                                                |
+| `code_hash`                               | bytea NOT NULL UNIQUE | SHA-256 of the code                                                    |
+| `role`                                    | text NOT NULL         | CHECK in (`admin`, `member`, `viewer`)                                 |
+| `email_hash`                              | bytea NULL            | SHA-256 of the case-folded email when bound; the address is not stored |
+| `created_by_issuer`, `created_by_subject` | text NOT NULL         | Identity_Key of the inviter                                            |
+| `expires_at`                              | timestamptz NOT NULL  | CHECK `expires_at <= created_at + interval '7 days'`                   |
+| `revoked_at`, `used_at`                   | timestamptz NULL      |                                                                        |
+| `used_by_issuer`, `used_by_subject`       | text NULL             |                                                                        |
+
+`platform.workspace_creation` (idempotency): (`issuer`, `subject`, `idempotency_key`) unique, `tenant_id`, `created_at`. This is not tenant-scoped data (it exists before the Tenant), so it is readable only by `zogo_platform` and carries no Tenant content beyond the new id. It is written in the same transaction as the Tenant.
+
+Code generation: 24 random bytes from `secrets`, URL-safe base64 (192 bits). Only `sha256(code)` is stored.
+
+### Create workspace
+
+```text
+BEGIN (platform engine)
+  check rate limit, owned-tenant count for Identity_Key via memberships_for_subject (role=owner)
+  look up idempotency row -> if present return the stored result
+  tenant_id = uuid4()  (server side)
+  set_config('zogo.tenant_id', tenant_id, true)
+  create_tenant(tenant_id, name, is_demo=false)       -- Tenant_Factory
+  insert membership(tenant_id, issuer, subject, 'owner')
+  optional app_installation for the validated app if allowed [R21.6]
+  insert workspace_creation row, audit_event
+COMMIT
+```
+
+The migration author verifies that the existing `tenant_isolation` policies allow these inserts under `set_config` for the new id with `zogo_platform`, and records the exact policy text. If a policy blocks the tenant row insert, the fix is a dedicated `SECURITY DEFINER` function `platform.create_workspace(...)` with the same narrow privileges as `memberships_for_subject`, not a relaxation of RLS.
+
+### Accept invitation
+
+`platform.accept_invitation(p_code_hash bytea, p_issuer text, p_subject text, p_email_hash bytea)` is `SECURITY DEFINER`, owned by a new `NOLOGIN` role `zogo_invitation_acceptor`, `search_path = platform, pg_temp`, `EXECUTE` revoked from `PUBLIC` and granted only to `zogo_platform`. In one statement set it locks the row (`FOR UPDATE`), checks unexpired, unrevoked, unused and email binding, inserts the Membership (ON CONFLICT DO NOTHING keeps an existing Membership and still consumes nothing), sets `used_at`, and returns `(tenant_id, role)` or zero rows. The API maps zero rows to the one `invalid_invitation` response. The role holds only the column privileges it needs on `invitation`, `membership` and `tenant(name)`. Negative tests mirror Requirement 18.6 and 18.7.
+
+### Abuse limits
+
+A small in-process sliding-window limiter in `platform_core.ratelimit` keyed by Identity_Key hash and client address. The client address comes from `X-Forwarded-For` only by counting `ZOGO_TRUSTED_PROXY_COUNT` hops from the right; with the default 0 the socket peer is used. It is correct for one instance only and says so in `docs/DEPLOYMENT.md` [R22.5]. It exposes `Retry-After` and the `rate_limited` envelope. Limits are constants from settings, unit-tested with an injected clock.
+
+### UI flow
+
+```mermaid
+stateDiagram-v2
+    [*] --> SignedOut
+    SignedOut --> SigningIn: submit credentials
+    SigningIn --> SignedOut: failure (generic message)
+    SigningIn --> Checking: token received
+    Checking --> App: /me 200
+    Checking --> Onboarding: /me 403 no_membership
+    Onboarding --> App: workspace created or invitation accepted
+    App --> SignedOut: sign out / 401 / reload
+```
+
+## A5. CSP, headers and CORS
+
+`buildCsp` gains `supabaseOrigin` and `font-src`:
+
+```text
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:;
+font-src 'self'; connect-src 'self' <api-origin> <supabase-origin>;
+form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'
+```
+
+- `headersFromEnv` reads `VITE_ZOGO_SUPABASE_URL` through `originOf` and adds only that origin. The dev policy keeps its existing relaxations; the preview and hosted policy stays strict.
+- `amplify.yml` `customHeaders` cannot read env vars, so each app file gets a second placeholder `https://REPLACE-WITH-SUPABASE-ORIGIN.invalid`, and a CI script compares the `amplify.yml` CSP with `buildCsp` output, failing when they differ in anything but the two placeholders.
+- `form-action 'self'` stays: no form posts to Supabase, because calls are `fetch`.
+- `Referrer-Policy: no-referrer` stays. It also keeps the verification `code` from leaking through `Referer`; the callback screen removes the `code` from the URL immediately.
+- Build config sets `build.assetsInlineLimit: 0` so fonts are emitted as files [R22.8]. The test inspects `dist/` for `url(data:`.
+- API CORS: exact origins from `ZOGO_CORS_ALLOWED_ORIGINS`, methods and headers limited to those used (`Authorization`, `Content-Type`, `X-Zogo-Tenant`, `X-Zogo-App`, `X-Correlation-ID`, `Idempotency-Key`), no credentials.
+- CSRF: protected routes read only the `Authorization` header, so a browser cannot be made to send credentials cross-site. State this in `docs/auth/supabase-setup.md` rather than adding a CSRF token that would do nothing.
+
+## A6. Supabase project settings (owner-controlled, to be verified)
+
+Recorded in `docs/auth/supabase-setup.md`; every item is "to verify in the dashboard", not asserted by ZOGO.
+
+- Confirm email: on. Anonymous sign-ins: off. Sign-ups: on.
+- Site URL and redirect allowlist: exact URLs only, for each app origin: `<origin>/auth/callback` and `<origin>/reset-password`. Local development URLs only on the development project.
+- JWT signing keys: asymmetric (ES256 or RS256) enabled; legacy HS256 secret not used for access tokens.
+- Password minimum length 12; leaked-password protection if the plan offers it.
+- SMTP: the default sender is heavily rate limited and meant for testing; production needs a custom SMTP provider. Current limits are unverified here.
+- Rate limits and CAPTCHA: review the Auth rate-limit page of the project; enable CAPTCHA if abuse appears.
+- Email templates: keep the default link variable so the PKCE `code` redirect is used.
+
+## A7. Design direction
+
+**Character:** a calm instrument panel for people who must trust what they read. Quiet surfaces, strong type hierarchy, one accent colour per app, evidence-first copy. Not a marketing page and not a generic card template.
+
+Choices that give it a distinct identity:
+
+- **Surface rule.** Glass for chrome only (header, rail, bottom bar, sheets). Content that people read or type in (forms, tables, evidence) sits on solid white surfaces with a 1px edge, so contrast does not depend on the backdrop. This is a change from "glass cards everywhere" and keeps the glass tokens.
+- **Type.** Inter variable for text. Tabular numerals (`font-variant-numeric: tabular-nums`) for counts, scores and timestamps. Mono stack for identifiers and codes. Headings use weight 650 and tight tracking; body 400; no all-caps except small `eyebrow` labels (11 to 12px equivalent in rem, letter-spacing 0.06em).
+- **Scale (fluid, ratio about 1.2):** `--zogo-text-sm`, `base`, `lg`, `xl`, `2xl` as in `tokens.css`, plus `--zogo-text-xs` (0.75 to 0.8125rem) for eyebrow and metadata; line height 1.5 body, 1.2 headings.
+- **Spacing:** 4px base. Scale `1..6` as in `tokens.css`, extended with `--zogo-space-8` (clamp 2 to 3.5rem) for page sections. Form fields stack at `space-4`; sections at `space-6`.
+- **Radius:** `sm 0.5rem` controls, `md 0.75rem` cards and inputs groups, `lg 1.25rem` dialogs and the auth panel; pills for badges.
+- **Elevation, four levels:** 0 flat (edge only), 1 `--zogo-shadow` (cards), 2 `--zogo-shadow-raised` (menus, toasts), 3 raised plus a 1px accent-wash ring (dialogs). Dark-mode is out of scope.
+- **Accent use:** accent only for primary action, focus-adjacent state, current navigation and links. Status colours use the tone pairs and always come with an icon or word.
+- **Motion:** 120ms (hover, press), 200ms (menus, toasts, disclosure), 320ms (dialog and drawer in). Only `opacity` and `transform` animate. Easing `cubic-bezier(0.2,0,0,1)`. Under `prefers-reduced-motion` all durations are 0 and elements appear in place.
+- **Auth layout:** at 80rem and above, a two-column panel: left a quiet brand panel (app name, three short truth statements: "Read-only by default", "Every result carries its evidence", "Sensitive actions need approval"), right the form on a solid card. Between 48rem and 80rem the brand panel collapses to a short header band above the form. Below 48rem it is one column with the form first. All widths include the app header and the footer panel.
+- **Copy rules:** plain, specific, no "guarantee", no urgency tricks, no jargon like "tenant" (use "workspace"), error text says what to do next.
+
+Consistency with `docs/design/cloud-ux-rationale.md`: same tokens, rail and bottom bar, bento grid, `RemoteView` states, icon rules and accessibility rules. That document is updated in task 21.5 to record the surface rule and the Tailwind mapping.
+
+## A8. Tailwind setup in the pnpm workspace
+
+- Dependencies live in `packages/ui` (`tailwindcss`, `@tailwindcss/vite`, `@fontsource-variable/inter`) and in each app's `devDependencies` only for `@tailwindcss/vite` if the app's Vite config needs the plugin. Versions are exact-pinned after the compatibility test (task 21.1) and listed in `docs/compatibility.md`; `scripts/validate_workspace.py` already enforces that.
+- Shared plugin helper `packages/ui/vite/tailwind.ts` re-exports the plugin so apps import one entry point and the plugin version cannot drift between apps. Apps add it to `vite.config.ts` next to `guardAuthMode()`.
+- Shared stylesheet `packages/ui/src/styles/zogo.css`:
+
+```css
+@import "tailwindcss";
+@import "@fontsource-variable/inter/wght.css";
+@import "../tokens.css";
+@source "../"; /* packages/ui components */
+@theme inline {
+  --font-sans:
+    "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-surface: var(--zogo-control-bg);
+  --color-ink: var(--zogo-text);
+  --color-ink-muted: var(--zogo-text-muted);
+  --color-accent: var(--zogo-accent);
+  --color-accent-hover: var(--zogo-accent-hover);
+  --color-accent-wash: var(--zogo-accent-wash);
+  --color-edge: var(--zogo-control-border);
+  --radius-md: var(--zogo-radius-md);
+  --shadow-card: var(--zogo-shadow);
+  --shadow-raised: var(--zogo-shadow-raised);
+  --ease-zogo: var(--zogo-ease);
+}
+```
+
+Each app's entry CSS is `@import "@zogo/ui/styles.css"; @source "./";`, so Tailwind scans the app's own source. The exact `@import` resolution of a workspace package and `@source` paths are confirmed in the compatibility test; the shape above is the design target, not tested code.
+
+- No `tailwind.config.js`: v4 configuration is CSS-first. No Tailwind CDN, no `@tailwindcss/browser`.
+- Tailwind output is a built CSS file, so `style-src 'self'` holds. The dev server's `'unsafe-inline'` relaxation stays dev only.
+- Class composition uses the existing `cx.ts` helper. Components expose variants through typed props, not through consumers passing arbitrary utility strings, so that apps cannot drift from the system.
+- `packages/ui` keeps hand-written CSS only for what utilities do not express well: the container-query bento grid, glass `@supports` fallbacks, `prefers-*` media blocks and the Material Symbols axis settings.
+
+## A9. Component inventory
+
+All in `packages/ui/src/components/` unless noted. Names are descriptive; the first existing file is shown where it exists.
+
+| Component                                                   | Replaces or extends                   | Key behaviour                                                                                                                                                                       |
+| ----------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AppHeader`                                                 | `AppShell` header                     | Logo and app name, app switcher, workspace menu, account menu, skip link target; mobile account sheet.                                                                              |
+| `FooterPanel`                                               | new                                   | Product line, limitations link, scope statement, version; no claims of guaranteed protection.                                                                                       |
+| `SideNav` (rail, icon rail, bottom bar)                     | `shell/SideRail`, `BottomNav`         | Collapsible, `aria-expanded`, arrow keys, `aria-current`.                                                                                                                           |
+| `AdaptiveGrid`                                              | `Layout` `CardGrid`, `shell/Bento`    | `minmax` auto-fit grid and the 12-column bento grid with container queries.                                                                                                         |
+| `Button`                                                    | `Primitives`                          | Variants primary, secondary, ghost, destructive; sizes; `loading`, `iconStart`, `iconEnd`; link-as-button variant for `a`.                                                          |
+| `Field`, `TextInput`, `PasswordInput`, `Select`, `Checkbox` | `Field`                               | Label, hint, error, required marker with text, `aria-describedby`, `aria-invalid`; password show-hide toggle with `aria-pressed`.                                                   |
+| `Dialog`                                                    | `shell/Sheet`                         | Focus trap, Escape, focus return, `inert` background, scroll lock, accessible name.                                                                                                 |
+| `Drawer`                                                    | `shell/Sheet`                         | Same as Dialog, `side` start, end, bottom.                                                                                                                                          |
+| `ToastRegion`, `useToast`                                   | new                                   | Polite and assertive live regions, dismiss, pause on hover and focus.                                                                                                               |
+| `Card`                                                      | `Layout` `GlassCard`                  | Solid (default) and glass (chrome) surfaces; title, description, actions, footer.                                                                                                   |
+| `Table`                                                     | new                                   | Semantic table, caption, sticky header option, scroll container with `tabindex="0"` and label.                                                                                      |
+| `Badge`, `Callout`                                          | `Primitives`, `States` `InlineNotice` | Tone with icon or text.                                                                                                                                                             |
+| `EmptyState`, `LoadingState`, `ErrorState`                  | `States`, `shell/Region`              | `role=status` and `role=alert`, retry action, `data-region-state`.                                                                                                                  |
+| `PageHeader`                                                | `Layout`                              | Eyebrow, `h1`, description, actions.                                                                                                                                                |
+| `AuthLayout`                                                | new                                   | Two-column auth panel with header and footer.                                                                                                                                       |
+| Auth screens                                                | `auth/SignInPage`                     | `SignInPage`, `SignUpPage`, `VerifyEmailPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `AuthCallbackPage`, `OnboardingPage`, `SignedOutPage` in `packages/ui/src/auth/screens/`. |
+
+Dialog focus-trap behaviour (Requirement 25.4) is implemented once in `useModalSurface(ref, onClose)`, used by Dialog and Drawer, with tests for Tab wrap, Shift+Tab wrap, Escape, outside click policy (dialogs do not close on backdrop click when they hold unsaved input), focus return, and that siblings of the portal root have `inert` while open.
+
+## A10. Application migration plan
+
+Order: `status-desk-web`, `portal-web`, `home-web`, `cloud-web` (smallest to largest). Each step: add the Tailwind plugin and shared stylesheet, swap components, run that app's Vitest and Playwright, then commit-ready state. The `ZogoApp` shell in `packages/ui` migrates first (task 24.1), so apps inherit header, footer and navigation. Routes, query keys and data hooks are not touched. Risks and mitigations:
+
+- Class-name or text selectors in existing tests: keep roles, labels and `data-testid` contracts; update selectors only where the DOM structure changed and note it.
+- Visual regressions in Cloud's bento grid: the container-query CSS stays; screenshot baselines are taken before and after.
+- `portal-web` specifics are not documented in the files read for this amendment; task 24.3 starts by reading its source and listing its routes before any change.
+
+## A11. Test strategy
+
+### API (pytest, no Supabase needed)
+
+- Contract suite `tests/contract/test_oidc_supabase_shape.py`: a local key pair and JWKS server, tokens shaped like Supabase access tokens (`iss`, `aud=authenticated`, `role=authenticated`, `sub` uuid, `email`, `is_anonymous=false`). Cases in Requirement 20.8, each asserting 401 and an unchanged body shape that does not name the cause.
+- `tests/unit/test_oidc_claims.py`: property-style test that any token mutation of a required claim fails and that the Identity equals `(issuer, sub)` for valid tokens.
+- `tests/integration/test_onboarding.py` (needs `ZOGO_TEST_DATABASE_URL`): all cases of Requirement 21.12, RLS-only check that a new Tenant is invisible to Tenant B under `zogo_app_*`, audit rows present and free of code and email, idempotency replay, concurrency test (two parallel create requests with one key create one Tenant), and invitation `FOR UPDATE` race (two accepts, one wins).
+- `tests/integration/test_invitation_function_privileges.py`: SQLSTATE `42501` for roles other than `zogo_platform`, and for the acceptor role on every table it does not need.
+- `tests/unit/test_ratelimit.py`: injected clock, window edges, proxy-hop address derivation, 429 envelope and `Retry-After`.
+- Canary log test extended with token, refresh token, invitation code, password and email canaries [R22.11].
+
+### Frontend (Vitest, Testing Library)
+
+- `supabaseAuthClient.test.ts` with a fake auth transport: PKCE flow selected, no write to `localStorage` or cookie, `sessionStorage` holds at most the verifier, verifier removed after exchange and after failure, refresh shares one promise, sign-out is `local` scope and clears state, generic failure outcome.
+- Screen tests for each Auth_Screen: states, validation, focus management, identical failure message, no provider text.
+- Component tests: Button loading, Field errors, Dialog and Drawer focus behaviour, ToastRegion live regions, Table semantics.
+- `tokens.test.ts` extended: all Tailwind theme colour pairs, focus ring and control borders.
+- `securityHeaders` tests: Supabase origin present exactly once, no other new origin, `font-src 'self'`, no `unsafe-inline` in strict policy; amplify.yml parity script test.
+- Bundle test on a built `oidc` app: forbidden strings (R23.3), no `sb_secret_`, any JWT in `dist` decodes to `role=anon`, no `url(data:font`, no remote `@import`.
+- Banned-word test for UI copy (R26.10).
+
+### E2E and visual (Playwright)
+
+- `local-test` suite: sign-in form with a typed username, keyboard-only journeys through every Auth_Screen with the fake auth transport, existing app journeys unchanged.
+- `live-auth` suite (tag, skipped and reported `not run` without credentials): real sign-up using a plus-addressed test mailbox is not automated; instead the owner pre-creates accounts (R23.5) and the suite does sign-in, onboarding states, sign-out, reset request, wrong-password generic message, and a cross-tenant check with two accounts.
+- Accessibility: `@axe-core/playwright` on each Auth_Screen at 320, 375, 768 and 1280, in reduced-motion and forced-colors emulation; zero serious or critical violations. Axe does not cover everything, so each screen also has a manual checklist in `docs/verification/ui-a11y-checklist.md` (keyboard order, zoom to 200 percent and 400 percent reflow, screen reader labels spot check).
+- Visual: `toHaveScreenshot` per Auth_Screen and per component page at 375, 768 and 1280, with animations disabled and fonts loaded; baselines are generated on one pinned runner OS, reviewed by a human, and tolerance documented. Cross-OS font rendering differences are a known source of false failures.
+
+## A12. Correctness properties (additions)
+
+- **Property 40: Invalid tokens never authenticate (Supabase shape).** For any token produced by mutating one of signature, `iss`, `aud`, `exp`, `nbf`, `alg`, `kid`, `sub`, `role` or `is_anonymous` of a valid token, `authenticate` raises `AuthFailure("unauthenticated")`. Validates 20.1 to 20.4, 20.8.
+- **Property 41: Identity is the pair (issuer, sub).** For any valid token, the Identity equals `(ZOGO_OIDC_ISSUER, sub)` and does not depend on `email` or metadata claims. Validates 20.5, 20.6.
+- **Property 42: Workspace creation is idempotent.** For any `Idempotency-Key` repeated by one Identity_Key, the number of created Tenants is one and the responses are equal. Validates 21.3, 21.4.
+- **Property 43: Invitation single use.** For any Invitation_Code accepted twice, concurrently or serially, exactly one Membership is created for the first caller and every other attempt returns `invalid_invitation`. Validates 21.8, 21.10.
+- **Property 44: Failure messages are independent of cause.** For any failure outcome of the Auth_Client, the rendered message, role and focus target are equal. Validates 19.8 to 19.10.
+- **Property 45: Tokens are never persisted.** For any sequence of sign-in, refresh and sign-out calls, no token string appears in any storage or cookie. Validates 19.3.
+
+## A13. Documents added by this amendment
+
+`docs/auth/supabase-setup.md`, `docs/auth/test-credentials.md`, `docs/auth/local-test.md`, `docs/verification/supabase-auth-review.md`, `docs/verification/ui-a11y-checklist.md`; updates to `docs/DEPLOYMENT.md`, `docs/compatibility.md`, `docs/design/cloud-ux-rationale.md`, `docs/verification/ui-auth-security-review.md` (findings F4 to F6 marked closed with evidence), each app's `.env.example` and `amplify.yml`, and the root `.env.example`.

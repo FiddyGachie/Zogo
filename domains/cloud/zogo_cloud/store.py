@@ -5,25 +5,35 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from decimal import Decimal
 from threading import RLock
-from typing import Any, Literal, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict
 from zogo_observability.redaction import Redactor
 
+from .providers.full_names import (
+    connection_key,
+    connection_request_violations,
+    resolve_provider_instance,
+)
 from .risk.scorer import score
 from .settings import CloudSettings
+
+if TYPE_CHECKING:
+    from .providers.factory import ProviderFactory
 
 
 class RepositoryRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     repository_id: UUID
-    provider_id: Literal["github", "local_fixture"]
+    provider_id: Literal["github", "gitlab", "local_fixture", "local_checkout"]
+    provider_instance: str | None = None
     full_name: str
-    credential_ref: str
+    credential_ref: str | None = None
     default_branch: str
     visibility: Literal["public", "private", "unknown"] = "unknown"
     criticality: Literal["low", "medium", "high", "critical"] = "medium"
@@ -117,20 +127,52 @@ class CloudStore:
     _remediations: dict[tuple[str, str, UUID], RemediationRecord] = field(default_factory=dict)
     _import_payloads: dict[UUID, dict[str, Any]] = field(default_factory=dict)
     _snapshot_ids: dict[tuple[str, str, UUID], UUID] = field(default_factory=dict)
+    # Snapshot.working_tree_dirty (R30.9). Future migration: nullable boolean column
+    # `working_tree_dirty` on the cloud snapshot table, NULL for providers other than
+    # `local_checkout` and for an undetermined state; no path or count is stored.
+    _working_tree_dirty: dict[tuple[str, str, UUID], bool | None] = field(default_factory=dict)
     _remediation_idempotency: dict[tuple[str, str, str], RemediationRecord] = field(
         default_factory=dict
     )
     _assessment_idempotency: dict[tuple[str, str, str], dict[str, object]] = field(
         default_factory=dict
     )
+    # TODO(DB phase): this in-memory list stands in for the durable ``audit_event`` table. The
+    # in-memory store has no audit sink of the platform, so Cloud Audit_Event payloads (for
+    # example ``credential_check_changed``) are kept here, per tenant, until the repository
+    # layer writes them in the same transaction as the change they describe.
+    _audit_events: list[tuple[str, dict[str, object]]] = field(default_factory=list)
     _lock: RLock = field(default_factory=RLock)
     settings: CloudSettings | None = None
     redactor: Redactor = field(default_factory=Redactor, repr=False)
+    # The provider factory is injected by the route module (or by a test with a stub transport).
+    provider_factory: ProviderFactory | None = field(default=None, repr=False)
 
     def scope(self, tenant_id: UUID, app_id: str) -> tuple[str, str]:
         if app_id != "cloud":
             raise KeyError("not_found")
         return str(tenant_id), app_id
+
+    def record_audit_event(
+        self, tenant_id: UUID, payload: dict[str, object], *, correlation_id: str
+    ) -> None:
+        """Keep one Audit_Event payload for the tenant (see the TODO on ``_audit_events``)."""
+        event = {**payload, "correlation_id": correlation_id}
+        with self._lock:
+            self._audit_events.append((str(tenant_id), event))
+
+    def audit_events(self, tenant_id: UUID) -> list[dict[str, object]]:
+        with self._lock:
+            return [dict(event) for tenant, event in self._audit_events if tenant == str(tenant_id)]
+
+    def update_credential_check(
+        self, tenant_id: UUID, repository_id: UUID, credential_check: dict[str, object]
+    ) -> RepositoryRecord:
+        row = self.repository(tenant_id, repository_id)
+        updated = row.model_copy(update={"credential_check": credential_check})
+        with self._lock:
+            self._repositories[(str(tenant_id), "cloud", repository_id)] = updated
+        return updated
 
     def add_repository(
         self,
@@ -138,16 +180,38 @@ class CloudStore:
         data: dict[str, object],
         *,
         correlation_id: str,
+        credential_check: dict[str, object] | None = None,
+        visibility: Literal["public", "private", "unknown"] = "unknown",
     ) -> RepositoryRecord:
         key_scope = self.scope(tenant_id, "cloud")
         full_name = str(data["full_name"])
         provider_value = data["provider_id"]
         if provider_value == "github":
-            provider_id: Literal["github", "local_fixture"] = "github"
+            provider_id: Literal["github", "gitlab", "local_fixture", "local_checkout"] = "github"
+        elif provider_value == "gitlab":
+            provider_id = "gitlab"
         elif provider_value == "local_fixture":
             provider_id = "local_fixture"
+        elif provider_value == "local_checkout":
+            provider_id = "local_checkout"
         else:
             raise ValueError("provider_unsupported")
+        instance_value = data.get("provider_instance")
+        credential_value = data.get("credential_ref")
+        attestation_value = data.get("read_only_attestation")
+        labels = [item.label for item in self.settings.gitlab_instances] if self.settings else []
+        if connection_request_violations(
+            provider_id=provider_id,
+            provider_instance=None if instance_value is None else str(instance_value),
+            full_name=full_name,
+            credential_ref=None if credential_value is None else str(credential_value),
+            read_only_attestation=None if attestation_value is None else bool(attestation_value),
+            allowed_labels=labels,
+        ):
+            raise ValueError("validation_error")
+        provider_instance = resolve_provider_instance(
+            provider_id, None if instance_value is None else str(instance_value), labels
+        )
         criticality_value = data.get("criticality", "medium")
         if criticality_value == "low":
             criticality: Literal["low", "medium", "high", "critical"] = "low"
@@ -159,19 +223,32 @@ class CloudStore:
             criticality = "critical"
         else:
             raise ValueError("validation_error")
+        new_key = connection_key(provider_id, provider_instance, full_name)
         for key, row in self._repositories.items():
             if key[:2] == key_scope:
-                if row.provider_id == provider_id and row.full_name == full_name:
+                if connection_key(row.provider_id, row.provider_instance, row.full_name) == new_key:
                     raise ValueError("repository_already_connected")
+        if credential_check is None:
+            credential_check = (
+                {
+                    "result": "not_applicable_local",
+                    "method": "none",
+                    "scopes": [],
+                    "checked_at": datetime.now(UTC).isoformat(),
+                }
+                if provider_id == "local_checkout"
+                else {"result": "scope_undetectable_attested", "attested": True}
+            )
         row = RepositoryRecord(
             repository_id=uuid4(),
             provider_id=provider_id,
+            provider_instance=provider_instance,
             full_name=full_name,
-            credential_ref=str(data["credential_ref"]),
+            credential_ref=None if credential_value is None else str(credential_value),
             default_branch=str(data.get("default_branch", "main")),
-            visibility="unknown",
+            visibility=visibility,
             criticality=criticality,
-            credential_check={"result": "scope_undetectable_attested", "attested": True},
+            credential_check=credential_check,
         )
         with self._lock:
             self._repositories[key_scope + (row.repository_id,)] = row
@@ -485,6 +562,20 @@ class CloudStore:
         if idempotency_key:
             self._assessment_idempotency[(str(tenant_id), "cloud", idempotency_key)] = dict(result)
         return result
+
+    def set_working_tree_dirty(
+        self, tenant_id: UUID, snapshot_id: UUID, dirty: bool | None
+    ) -> None:
+        """Record ``Snapshot.working_tree_dirty`` for a ``local_checkout`` assessment."""
+        with self._lock:
+            self._working_tree_dirty[(str(tenant_id), "cloud", snapshot_id)] = dirty
+
+    def working_tree_dirty(self, tenant_id: UUID, snapshot_id: UUID) -> bool | None:
+        with self._lock:
+            key = (str(tenant_id), "cloud", snapshot_id)
+            if key not in self._working_tree_dirty:
+                raise KeyError("not_found")
+            return self._working_tree_dirty[key]
 
     def findings(self, tenant_id: UUID) -> list[FindingRecord]:
         with self._lock:

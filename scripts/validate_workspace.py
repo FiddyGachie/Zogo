@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import re
@@ -356,8 +357,7 @@ def check_agent_runtime_b2(root: Path) -> list[str]:
                         )
             elif isinstance(node, ast.ImportFrom) and node.module:
                 if any(
-                    node.module == p or node.module.startswith(p + ".")
-                    for p in forbidden_prefixes
+                    node.module == p or node.module.startswith(p + ".") for p in forbidden_prefixes
                 ):
                     errors.append(
                         f"[B2] {rel}:{node.lineno}: forbidden runtime/provider "
@@ -376,9 +376,7 @@ def check_agent_runtime_b3(root: Path) -> list[str]:
         if text is None:
             continue
         if "strands-agents-tools" in text.lower():
-            errors.append(
-                f"[B3] {_rel(path, root)}: prohibited dependency 'strands-agents-tools'"
-            )
+            errors.append(f"[B3] {_rel(path, root)}: prohibited dependency 'strands-agents-tools'")
     return errors
 
 
@@ -392,8 +390,7 @@ def check_agent_runtime_b4(root: Path) -> list[str]:
             continue
         rel = path.relative_to(root).as_posix()
         if not (
-            rel.startswith("packages/agent-runtime/")
-            or rel.startswith("packages/model-gateway/")
+            rel.startswith("packages/agent-runtime/") or rel.startswith("packages/model-gateway/")
         ):
             continue
         try:
@@ -405,9 +402,7 @@ def check_agent_runtime_b4(root: Path) -> list[str]:
                 func = node.func
                 # eval(…) / exec(…) / __import__(…) as bare names
                 if isinstance(func, ast.Name) and func.id in {"eval", "exec", "__import__"}:
-                    errors.append(
-                        f"[B4] {rel}:{node.lineno}: prohibited dynamic call '{func.id}'"
-                    )
+                    errors.append(f"[B4] {rel}:{node.lineno}: prohibited dynamic call '{func.id}'")
                 # importlib.import_module(…) as attribute call
                 elif (
                     isinstance(func, ast.Attribute)
@@ -422,16 +417,12 @@ def check_agent_runtime_b4(root: Path) -> list[str]:
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name == "subprocess" or alias.name.startswith("subprocess."):
-                        errors.append(
-                            f"[B4] {rel}:{node.lineno}: prohibited import 'subprocess'"
-                        )
+                        errors.append(f"[B4] {rel}:{node.lineno}: prohibited import 'subprocess'")
             elif isinstance(node, ast.ImportFrom):
                 if node.module and (
                     node.module == "subprocess" or node.module.startswith("subprocess.")
                 ):
-                    errors.append(
-                        f"[B4] {rel}:{node.lineno}: prohibited import 'subprocess'"
-                    )
+                    errors.append(f"[B4] {rel}:{node.lineno}: prohibited import 'subprocess'")
     return errors
 
 
@@ -1283,6 +1274,234 @@ def check_home_boundaries(root: Path) -> list[str]:
     return errors
 
 
+LOCAL_CHECKOUT_GIT_MODULE = "domains/cloud/zogo_cloud/providers/local_checkout_git.py"
+_ALLOWED_GIT_ARGV = (
+    ("git", "rev-parse", "HEAD"),
+    ("git", "status", "--porcelain=v1", "-z", "--untracked-files=normal"),
+)
+
+
+def _check_local_checkout_git(tree: ast.AST, rel: str) -> list[str]:
+    """C14: no shell=True and no argv other than the two commands of R30.8."""
+    errors: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.keyword) and node.arg == "shell":
+            if not (isinstance(node.value, ast.Constant) and node.value.value is False):
+                errors.append(f"{rel}:{node.value.lineno}: [C14] shell must be False")
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if node.func.attr in {"system", "popen", "getoutput", "getstatusoutput"}:
+                errors.append(f"{rel}:{node.lineno}: [C14] string command execution")
+    argvs: list[tuple[str, ...]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Tuple, ast.List)) and node.elts:
+            first = node.elts[0]
+            if isinstance(first, ast.Constant) and first.value == "git":
+                literals = [
+                    e.value
+                    for e in node.elts
+                    if isinstance(e, ast.Constant) and isinstance(e.value, str)
+                ]
+                if len(literals) == len(node.elts):
+                    argvs.append(tuple(literals))
+                else:
+                    errors.append(f"{rel}:{node.lineno}: [C14] non-literal git argv")
+    for argv in argvs:
+        if argv not in _ALLOWED_GIT_ARGV:
+            errors.append(f"{rel}: [C14] git argv not allowed: {' '.join(argv)}")
+    if set(argvs) != set(_ALLOWED_GIT_ARGV):
+        errors.append(f"{rel}: [C14] module must hold exactly the two argv lists of R30.8")
+    return errors
+
+
+def _is_route_module(path: Path, cloud_dir: Path) -> bool:
+    package = cloud_dir / "zogo_cloud"
+    return path == package / "routes.py" or (package / "routes") in path.parents
+
+
+def _blank_docstrings(text: str) -> str:
+    """Blank module, class and function docstrings, keeping line numbers stable."""
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return text
+    lines = text.splitlines()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        first = node.body[0] if node.body else None
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+            and first.end_lineno is not None
+        ):
+            for index in range(first.lineno - 1, first.end_lineno):
+                lines[index] = ""
+    return "\n".join(lines)
+
+
+_PROVIDERS_DIR = "domains/cloud/zogo_cloud/providers"
+LOCAL_PROVIDER_MODULES = ("local_fixture", "local_checkout", "local_checkout_git")
+# The factory is the only outside importer; the three modules may import each other.
+LOCAL_PROVIDER_IMPORTERS = frozenset(
+    f"{_PROVIDERS_DIR}/{name}.py" for name in ("factory", *LOCAL_PROVIDER_MODULES)
+)
+
+
+def _absolute_imports(tree: ast.AST, rel: str) -> Iterator[tuple[str, int]]:
+    """Dotted names imported by ``tree``, with relative imports resolved against ``rel``."""
+    parts = list(Path(rel).with_suffix("").parts[2:])  # drop ``domains/cloud``
+    package = parts[:-1]  # the containing package, also for ``__init__.py``
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield alias.name, node.lineno
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                keep = len(package) - (node.level - 1)
+                if keep < 0:
+                    continue
+                base = package[:keep]
+            else:
+                base = []
+            base = [*base, *(node.module.split(".") if node.module else [])]
+            if not base:
+                continue
+            dotted = ".".join(base)
+            yield dotted, node.lineno
+            for alias in node.names:
+                yield f"{dotted}.{alias.name}", node.lineno
+
+
+def _check_local_provider_imports(tree: ast.AST, rel: str) -> list[str]:
+    """Only ``providers/factory.py`` may import ``local_fixture`` or ``local_checkout``."""
+    if rel in LOCAL_PROVIDER_IMPORTERS:
+        return []
+    protected = tuple(f"zogo_cloud.providers.{name}" for name in LOCAL_PROVIDER_MODULES)
+    errors: list[str] = []
+    for module, line in _absolute_imports(tree, rel):
+        if any(module == item or module.startswith(item + ".") for item in protected):
+            errors.append(
+                f"{rel}:{line}: [C13] only providers/factory.py may import '{module.split('.')[2]}'"
+            )
+    return errors
+
+
+SELF_ASSESS_SCRIPT = "scripts/cloud_self_assess.py"
+SELF_ASSESS_LIB = "scripts/cloud_self_assess_lib"
+SELF_ASSESS_DOC = "docs/CLOUD-SELF-ASSESSMENT.md"
+# C3: the script and its library run uv, pnpm, ruff and git, so they may import subprocess when
+# the allowlist names them. Everything under domains/cloud stays barred except the git module.
+_SUBPROCESS_ALLOWED_OUTSIDE_CLOUD = (SELF_ASSESS_SCRIPT, SELF_ASSESS_LIB + "/")
+_SELF_ASSESS_BANNED_PHRASES = ("runs scanners", "built-in scanner", "scanner integration")
+_CHECKOUT_ROOT_VAR = "ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT"
+_DEPLOY_CONFIG_NAMES = (
+    "Procfile",
+    "render.yaml",
+    "fly.toml",
+    "vercel.json",
+    "netlify.toml",
+    "railway.json",
+    "app.yaml",
+)
+
+
+def _is_subprocess_allowlist_path(item: str) -> bool:
+    if item == LOCAL_CHECKOUT_GIT_MODULE:
+        return True
+    return item.endswith(".py") and any(
+        item == allowed or (allowed.endswith("/") and item.startswith(allowed))
+        for allowed in _SUBPROCESS_ALLOWED_OUTSIDE_CLOUD
+    )
+
+
+def _self_assess_files(root: Path) -> Iterator[Path]:
+    script = root / SELF_ASSESS_SCRIPT
+    if script.is_file():
+        yield script
+    yield from (p for p in _text_files(root, (root / SELF_ASSESS_LIB,)) if p.suffix == ".py")
+
+
+def check_cloud_self_assessment(root: Path) -> list[str]:
+    """C12, C13 (deploy files and tables) and C15, plus the C3 extension for the script."""
+    errors: list[str] = []
+    allowlist = _allowlist(root, "cloud_subprocess_allowlist.txt")
+    for path in _self_assess_files(root):
+        rel = _rel(path, root)
+        text = _read_text(path)
+        if text is None:
+            continue
+        try:
+            tree = ast.parse(text, filename=str(path))
+        except SyntaxError:
+            continue
+        uses_subprocess = False
+        for node in ast.walk(tree):
+            names: list[str] = []
+            line = getattr(node, "lineno", 0)
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                names = [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
+            for name in names:
+                if name in {"domains.cloud", "zogo_cloud"} or name.startswith(
+                    ("domains.cloud.", "zogo_cloud.")
+                ):
+                    errors.append(f"{rel}:{line}: [C12] imports the Cloud module '{name}'")
+                if name == "subprocess" or name.startswith("subprocess."):
+                    uses_subprocess = True
+        if uses_subprocess and rel not in allowlist:
+            errors.append(
+                f"{rel}: [C3] subprocess import not named in scripts/cloud_subprocess_allowlist.txt"
+            )
+
+    name_dirs = tuple(
+        root / part for part in ("domains/cloud", "apps", "packages", "workers", "services/api")
+    ) + (root / ".github" / "workflows",)
+    for path in _text_files(root, name_dirs):
+        text = _read_text(path)
+        if text is None:
+            continue
+        for name in ("cloud_self_assess", "cloud:self-assess"):
+            if name in text:
+                errors.append(f"{_rel(path, root)}: [C12] names the self-assessment '{name}'")
+                break
+    for config in _DEPLOY_CONFIG_NAMES:
+        text = _read_text(root / config)
+        if text and ("cloud_self_assess" in text or "cloud:self-assess" in text):
+            errors.append(f"{config}: [C12] names the self-assessment")
+
+    deploy = _read_text(root / ".github" / "workflows" / "deploy.yml")
+    if deploy and _CHECKOUT_ROOT_VAR in deploy:
+        errors.append(f".github/workflows/deploy.yml: [C13] names {_CHECKOUT_ROOT_VAR}")
+    for path in _text_files(root, (root / "docs",)):
+        if path.suffix != ".md":
+            continue
+        text = _read_text(path)
+        if text is None or _CHECKOUT_ROOT_VAR not in text:
+            continue
+        for number, line in enumerate(text.splitlines(), start=1):
+            if line.lstrip().startswith("|") and _CHECKOUT_ROOT_VAR in line:
+                errors.append(
+                    f"{_rel(path, root)}:{number}: [C13] deployment table names "
+                    f"{_CHECKOUT_ROOT_VAR}"
+                )
+
+    banned_files = [*_self_assess_files(root)]
+    doc = root / SELF_ASSESS_DOC
+    if doc.is_file():
+        banned_files.append(doc)
+    for path in banned_files:
+        text = _read_text(path)
+        if text is None:
+            continue
+        lowered = text.lower()
+        for phrase in _SELF_ASSESS_BANNED_PHRASES:
+            if phrase in lowered:
+                errors.append(f"{_rel(path, root)}: [C15] banned phrase '{phrase}'")
+    return errors
+
+
 def check_cloud_boundaries(root: Path) -> list[str]:
     """Enforce Cloud/core import, provider, and documentation boundaries."""
     cloud_dir = root / "domains" / "cloud"
@@ -1329,6 +1548,9 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         "model_gateway.providers",
         "subprocess",
     )
+    subprocess_allowlist = _allowlist(root, "cloud_subprocess_allowlist.txt")
+    for item in sorted(i for i in subprocess_allowlist if not _is_subprocess_allowlist_path(i)):
+        errors.append(f"scripts/cloud_subprocess_allowlist.txt: invalid path '{item}'")
     for path in _text_files(root, (cloud_dir,)):
         if path.suffix != ".py":
             continue
@@ -1340,9 +1562,16 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         except SyntaxError as exc:
             errors.append(f"{_rel(path, root)}:{exc.lineno}: invalid Python syntax")
             continue
+        rel_path = _rel(path, root)
+        may_run_git = rel_path == LOCAL_CHECKOUT_GIT_MODULE and rel_path in subprocess_allowlist
+        if may_run_git:
+            errors.extend(_check_local_checkout_git(tree, rel_path))
+        errors.extend(_check_local_provider_imports(tree, rel_path))
         for module, line in _import_names(tree):
+            if may_run_git and (module == "subprocess" or module.startswith("subprocess.")):
+                continue
             if any(module == item or module.startswith(item + ".") for item in forbidden_imports):
-                errors.append(f"{_rel(path, root)}:{line}: forbidden Cloud import '{module}'")
+                errors.append(f"{rel_path}:{line}: forbidden Cloud import '{module}'")
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
@@ -1386,6 +1615,10 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         if text is None:
             continue
         checked = route_decorator.sub("", text)
+        if _is_route_module(path, cloud_dir):
+            # Route modules may name their own API verbs in docstrings ("Body of
+            # ``POST /cloud/repositories``"); only executable code is checked.
+            checked = _blank_docstrings(checked)
         if method_pattern.search(checked):
             errors.append(f"{_rel(path, root)}: non-read-only HTTP method reference")
 
@@ -1486,6 +1719,12 @@ def check_cloud_boundaries(root: Path) -> list[str]:
         "rollback",
         "permission_change",
     )
+    github_adapter = "domains/cloud/zogo_cloud/providers/github.py"
+    pull_request_operation_patterns = (
+        re.compile(r"/pulls?\b", re.IGNORECASE),
+        re.compile(r"(?<![A-Za-z0-9_])pulls(?![A-Za-z0-9_])", re.IGNORECASE),
+        re.compile(r"(?:create|open|merge|update)_pull_request", re.IGNORECASE),
+    )
     for path in _text_files(root, (cloud_dir,)):
         if path.suffix not in {".py", ".md", ".yaml", ".yml"}:
             continue
@@ -1497,8 +1736,16 @@ def check_cloud_boundaries(root: Path) -> list[str]:
             if re.search(rf"(?<![A-Za-z0-9_]){sensitivity}(?![A-Za-z0-9_])", text, re.IGNORECASE):
                 errors.append(f"{rel}: forbidden Cloud sensitivity '{sensitivity}'")
         for operation in forbidden_operations:
+            if operation == "pull_request" and rel == github_adapter:
+                # R25: the adapter reads GitHub's ``pull_request`` JSON key only to EXCLUDE
+                # pull requests from issue results. PR operations stay forbidden below.
+                continue
             if re.search(rf"(?<![A-Za-z0-9_]){operation}(?![A-Za-z0-9_])", text, re.IGNORECASE):
                 errors.append(f"{rel}: forbidden Cloud operation '{operation}'")
+        for pattern in pull_request_operation_patterns:
+            if pattern.search(text):
+                errors.append(f"{rel}: forbidden Cloud operation 'pull_request'")
+                break
 
     banned_patterns = (
         r"will be (?:breached|hacked|compromised|exploited)",
@@ -1554,6 +1801,225 @@ def check_cloud_boundaries(root: Path) -> list[str]:
     return errors
 
 
+LIVE_CLAIM_PATTERN = re.compile(
+    r"(?i)(github|gitlab)[^\n.]{0,80}"
+    r"(verified against the live service|verified live|live[- ]verified)"
+)
+_LIVE_NEGATION_TAIL = re.compile(
+    r"(?i)(?:\b(?:not|never|no|isn't|hasn't|haven't)|n't)\s+(?:yet\s+)?(?:been\s+)?$"
+)
+_LIVE_EVIDENCE_DIR = "docs/evidence"
+_LIVE_CLAIM_SUFFIXES = {
+    ".md",
+    ".txt",
+    ".rst",
+    ".ts",
+    ".tsx",
+    ".js",
+    ".jsx",
+    ".json",
+    ".html",
+    ".css",
+}
+_LIVE_EVIDENCE_REQUIRED: dict[str, type | tuple[type, ...]] = {
+    "schema_version": (int, str),
+    "provider_id": str,
+    "provider_instance": str,
+    "instance_kind": (str, type(None)),
+    "host": str,
+    "repository": str,
+    "visibility": str,
+    "executed_at": str,
+    "commit_sha": str,
+    "api_version": str,
+    "provider_version": (str, type(None)),
+    "credential_check": dict,
+    "transport": str,
+    "request_methods_seen": list,
+    "request_count": int,
+    "checks": dict,
+    "rate_limit_headers_seen": list,
+    "zogo_commit": str,
+    "adapter_sha256": str,
+    "result": str,
+}
+_LIVE_SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"gh[pousr]_[A-Za-z0-9]{16,}"),
+    re.compile(r"github_pat_[A-Za-z0-9_]{16,}"),
+    re.compile(r"glpat-[A-Za-z0-9_-]{10,}"),
+    re.compile(r"(?i)\bauthorization\b"),
+    re.compile(r"(?i)\bbearer\s+\S{8,}"),
+    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY"),
+)
+_LIVE_TOKEN_LIKE = re.compile(r"^[A-Za-z0-9_\-+/=]{32,}$")
+_HEX_ONLY = re.compile(r"^[0-9a-fA-F]+$")
+
+
+def provider_adapter_sha256(root: Path) -> str | None:
+    """SHA-256 over the provider modules except ``local_fixture.py`` (Requirement 29.5).
+
+    Files are taken in sorted name order; each contributes its file name, a NUL
+    byte, its content with CRLF normalised to LF and a NUL byte.
+    """
+    directory = root / _PROVIDERS_DIR
+    if not directory.is_dir():
+        return None
+    digest = hashlib.sha256()
+    for path in sorted(directory.glob("*.py")):
+        if path.name == "local_fixture.py":
+            continue
+        digest.update(path.name.encode("utf-8") + b"\0")
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()
+
+
+def _live_secret_findings(value: object, path: str) -> Iterator[str]:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from _live_secret_findings(item, f"{path}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from _live_secret_findings(item, f"{path}[{index}]")
+    elif isinstance(value, str):
+        if any(pattern.search(value) for pattern in _LIVE_SECRET_PATTERNS) or (
+            _LIVE_TOKEN_LIKE.match(value) and not _HEX_ONLY.match(value)
+        ):
+            yield path
+
+
+def validate_live_evidence(
+    root: Path, evidence_path: Path
+) -> tuple[dict[str, object] | None, list[str]]:
+    """Return the parsed evidence and the reasons it is not acceptable (no secret values)."""
+    rel = _rel(evidence_path, root)
+    if not evidence_path.is_file():
+        return None, [f"{rel} is missing"]
+    try:
+        data = json.loads(evidence_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, [f"{rel} is not valid JSON"]
+    if not isinstance(data, dict):
+        return None, [f"{rel} is not a JSON object"]
+    problems: list[str] = []
+    for key, expected in _LIVE_EVIDENCE_REQUIRED.items():
+        if key not in data:
+            problems.append(f"{rel} lacks required field {key}")
+        elif not isinstance(data[key], expected) or isinstance(data[key], bool):
+            problems.append(f"{rel} field {key} has the wrong type")
+    secrets = list(_live_secret_findings(data, "$"))
+    if secrets:
+        problems.append(f"{rel} contains credential-like content at {', '.join(secrets[:5])}")
+    if problems:
+        return None, problems
+    if data["result"] != "passed":
+        problems.append(f"{rel} has result {str(data['result'])[:20]!r}, not 'passed'")
+    current = provider_adapter_sha256(root)
+    if current is None or data["adapter_sha256"] != current:
+        problems.append(f"{rel} is stale: adapter_sha256 differs from the current provider sources")
+    return data, problems
+
+
+def _live_claim_files(root: Path) -> Iterator[Path]:
+    readme = root / "README.md"
+    if readme.is_file():
+        yield readme
+    cloud_readme = root / "apps" / "cloud-web" / "README.md"
+    if cloud_readme.is_file():
+        yield cloud_readme
+    for directory in (root / "docs", root / "apps" / "cloud-web" / "src"):
+        if not directory.is_dir():
+            continue
+        for path in sorted(directory.rglob("*")):
+            if (
+                path.is_file()
+                and path.suffix in _LIVE_CLAIM_SUFFIXES
+                and not SKIP_DIRS.intersection(path.parts)
+                and _LIVE_EVIDENCE_DIR not in path.relative_to(root).as_posix()
+            ):
+                yield path
+
+
+def _live_instance_labels(root: Path) -> list[str]:
+    directory = root / _LIVE_EVIDENCE_DIR
+    labels: list[str] = []
+    if directory.is_dir():
+        for path in sorted(directory.glob("cloud-provider-live-gitlab-*.json")):
+            labels.append(path.stem.removeprefix("cloud-provider-live-gitlab-"))
+    return labels
+
+
+def _live_sentence(text: str, start: int, end: int) -> str:
+    left = max(text.rfind(".", 0, start), text.rfind("\n", 0, start)) + 1
+    right_candidates = [i for i in (text.find(".", end), text.find("\n", end)) if i != -1]
+    right = min(right_candidates) if right_candidates else len(text)
+    return text[left:right]
+
+
+def check_live_claims(root: Path) -> list[str]:
+    errors: list[str] = []
+    labels = _live_instance_labels(root)
+    for path in _live_claim_files(root):
+        text = _read_text(path)
+        if text is None:
+            continue
+        rel = _rel(path, root)
+        for match in LIVE_CLAIM_PATTERN.finditer(text):
+            if _LIVE_NEGATION_TAIL.search(text[: match.start(2)]):
+                continue
+            provider = match.group(1).lower()
+            line = text.count("\n", 0, match.start()) + 1
+            where = f"{rel}:{line}: Live_Claim for {provider}"
+            sentence = _live_sentence(text, match.start(), match.end()).lower()
+            wants_self_managed = "self-managed" in sentence or "self managed" in sentence
+            named = [
+                label
+                for label in labels
+                if provider == "gitlab"
+                and re.search(rf"(?<![\w-]){re.escape(label.lower())}(?![\w-])", sentence)
+            ]
+            targets = (
+                [f"cloud-provider-live-gitlab-{label}.json" for label in named]
+                if named
+                else (
+                    [f"cloud-provider-live-gitlab-{label}.json" for label in labels]
+                    if wants_self_managed and provider == "gitlab"
+                    else [f"cloud-provider-live-{provider}.json"]
+                )
+            )
+            if provider == "github" and wants_self_managed:
+                errors.append(f"{where}: no self_managed evidence exists for GitHub")
+                continue
+            accepted = False
+            reasons: list[str] = []
+            for name in targets:
+                data, problems = validate_live_evidence(root, root / _LIVE_EVIDENCE_DIR / name)
+                if data is not None and not problems:
+                    kind = data["instance_kind"]
+                    needs_self = bool(named) or wants_self_managed
+                    if data["provider_id"] != provider:
+                        problems.append(f"{_LIVE_EVIDENCE_DIR}/{name} is for another provider")
+                    elif needs_self and kind != "self_managed":
+                        problems.append(f"{_LIVE_EVIDENCE_DIR}/{name} is not self_managed evidence")
+                    elif not needs_self and kind == "self_managed":
+                        problems.append(
+                            f"{_LIVE_EVIDENCE_DIR}/{name} is self_managed evidence, "
+                            "the claim names no instance"
+                        )
+                    elif named and not any(
+                        label.lower() in str(data["provider_instance"]).lower() for label in named
+                    ):
+                        problems.append(
+                            f"{_LIVE_EVIDENCE_DIR}/{name} does not match the claimed instance"
+                        )
+                if not problems:
+                    accepted = True
+                    break
+                reasons.extend(problems)
+            if not accepted:
+                errors.append(f"{where}: " + "; ".join(reasons or ["no evidence file"]))
+    return errors
+
+
 def check_reuse_spec_upkeep(root: Path) -> list[str]:
     spec = root / ".kiro/specs/reuse-validation"
     missing = [
@@ -1601,6 +2067,8 @@ def validate(root: Path) -> list[str]:
     errors += check_portability_evidence(root)
     errors += check_home_boundaries(root)
     errors += check_cloud_boundaries(root)
+    errors += check_cloud_self_assessment(root)
+    errors += check_live_claims(root)
     return errors
 
 

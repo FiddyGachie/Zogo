@@ -10,6 +10,7 @@
     "check:boot": "uv run python scripts/dev.py check --boot",
     "check:isolation": "node scripts/check_frontend_isolation.mjs",
     "dev": "uv run python scripts/dev.py start",
+    "cloud:self-assess": "uv run python scripts/cloud_self_assess.py",
     "dev:migrate": "uv run python scripts/dev.py migrate",
     "dev:seed": "uv run python scripts/dev.py seed",
     "dev:sample-data": "uv run python scripts/load_sample_data.py",
@@ -20,6 +21,13 @@
     "dev:status-desk": "pnpm --filter @zogo/status-desk-web dev",
     "dev:portal": "pnpm --filter @zogo/portal-web dev",
     "lint": "eslint .",
+    "demo:record": "playwright test -c demo/playwright.demo.config.ts demo/tours/main",
+    "demo:record:extended": "playwright test -c demo/playwright.demo.config.ts demo/tours/0",
+    "demo:record:intro": "playwright test -c demo/playwright.demo.config.ts demo/tours/00-intro",
+    "demo:record:portal": "playwright test -c demo/playwright.demo.config.ts demo/tours/01-portal",
+    "demo:record:cloud": "playwright test -c demo/playwright.demo.config.ts demo/tours/02-cloud",
+    "demo:record:home": "playwright test -c demo/playwright.demo.config.ts demo/tours/03-home",
+    "demo:record:status-desk": "playwright test -c demo/playwright.demo.config.ts demo/tours/04-status-desk",
     "test:e2e": "playwright test"
   },
   "devDependencies": {

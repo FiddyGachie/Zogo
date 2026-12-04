@@ -4,6 +4,7 @@ import { useOverview, useSampleLists } from "../cloud/data";
 import { countByCriticality, humanize, summarizeFindings } from "../cloud/present";
 import { STEP_STATUS_LABEL, type WorkflowState, type WorkflowStep } from "../cloud/workflow";
 import { IdLookup } from "../components/IdLookup";
+import { ImportScanLink } from "../components/ImportScanLink";
 import { CloudScopeStrip, Page } from "../components/Frame";
 import { Facts, Metric, StateBadge } from "../components/Parts";
 
@@ -134,9 +135,7 @@ export function OverviewPage(): ReactElement {
                     title="No findings yet"
                     description="Findings appear after a scan file is imported for a connected repository."
                     action={
-                      <ActionLink to="/repositories" variant="secondary" icon="upload_file" arrow={false}>
-                        Import scan file
-                      </ActionLink>
+                      <ImportScanLink />
                     }
                   />
                 ) : null

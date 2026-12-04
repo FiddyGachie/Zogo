@@ -49,7 +49,12 @@ def _sql(direction: str) -> str:
 
 
 def test_single_head() -> None:
-    assert ScriptDirectory.from_config(_config()).get_heads() == ["mission_engine_0004"]
+    script = ScriptDirectory.from_config(_config())
+    heads = script.get_heads()
+    assert len(heads) == 1
+    chain = [r.revision for r in script.walk_revisions()]
+    assert chain.index("mission_engine_0004") > chain.index(heads[0])
+    assert chain[-1] == "platform_0001"
 
 
 def test_upgrade_sql_has_no_password_and_no_url(offline_env: None) -> None:

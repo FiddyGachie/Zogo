@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cloud provider live evidence",
+  "description": "Live_Evidence_File written by tests/integration/cloud_live with --write-live-evidence (cloud-security Requirement 29). It holds no credential value, no Authorization text, no response body and no file content.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider_id", "provider_instance", "instance_kind", "host", "repository", "visibility", "executed_at", "commit_sha", "api_version", "provider_version", "credential_check", "transport", "request_methods_seen", "request_count", "checks", "rate_limit_headers_seen", "zogo_commit", "adapter_sha256", "result"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "provider_id": {"enum": ["github", "gitlab"]},
+    "provider_instance": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"},
+    "instance_kind": {"enum": ["gitlab.com", "self_managed", null]},
+    "host": {"type": "string", "pattern": "^[A-Za-z0-9.-]+$"},
+    "repository": {"type": "string", "minLength": 3, "maxLength": 512},
+    "visibility": {"enum": ["public", "private", "internal"]},
+    "executed_at": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+    "commit_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "api_version": {"type": "string", "minLength": 1, "maxLength": 32},
+    "provider_version": {"type": ["string", "null"], "maxLength": 64},
+    "credential_check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["result", "method", "scopes"],
+      "properties": {
+        "result": {"type": "string", "minLength": 1, "maxLength": 64},
+        "method": {"type": ["string", "null"], "maxLength": 64},
+        "scopes": {"type": "array", "items": {"type": "string", "maxLength": 64}}
+      }
+    },
+    "transport": {"const": "network"},
+    "request_methods_seen": {"type": "array", "items": {"enum": ["GET", "HEAD"]}, "uniqueItems": true},
+    "request_count": {"type": "integer", "minimum": 1, "maximum": 60},
+    "checks": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "reason"],
+        "properties": {
+          "status": {"enum": ["passed", "failed", "not_exercised"]},
+          "reason": {"type": "string", "minLength": 1, "maxLength": 200}
+        }
+      }
+    },
+    "rate_limit_headers_seen": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9-]+$"}},
+    "zogo_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "adapter_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "result": {"enum": ["passed", "failed"]}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"provider_id": {"const": "github"}}},
+      "then": {"properties": {"instance_kind": {"const": null}, "provider_instance": {"const": "github"}}}
+    },
+    {
+      "if": {"properties": {"result": {"const": "passed"}}, "required": ["result"]},
+      "then": {
+        "properties": {
+          "credential_check": {"properties": {"result": {"enum": ["read_only_verified", "scope_undetectable_attested"]}}},
+          "checks": {
+            "required": ["credential_check", "get_repository", "resolve_ref", "list_tree", "read_blob", "invalid_credential", "nonexistent_repository"],
+            "properties": {
+              "credential_check": {"properties": {"status": {"const": "passed"}}},
+              "get_repository": {"properties": {"status": {"const": "passed"}}},
+              "resolve_ref": {"properties": {"status": {"const": "passed"}}},
+              "list_tree": {"properties": {"status": {"const": "passed"}}},
+              "read_blob": {"properties": {"status": {"const": "passed"}}},
+              "invalid_credential": {"properties": {"status": {"const": "passed"}}},
+              "nonexistent_repository": {"properties": {"status": {"const": "passed"}}}
+            }
+          }
+        }
+      }
+    }
+  ]
+}

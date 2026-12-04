@@ -1058,6 +1058,292 @@ In scope: new routes `/documents`, `/documents/:documentId` and `/consumption` o
 12. THE Home_Web SHALL be operable by keyboard alone (drag and drop has the keyboard alternative of criterion 3), SHALL show a visible focus indicator, SHALL pass an automated accessibility check with zero serious or critical violations on each route and each state (loading, empty, error, success), and SHALL be usable at a viewport width of 360 pixels without horizontal scrolling of the page body.
 13. THE ZOGO_Platform SHALL provide Vitest tests for each state and Role rule above, and a Playwright end-to-end test with Local_Test_Auth and the fake provider that uploads a synthetic bill fixture, reviews and edits 1 field, confirms, sees the reading on `/consumption`, uploads the same file and sees the duplicate message, and uploads a synthetic image with an unregistered hash and sees `extraction_failed` and completes a manual entry, and a test that hostile text in a Meter label (`<img src=x onerror=alert(1)>`) is rendered escaped.
 
+## Public dataset replay (Requirements 32 to 42)
+
+Requirements 32 to 42 add one feature to ZOGO Home: the simulator can replay licensed, public, real-world sensor datasets (household energy, indoor environment, smoke and fire recordings) instead of only the eight hand-coded Scenarios. A dataset is fetched on demand into a git-ignored cache, verified by checksum, mapped to Home Readings by an importer, and replayed through the existing deterministic simulator and Virtual_Clock. Hazards that no dataset contains are added as labelled synthetic overlays on the real background.
+
+Decisions encoded by Requirements 32 to 42:
+
+- The feature is an amendment to the first scope. It changes no behaviour of Requirements 1 to 31 except where the table "Extensions to earlier criteria" below names a criterion.
+- A dataset replay is still a simulation. Every Reading carries `simulated` equal to `true`, and no replayed Reading is described as coming from a real household connected to ZOGO. Datasets were recorded in other places and are background data (Requirement 36).
+- The eight hand-coded Scenarios stay as Test_Scenarios because they are the only inputs that respond to a simulated valve closure and the only inputs with golden files. Public datasets become the default user-facing source (decision D25). The owner may still choose to retire them (question Q12).
+- No dataset is downloaded at application startup, in default CI or by any task of this spec without the owner's confirmation of its licence (Requirements 32 and 33). No dataset payload is committed unless its licence allows redistribution and its size is within the excerpt cap.
+- A public dataset can never verify a containment. Only readings that respond to the simulated valve (simulator or synthetic overlay) count toward the containment Verifiers (Requirement 36 criterion 8).
+- Licences recorded in this spec are marked "to verify" until the owner records a `verified_on` date in the manifest. No licence in this document was checked against the source page in this amendment.
+
+### Glossary additions
+
+- **Public_Dataset**: A third-party sensor dataset published under a licence that allows reuse, described by one Dataset_Manifest.
+- **Dataset_Manifest**: The JSON file `domains/home/datasets/manifests/{dataset_id}.json` that holds the identity, source, licence, attribution, checksum, size, sampling, signals, privacy review and mapping reference of one Public_Dataset.
+- **Dataset_Registry**: The in-memory set of valid Dataset_Manifests loaded at startup. It reads no network and no cache.
+- **Dataset_Cache**: The directory named by `ZOGO_HOME_DATASET_CACHE_DIR` (default `.cache/zogo/datasets`), git-ignored, that holds downloaded raw files and Normalised_Streams.
+- **Dataset_Mapping**: The JSON file `domains/home/datasets/mappings/{dataset_id}.json` that maps source columns to Sensors and Sensor_Types with units, transforms, time rules and Replay_Profiles.
+- **Replay_Profile**: A named, fixed window of one Public_Dataset (source start and end, cadence, selected signals) that the importer converts and the simulator replays.
+- **Normalised_Stream**: The importer output for one Replay_Profile: RFC 8785 canonical JSON lines of Reading candidates with provenance, plus a `_meta.json` with counts and the SHA-256 of the stream.
+- **Dataset_Scenario**: A Scenario of kind `dataset_replay` that names one Replay_Profile, an optional Synthetic_Overlay and the Normalised_Stream SHA-256 instead of hand-coded steps.
+- **Synthetic_Overlay**: A committed JSON file `domains/home/datasets/overlays/{overlay_id}.json` that adds synthetic hazard readings, or synthetic contributions to dataset channels, to a replay. Every reading it touches is labelled synthetic.
+- **Data_Origin**: One of `simulator` (a hand-coded Scenario), `public_dataset` (a replayed dataset value) and `synthetic_overlay` (a Reading that contains any overlay contribution).
+- **Transform_Fidelity**: One of `direct` (same quantity and unit, range check only), `converted` (same quantity, unit conversion or aggregation) and `proxy` (a different quantity mapped by a disclosed demonstration scaling).
+- **Attribution_Record**: The dataset title, authors or publisher, version, source URL, licence name and licence URL, the required attribution text and the statement of changes made by ZOGO, shown in the UI, the report and the docs.
+- **Public_Dataset_Notice**: The fixed text `PUBLIC DATASET: background readings replay a recorded public dataset from another place. They are not from a household connected to ZOGO. Readings marked SYNTHETIC OVERLAY were added by ZOGO and are not measurements.`
+
+### Extensions to earlier criteria
+
+Each row states an extension. Earlier criteria apply unchanged to everything the row does not mention.
+
+| Earlier criterion                                  | Extension                                                                                                                                                                                                                                                                                    | Amended by |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| R2 criterion 10 (synthetic identities only)        | Fixtures contain no personal identifier. They are synthetic, or they are licensed Public_Dataset excerpts listed in a Dataset_Manifest with a passed privacy review. H9 gains a second branch for those excerpts.                                                                            | 38.5       |
+| R3 Sensor_Catalog and Glossary `Sensor_Type`       | One Sensor_Type is added: `electric_power` (unit `kw`, allowed 0.0 to 50.0, default Max_Age 300, setting `ZOGO_HOME_MAX_AGE_ELECTRIC_POWER_SECONDS`). It is a context signal: no rule of `home-rules-v1` reads it. The catalog version becomes `sensor-catalog-v2`. Owner confirmation: Q13. | 40.7       |
+| R4 criterion 1 (no file read in the Simulator)     | The pure stream generator still reads nothing. A Dataset_Scenario is generated from a Normalised_Stream that a loader outside the generator reads from the Dataset_Cache and passes in as an argument.                                                                                       | 35.4       |
+| R4 criterion 8 and 10 (closed Scenario table)      | `POST /api/v1/home/households/{household_id}/simulations` accepts either `scenario_id` (the eight Scenarios) or a `dataset` object (Requirement 40), never both.                                                                                                                             | 40.3, 40.4 |
+| R4 criterion 13 (no background ticker)             | Replay speed is the number of virtual seconds per `advance` request chosen by the client. No server-side ticker is added.                                                                                                                                                                    | 35.5       |
+| R5 criterion 1 and 2, Glossary `Reading_Source`    | `Reading_Source` gains `public_dataset`. The CHECK becomes: `source` in (`simulator`, `public_dataset`) if and only if `simulated` is `true`, and `device_adapter` if and only if `simulated` is `false`.                                                                                    | 36.1       |
+| R5 criterion 8                                     | `home.simulated_flag_consistent` also accepts `public_dataset` sources with `simulated` true. A new Verification_Rule `home.dataset_provenance_complete` is required for Missions of a Household that replays a dataset.                                                                     | 36.9       |
+| R5 criterion 9 (Simulation_Banner first in `main`) | The Public_Dataset_Notice follows the Simulation_Banner WHILE the running Simulation is a Dataset_Scenario. The Simulation_Banner text does not change.                                                                                                                                      | 41.2       |
+| R6 criterion 6 and 7                               | A per-entry code `source_not_permitted` is added. The ingestion endpoint rejects `source` equal to `public_dataset`, which only the replay service may submit.                                                                                                                               | 36.2       |
+| R9 Limitation table                                | Three codes are added: `public_dataset_background`, `synthetic_overlay_present` and `proxy_mapping_used` (Requirement 36 criterion 7).                                                                                                                                                       | 36.7       |
+| R20 criterion 2 (metric labels)                    | `zogo_home_readings_total` gains the bounded label `data_origin`. The dataset id is never a metric label.                                                                                                                                                                                    | 42.2       |
+| R21 criterion 4 and 5                              | The CHECK lists include `public_dataset` and `electric_power`. `zogo_app_home` holds no new `DELETE` grant. The purge command also deletes the provenance rows of the Readings it deletes (cascade).                                                                                         | 36.1, 42.2 |
+| R21 criterion 8 (no network outside `localhost`)   | Tests marked `network` are excluded by default and run only with `ZOGO_HOME_DATASET_NETWORK_TESTS` equal to `true` (Requirement 42 criterion 6). Every other test keeps the criterion.                                                                                                       | 42.6       |
+
+### Recommended datasets (subject to owner confirmation)
+
+The ids below are fixed so that mappings, tests and the UI can refer to them. The licence of every row is "to verify" until the owner records `verified_on` (Requirement 32 criterion 5). The research table with sources, sizes and mapping is in `design.md`.
+
+| `dataset_id`          | Dataset                                                     | Signals mapped to the Sensor_Catalog                             | Hazards it can show                                                 |
+| --------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `uci-household-power` | UCI Individual household electric power consumption         | `electric_power` (total, kitchen sub-meter, water heater and AC) | None. Real appliance and cooking activity as background and context |
+| `uci-occupancy-room`  | UCI Occupancy Detection (room temperature, light, CO2)      | `temperature`                                                    | None. Real indoor temperature background                            |
+| `smoke-iot-lab`       | Smoke Detection Dataset (IoT sensor recordings, fire label) | `temperature`, `smoke_obscuration` (proxy from PM2.5)            | Smoke and fire events recorded in a lab, with a ground-truth label  |
+
+No verified dataset of household water flow or gas concentration with real leaks is in the set. Water and gas hazards use Synthetic_Overlays (Requirement 37). Optional candidates (REFIT, BattLeDIM) are recorded in the design and are not requirements.
+
+### Requirement 32: Dataset registry and licence gate
+
+**User Story:** As a maintainer, I want every public dataset described by a manifest with its licence, attribution and checksum, so that no dataset is used without a recorded right to use it.
+
+Acceptance: Z-008, Z-015.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL describe each Public_Dataset by exactly one Dataset_Manifest at `domains/home/datasets/manifests/{dataset_id}.json`, parsed by a Pydantic model with `extra="forbid"`, where `dataset_id` matches `^[a-z0-9][a-z0-9-]{2,40}$`.
+2. THE Dataset_Manifest SHALL contain: `manifest_schema_version` (1), `dataset_id`, `title`, `version` (the upstream version, date or DOI version), `publisher_or_authors`, `landing_url`, `files` (each with `name`, `url`, `size_bytes`, `media_type`, `archive` (`none`, `zip` or `gz`) and `sha256`), `checksum_state` (`unpinned` or `pinned`), `licence` (`spdx_id`, `name`, `url`, `verification_state` (`to_verify` or `verified`), `verified_on` (date or null)), `attribution_text`, `citation`, `redistribution` (`allowed`, `not_allowed` or `unknown`, plus `basis`), `access` (`http` or `manual`), `sampling` (`interval_seconds`, `regular` boolean), `time` (`zone_policy` of `utc`, `iana:<name>` or `floating`, and `covers` as a date range), `signals` (source column, quantity and unit), `personal_data` (`risk` of `none_expected`, `low` or `review_required`, and `review` with `reviewer`, `reviewed_on` and `outcome`), `mapping_ref`, `hazards_supported`, `hazards_not_supported` and `enabled`.
+3. WHEN the API or the Worker starts, THE Home_Module SHALL load every manifest into the Dataset_Registry using no network access and no read of the Dataset_Cache, and IF a manifest is invalid, has an unknown field, duplicates a `dataset_id`, or its `mapping_ref` does not resolve, THEN THE process SHALL exit with a non-zero exit code before binding a port or claiming a Dispatch_Record and SHALL log the file path and field name and no field value.
+4. THE Dataset_Registry SHALL treat a dataset as usable only WHEN `enabled` is `true`, `licence.verification_state` is `verified`, `licence.spdx_id` is in the allowlist `CC0-1.0`, `CC-BY-4.0` and `ODC-By-1.0`, and `personal_data.review.outcome` is `passed`, and SHALL treat every other dataset as `disabled` with the reason code `licence_not_verified`, `licence_not_allowed`, `privacy_review_missing` or `not_enabled`.
+5. THE Home_Module SHALL treat licences with a non-commercial (`NC`), no-derivatives (`ND`) or share-alike (`SA`, ODbL) term as not allowed until the owner records a decision in `docs/DATASETS.md`, because normalisation and overlays create derivative data.
+6. THE Dataset_Registry SHALL treat `redistribution` equal to `unknown` as `not_allowed`, and SHALL permit a committed excerpt of a dataset only WHEN `redistribution` is `allowed` (Requirement 39 criterion 5).
+7. IF `checksum_state` is `pinned`, THEN every `files[].sha256` SHALL be 64 lowercase hexadecimal characters, and IF it is `unpinned`, THEN every `sha256` SHALL be `null` and the fetch command SHALL refuse the dataset unless run with `--pin` (Requirement 33 criterion 5).
+8. THE Home_Module SHALL use the manifest `version` and the `mapping_version` of the Dataset_Mapping in every Normalised_Stream, so that a changed upstream version or mapping produces a different stream SHA-256 and never silently replaces an earlier one.
+9. THE Dataset_Registry SHALL contain no dataset payload and no secret, and a manifest SHALL contain no credential, token or signed URL.
+10. THE ZOGO_Platform SHALL provide unit tests for the manifest schema with one failing fixture for each rule of criteria 1 to 7, and a test that the shipped manifests of the three recommended `dataset_id` values are valid while `enabled` is `false` and `licence.verification_state` is `to_verify` until the owner confirms them.
+
+### Requirement 33: Fetch command and cache
+
+**User Story:** As a developer, I want a single explicit command that downloads a dataset into a git-ignored cache with checksum verification, so that real data is never fetched implicitly and never committed by accident.
+
+Acceptance: Z-015.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL provide the command `uv run python -m zogo.scripts.home_dataset` with the subcommands `list`, `fetch <dataset_id>`, `verify <dataset_id>`, `import <dataset_id> <profile_id>` (Requirement 34) and `clean <dataset_id>`, and each subcommand SHALL print identifiers, counts and codes only.
+2. THE Home_Module SHALL NOT download, open a network connection for, or import a dataset at application startup, at `register_home`, at Simulation creation, in a Worker task, in the default test run or in the default CI workflow, and a static check (H16) SHALL fail WHEN a module other than `domains/home/zogo_home/datasets/fetch.py` imports an HTTP or socket client, or WHEN a workflow file or a package script invokes `home_dataset fetch` without the opt-in of criterion 3.
+3. THE `fetch` subcommand SHALL run only WHEN `ZOGO_HOME_DATASET_FETCH_ALLOWED` equals `true` and the flag `--accept-licence <dataset_id>@<version>` is present, and IF the environment variable `CI` is `true` and the flag `--allow-ci` is absent, THEN it SHALL exit with code 2 and make 0 connections.
+4. THE `fetch` subcommand SHALL accept only `https` URLs whose host appears in the manifest `files[].url` of that dataset, SHALL follow at most 3 redirects to a host in the same manifest list, SHALL send no credential, cookie or token, SHALL enforce `ZOGO_HOME_DATASET_FETCH_TIMEOUT_SECONDS` and the smaller of the manifest `size_bytes` plus 1 percent and `ZOGO_HOME_DATASET_MAX_DOWNLOAD_MB`, and SHALL not retry on its own.
+5. WHEN a download finishes, THE `fetch` subcommand SHALL compute the SHA-256 of the file and compare it with the manifest, and IF they differ, THEN it SHALL delete the temporary file, leave the Dataset_Cache unchanged, print `checksum_mismatch` and exit with code 3. IF `checksum_state` is `unpinned`, THEN `fetch` SHALL refuse with `checksum_unpinned` unless `--pin` is given, and with `--pin` it SHALL print the computed digest, store the file only under a `.unpinned` suffix and never modify a manifest.
+6. THE `fetch` subcommand SHALL write to a temporary name in the Dataset_Cache and rename it atomically after verification, and SHALL leave no partial file under the final name after a failure or an interruption.
+7. THE `fetch` subcommand SHALL extract an archive only into `{cache}/{dataset_id}/{version}/raw/`, only entries whose names appear in the manifest `files`, with no absolute path, no `..` segment, no link entry, a total uncompressed size of at most the manifest limit and an expansion ratio of at most 20, and IF any rule is violated, THEN it SHALL extract nothing and print `archive_rejected`.
+8. WHERE the manifest `access` is `manual` (a source that needs a login), THE `fetch` subcommand SHALL download nothing, SHALL print the landing URL and the expected file names, and WHEN the user passes `--from-file <path>`, SHALL copy the file into the cache only after the same checksum verification of criteria 5 and 6.
+9. THE Dataset_Cache default `.cache/zogo/datasets` SHALL be listed in `.gitignore`, and a check (H15) SHALL fail WHEN a path under the cache directory, or a file larger than the excerpt cap of Requirement 39 criterion 5, is tracked by git.
+10. THE `verify` subcommand SHALL recompute the SHA-256 of every raw file and Normalised_Stream of a dataset and report `ok` or the file name and `checksum_mismatch`, and THE `clean` subcommand SHALL delete only files under `{cache}/{dataset_id}/`.
+11. THE Home_Module SHALL resolve every cache path from a `dataset_id` that is present in the Dataset_Registry and from a validated `profile_id`, and SHALL NOT build a cache path from any other input, so that a client-supplied value cannot select a file.
+12. THE ZOGO_Platform SHALL test the fetcher against a local HTTP server on `localhost` for: success, checksum mismatch, a redirect to a foreign host, an oversize body, a timeout, a zip-slip entry, a zip bomb, an unpinned manifest, the CI guard, and an interrupted download, and each test SHALL assert the final cache state.
+
+### Requirement 34: Importer and mapping
+
+**User Story:** As an integrator, I want a deterministic importer that turns dataset columns into valid Home Readings with documented unit, time-zone, gap and outlier rules, so that replayed data obeys the same schema and limits as every other Reading.
+
+Acceptance: Z-008, Z-011.
+
+#### Acceptance Criteria
+
+1. THE importer SHALL read only files of the Dataset_Cache that have passed the checksum of Requirement 33, SHALL use no network access, and SHALL stream the input so that peak memory stays at or below `ZOGO_HOME_IMPORT_MAX_MEMORY_MB` (default 256) for every recommended dataset.
+2. THE Dataset_Mapping SHALL be a JSON file parsed with `extra="forbid"` that lists, per Replay_Profile, the source window, the target cadence in seconds, and for each used column the target `sensor_ref`, `sensor_type`, `zone_ref`, `unit`, `transform`, `aggregation`, `fidelity`, and for `proxy` rows a `proxy_note`. THE importer SHALL read only columns listed in the mapping, and SHALL drop every other column, including identifiers, free-text columns and occupancy or other behavioural labels, before any further processing.
+3. THE importer SHALL apply unit conversion with exact decimal arithmetic through a table of named transforms (`identity`, `scale(factor)`, `offset_scale(offset, factor)` and `piecewise_linear(points)`), SHALL round to 4 fractional digits with round-half-even, and SHALL record `fidelity` as `direct` for `identity`, `converted` for `scale` and `offset_scale` of the same quantity, and `proxy` for any transform between different quantities.
+4. THE importer SHALL convert every source timestamp to UTC according to the manifest `time.zone_policy`: `utc` unchanged, `iana:<name>` with the rules of that zone (a local time that does not exist is dropped with reason `dst_gap`, and an ambiguous local time takes the first occurrence and is counted as `dst_ambiguous`), and `floating` (no zone information) as UTC offsets from the window start only, with no claim about the local time of day.
+5. THE importer SHALL emit no Reading for a missing, empty or sentinel source value (for example `?` or `NaN`), SHALL NOT fill, interpolate or carry forward a missing value, and SHALL count it as `gap`, so that the sensor freshness of Requirement 7 reflects the real gap.
+6. THE importer SHALL drop a value outside the Sensor_Catalog range of its Sensor_Type with reason `out_of_range`, SHALL never clamp, and WHERE the mapping declares `outlier_policy` of `flag_degraded` with a window and a MAD multiplier, SHALL emit values beyond the bound with `quality` equal to `degraded`, and otherwise `outlier_policy` SHALL be `none`.
+7. THE importer SHALL down-sample each signal to the profile cadence by the declared `aggregation` (`mean`, `max`, `last` or `rate_from_sum`), with bucket boundaries aligned to the window start, SHALL set `observed_at` to the bucket end, and SHALL emit at most one Reading per sensor per bucket.
+8. THE importer SHALL produce for each Replay_Profile one Normalised_Stream as RFC 8785 canonical JSON lines, ordered by (`observed_at`, `sensor_ref`), where each line holds the Reading candidate fields of Requirement 3 (without `event_id`) and the provenance of Requirement 36 criterion 3, plus `_meta.json` with `stream_sha256`, `rows_read`, `readings_emitted`, and the counts of `gap`, `out_of_range`, `dst_gap`, `dst_ambiguous` and `degraded`, and the sum of emitted and dropped rows SHALL equal the rows read within the window.
+9. THE importer SHALL validate every emitted candidate with the same `validate_reading` function as Requirement 3 and SHALL fail the import with `import_invalid_reading` and delete the partial output IF a candidate fails.
+10. THE importer SHALL be deterministic: for the same raw bytes, Dataset_Mapping and Replay_Profile it SHALL produce a byte-identical Normalised_Stream on the Windows and the Linux runner, and SHALL read no wall clock, environment variable or random source other than through the injected Clock.
+11. THE importer SHALL cap a profile at `ZOGO_HOME_REPLAY_MAX_READINGS` Readings (default 100000) and SHALL fail with `profile_too_large` IF the window would exceed it, and SHALL finish a one-week profile of any recommended dataset within 120 seconds on the reference runner when the raw file is cached.
+12. THE ZOGO_Platform SHALL provide tests for each transform, both DST cases, a floating-time source, a missing-value sentinel, an out-of-range value, a MAD outlier, each aggregation, bucket alignment, the row-count conservation rule and byte-identical reruns, using generated fixtures that have the schema of each recommended dataset and no real data.
+
+### Requirement 35: Deterministic replay through the simulator and Virtual_Clock
+
+**User Story:** As a test engineer, I want a dataset replay to be as reproducible and rate-limit-safe as a hand-coded Scenario, so that real data does not weaken any simulator guarantee.
+
+Acceptance: Z-011, Z-004.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL represent a dataset replay as a Dataset_Scenario with `kind` equal to `dataset_replay`, `dataset_id`, `dataset_version`, `mapping_version`, `profile_id`, `stream_sha256`, an optional `overlay_id` and an optional `overlay_version`, parsed with `extra="forbid"` and printed in canonical form (the round-trip property of Requirement 4 criterion 9 applies).
+2. WHEN a Simulation of a Dataset_Scenario is created, THE SimulationService SHALL load the Normalised_Stream through a loader outside `generate_stream`, SHALL verify its SHA-256 against `_meta.json` and the manifest and mapping versions, and IF the stream is absent or does not match, THEN it SHALL respond with HTTP 409 and `error.code` equal to `dataset_not_available` and SHALL download and import nothing.
+3. THE Simulator SHALL re-anchor the stream so that the first source bucket occurs at the Simulation start instant, SHALL keep every later offset unchanged, and WHERE the mapping declares `anchor` equal to `preserve_time_of_day` and the manifest `zone_policy` is not `floating`, SHALL start at the first Household-local instant on or after the start whose time of day equals that of the source window start.
+4. THE pure generator SHALL take the loaded stream rows, the overlay, the `seed`, the Failure_Mode, `simulation_id`, `from_t` and `to_t` as arguments and SHALL read no file, wall clock, environment variable or network resource, and SHALL derive each `event_id` as the UUID version 5 of `{simulation_id}:{sensor_ref}:{stream_row_index}` in `ZOGO_HOME_NAMESPACE`.
+5. THE Home_Web and the API SHALL express replay speed as a preset (`1x`, `10x`, `60x`, `600x`) that equals the `seconds` of one `advance` request divided by the client polling interval of 1 second, so the presets request 1, 10, 60 and 600 virtual seconds, SHALL add no server-side ticker, and the output of a replay up to a virtual instant SHALL be independent of the sizes of the advances that reached it (speed invariance).
+6. WHEN an `advance` request covers an interval, THE replay emitter SHALL split it into slices of at most 60 virtual seconds, SHALL move the Virtual_Clock to the end of each slice before submitting that slice, and SHALL submit at most `ZOGO_HOME_MAX_BATCH_READINGS` Readings per batch and at most `ZOGO_HOME_RATE_SENSOR_PER_MINUTE` Readings of one Sensor and `ZOGO_HOME_RATE_HOUSEHOLD_PER_MINUTE` Readings of one Household per slice, so that the rate limiter of Requirement 6 criterion 16 never answers `rate_limited` to a replay, and the importer SHALL choose a profile cadence of at least `ZOGO_HOME_REPLAY_CADENCE_SECONDS` (default 10) to guarantee it.
+7. THE replay emitter SHALL submit Readings through the same ingestion service function as the endpoint with `origin` equal to `dataset_replay`, and a Reading rejected by the endpoint for a reason SHALL be rejected with the same code in a replay (Requirement 6 criterion 21 extended).
+8. WHEN the Virtual_Clock passes the end of the Replay_Profile, THE replay emitter SHALL emit nothing further, `advance` SHALL respond with HTTP 200 and `replay_exhausted` equal to `true`, the Simulation `status` SHALL stay `running` until stopped, and the sensors SHALL age to `stale` and `offline` by the rules of Requirement 7.
+9. THE Failure_Mode SHALL keep its meaning for the Simulator_Action_Provider only, and no Failure_Mode SHALL alter, drop or reorder a dataset Reading.
+10. THE ZOGO_Platform SHALL provide a golden-file test for each recommended dataset using a generated fixture with the schema of the dataset, byte-identical on Windows and Linux, and a test that replaying the same Dataset_Scenario with advances of 1, 10, 60 and 600 seconds yields the same set of stored Readings, Rule_States and Incidents.
+
+### Requirement 36: Provenance, honest labelling and verification integrity
+
+**User Story:** As a household user and as a reviewer, I want every replayed reading to say that it is public dataset data, where it came from and how it was transformed, and I want a recorded dataset never to count as proof that a simulated action worked, so that I am not misled about real protection.
+
+Acceptance: Z-011, Z-009, Z-008.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL store every replayed Reading with `source` equal to `public_dataset` and `simulated` equal to `true`, and the database CHECK of Requirement 5 criterion 2 SHALL be extended as the table of extensions states.
+2. IF a request to `POST /api/v1/home/readings` carries `source` equal to `public_dataset`, THEN THE API SHALL reject the entry with `error_code` equal to `source_not_permitted` and store nothing, and IF it carries `data_origin`, `dataset_id` or provenance fields, THEN it SHALL reject the body with `reading_schema_invalid`.
+3. THE Home_Module SHALL store for every Reading with `source` equal to `public_dataset` or a synthetic overlay contribution one row in `home_reading_provenance` with `tenant_id`, `app_id`, `event_id`, `data_origin` (`public_dataset` or `synthetic_overlay`), `dataset_id`, `dataset_version`, `mapping_version`, `profile_id`, `stream_row_index`, `source_row_ref` (the source file name and 1-based row or line number), `source_timestamp` (UTC, or null for a `floating` source), `transform_fidelity`, `overlay_id` (nullable), `overlay_version` (nullable), `background_value` (the dataset value before the overlay, nullable) and `simulated` equal to `true`, with a foreign key to the Reading, forced RLS and the tenant and app columns.
+4. THE Home_Module SHALL include `data_origin` and a `dataset` object (`dataset_id`, `version`, `title`, `fidelity`) in every API response object of a Reading, Sensor, Incident_Signal, Evidence_Item and report line that derives from a replay, and a test SHALL fail WHEN such a response lacks them.
+5. THE Home_Module SHALL include `data_origin`, `dataset_id`, `dataset_version`, `source_row_ref` and `simulated` equal to `true` in the `provenance` of every Evidence_Item created from a replayed Reading, SHALL label such an Evidence_Item `observed` only for the observation that the dataset recorded that value and never for an observation in the Household, and SHALL describe it in the evidence summary as a `replayed public dataset value`.
+6. THE Home_Module SHALL copy `data_origin`, `dataset_id`, `dataset_version` and `transform_fidelity` into each Incident_Signal at creation, so that they survive the retention purge of the Reading.
+7. THE Home_Module SHALL add the Limitation `public_dataset_background` ("Background readings replay a public dataset that was recorded elsewhere. They do not describe this household.") to every Incident and report whose signals or evidence include a `public_dataset` Reading, `synthetic_overlay_present` ("Some readings in this incident were added by ZOGO as a synthetic hazard overlay. They are not measurements.") WHEN a signal has `data_origin` `synthetic_overlay`, and `proxy_mapping_used` ("At least one reading is a proxy derived from a different quantity. It is not a calibrated measurement of the sensor type shown.") WHEN a signal has `transform_fidelity` `proxy`, each derived by code from persisted records, and each text SHALL pass the Banned_Phrases_List.
+8. THE containment Verifiers (`home.valve_closed_confirmed`, `home.flow_stopped`, `home.readback_fresh`) and the Readback of Requirement 14 SHALL count only Readings whose `data_origin` is `simulator` or `synthetic_overlay` that respond to the Simulator_Action_Provider state, SHALL ignore every `public_dataset` Reading, and a test SHALL assert that adding, removing or altering `public_dataset` Readings of any Sensor leaves every containment verdict unchanged.
+9. THE Home_Module SHALL register the Verification_Rule `home.dataset_provenance_complete` for every Home Mission_Type, and its Verifier SHALL pass only WHEN every `public_dataset` and `synthetic_overlay` Reading cited by the Mission has a provenance row with all non-null fields of criterion 3 and a dataset whose manifest is `enabled`.
+10. THE Home_Module SHALL describe a replay in every Home-written string only with wording that says the data is a recorded public dataset from another place or a synthetic overlay, SHALL NOT call replayed data `your home`, `your household`, `live` or `real-time`, and SHALL extend `banned_phrases.json` with patterns for those descriptions of dataset data, with at least 5 violating and 5 acceptable phrases in the test set of Requirement 5 criterion 16.
+11. THE Home_Module SHALL write the Audit_Events `home_dataset_replay_started` and `home_dataset_replay_stopped` with `dataset_id`, `dataset_version`, `profile_id`, `overlay_id`, `simulation_id`, `simulated`, `actor_issuer`, `actor_subject` and `correlation_id`, and no Reading value.
+12. THE ZOGO_Platform SHALL provide the Z-011 end-to-end test of Requirement 5 criterion 17 for a Dataset_Scenario with an overlay: no response, row, event, report or page contains a replayed or overlay record without `simulated` equal to `true`, `data_origin` and the Public_Dataset_Notice.
+
+### Requirement 37: Hazard overlays
+
+**User Story:** As a test engineer, I want hazards that no public dataset contains to be added as clearly labelled synthetic overlays on real background data, so that the incident, approval and verification flows can be exercised without pretending that the hazard was measured.
+
+Acceptance: Z-011, Z-009.
+
+The table states what the recommended datasets and overlays can and cannot show.
+
+| Hazard                    | Real dataset signal                                   | Overlay needed                                                                       | Statement                                                                                                  |
+| ------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Electrical anomaly (info) | `electric_power` of `uci-household-power`             | none                                                                                 | Context only. No rule reads it. No leak or fire is represented.                                            |
+| Fire and smoke            | `smoke-iot-lab` temperature and proxy smoke, labelled | optional, to add a controlled step                                                   | Real lab recordings of smoke and fire exist with a label. The proxy is not a calibrated obscuration value. |
+| Cooking smoke (benign)    | `smoke-iot-lab` normal sessions plus kitchen power    | optional                                                                             | Benign background for ambiguity tests.                                                                     |
+| Water leak                | none                                                  | `overlay_water_leak_basement`: synthetic `water_leak`, `flow_rate`, `valve_position` | Water hazard readings are synthetic. No dataset here contains a real household leak.                       |
+| Gas leak                  | none                                                  | `overlay_gas_leak_kitchen`: synthetic `gas_lel`, `gas_flow`, `valve_position`        | Gas hazard readings are synthetic. No dataset here contains a real gas leak.                               |
+| Containment response      | none                                                  | always synthetic: valve and flow channels respond to the Simulator_Action_Provider   | A recorded dataset cannot respond to an action.                                                            |
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL define each Synthetic_Overlay as a JSON file `domains/home/datasets/overlays/{overlay_id}.json` parsed with `extra="forbid"` and `overlay_version`, holding Scenario_Step style entries (`t_offset_seconds`, `sensor_ref`, `sensor_type`, `value_fn`, `noise_bound`, `annotation`) and, for each entry, `mode` equal to `own_sensor` (a sensor that exists only in the overlay) or `add_to_channel` (an addend to a dataset channel), plus the fixed `label` `SYNTHETIC OVERLAY`.
+2. THE Home_Module SHALL give each Reading that contains any overlay contribution `data_origin` equal to `synthetic_overlay` and `source` equal to `simulator`, SHALL store the unmodified dataset value in `background_value` for `add_to_channel`, and SHALL NEVER label a value that includes an overlay contribution `public_dataset`.
+3. THE Home_Module SHALL produce the `valve_position`, `flow_rate` and `gas_flow` channels of a replay household only from overlay and simulator logic that reads `home_sim_device_state`, so that a simulated closure changes later Readings and the Failure_Mode `valve_stuck_open` keeps them unchanged, exactly as for a hand-coded Scenario.
+4. THE Home_Module SHALL apply a Synthetic_Overlay only WHEN the Simulation request names its `overlay_id`, SHALL reject an overlay whose `sensor_type` set is not a subset of the profile's Sensors plus its own sensors with `overlay_incompatible`, and SHALL never apply an overlay implicitly.
+5. THE Home_Module SHALL ship at least the overlays `overlay_water_leak_basement` and `overlay_gas_leak_kitchen` (own sensors only, over any recommended electric or temperature background) and `overlay_fire_step` (add_to_channel on the smoke and temperature channels of `smoke-iot-lab`), each with expected Incident sets that the tests assert.
+6. THE Home_Web SHALL mark every row, signal, evidence item and chart point with `data_origin` `synthetic_overlay` with the visible text `SYNTHETIC OVERLAY` in addition to `SIMULATED` and `PUBLIC DATASET` where the Household also replays a dataset.
+7. THE ZOGO_Platform SHALL provide tests that an overlay never changes a `public_dataset`-origin Reading, that the incident of each shipped overlay equals the expected set, that the closure of the valve in an overlay household makes `flow_rate` Readings fall and verification pass, and that Failure_Mode `valve_stuck_open` makes verification fail.
+
+### Requirement 38: Privacy review of datasets
+
+**User Story:** As a privacy reviewer, I want public datasets admitted only after an anonymisation review, with only the needed columns kept and no personal data surfaced, so that real recordings do not create a personal-data exposure.
+
+Acceptance: Z-015.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL admit a dataset only WHEN its manifest `personal_data.review.outcome` is `passed` with a reviewer, a date and a written basis, and the review SHALL record that the source states the data is anonymised or pseudonymised, that no names, addresses, coordinates, contact data, account numbers, images or audio are in the retained columns, and the quasi-identifier assessment (single household, small number of households, dates, region).
+2. THE importer SHALL keep only mapped columns (Requirement 34 criterion 2), SHALL replace every source household, house or device identifier with the generated `sensor_ref` and a fixed template label from the Dataset_Mapping, and SHALL NOT copy any source label, file comment or free-text value into a Sensor label, Zone label, Evidence summary, log, span or metric.
+3. THE Home_Module SHALL NOT surface source dates, house numbers or locations beyond the Attribution_Record, SHALL show replayed time only relative to the Simulation, and SHALL keep `source_timestamp` only in the provenance row and the report appendix of the owner, admin and member Roles.
+4. THE Home_Module SHALL run `detect_personal_data` and `find_forbidden_field` of Requirement 2 over every label and annotation produced by a mapping or overlay at load time, and IF a finding exists, THEN it SHALL treat the dataset or overlay as `disabled` with `privacy_review_missing`.
+5. THE ZOGO_Platform SHALL amend the check H9 of the design as follows: the synthetic-only scan of `tests/fixtures/home/` and `domains/home/scenarios/` is unchanged for those directories, and a second branch scans `tests/fixtures/home/datasets/**` where each file is listed in a Dataset_Manifest with `redistribution` `allowed`, `review.outcome` `passed`, a recorded SHA-256 and a size of at most 262144 bytes. For those files the bare digit-run telephone pattern of Requirement 2 criterion 3 is replaced by a separator-form telephone pattern (an optional `+`, then digit groups joined by spaces, hyphens, dots or parentheses with 7 or more digits in total), while the email pattern stays, because epoch timestamps and counters are numbers and not telephone numbers.
+6. THE ZOGO_Platform SHALL provide a canary test that places the marker `ZOGOHOMEDATACANARY` in an unmapped source column, an unmapped file comment and a source house identifier of a generated fixture, runs import and replay with an overlay, and asserts 0 occurrences in the Normalised_Stream, Readings, Evidence_Items, Incidents, reports, API responses, logs, spans, Audit_Events and metric labels.
+7. THE Home_Module SHALL NOT use a dataset signal that describes occupancy, presence or other behaviour of people (for example the `Occupancy` label of `uci-occupancy-room`), and the mapping check SHALL fail WHEN such a column is mapped.
+
+### Requirement 39: Attribution, licence compliance and committed data
+
+**User Story:** As a maintainer, I want each licence's attribution duties met in the UI and the docs and checked automatically, so that ZOGO never uses data in breach of its licence.
+
+Acceptance: Z-015, Z-008.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL derive the Attribution_Record of each dataset only from its manifest (`title`, `publisher_or_authors`, `version`, `landing_url`, `licence.name`, `licence.url`, `attribution_text`, `citation`) plus a fixed statement of the changes ZOGO made (`resampled to {cadence} seconds`, `units converted`, `columns removed`, `time re-anchored`, and `synthetic overlay added` WHEN an overlay is used), and SHALL NOT take attribution text from a mapping or from the source data.
+2. THE Home_Web, the Home report and `docs/DATASETS.md` SHALL show the Attribution_Record of every dataset that a Simulation, a page or a report uses (Requirement 41 criterion 4), and SHALL NOT imply endorsement by the dataset authors.
+3. THE ZOGO_Platform SHALL add to `scripts/validate_workspace.py` the checks H14 (every manifest is schema-valid, uses an allowlisted licence when `enabled`, and its `attribution_text`, `licence.url` and `title` appear in `docs/DATASETS.md`), H15 (cache path git-ignored, no tracked file under it, committed data only where allowed), H16 (no network client outside `fetch.py`, no fetch in startup, tests or default CI) and H17 (every committed file under `tests/fixtures/home/datasets/` is listed in exactly one manifest with its SHA-256, and its manifest has `redistribution` `allowed`), each printing the offending path and exiting non-zero.
+4. THE Home_Module SHALL refuse to enable a dataset whose manifest `licence.verification_state` is `to_verify`, and the check H14 SHALL fail WHEN a manifest has `enabled` equal to `true` and a `to_verify` licence.
+5. THE Home_Module SHALL commit a dataset excerpt only WHEN `redistribution` is `allowed`, the file is at most 262144 bytes, the file is in the Normalised or raw format named in the manifest, and the attribution and licence files accompany it in the same directory (`ATTRIBUTION.txt`), and SHALL otherwise test the importer only with generated fixtures that have the same schema and contain no real data.
+6. THE ZOGO_Platform SHALL document in `docs/DATASETS.md` for each dataset: source URL, licence and its verification date, attribution text, redistribution status, size, sampling, mapped signals, hazards supported and not supported, privacy review, the fetch and import commands, and the statement that ZOGO Home is a demonstration and that replayed data is not from a household connected to ZOGO.
+7. THE ZOGO_Platform SHALL provide a unit test per H14 to H17 with one failing and one passing fixture each.
+
+### Requirement 40: Dataset API, settings and limits
+
+**User Story:** As an operator, I want a small, role-checked API for listing datasets and starting a replay, with bounded settings, so that replays are safe to run and easy to document.
+
+Acceptance: Z-002, Z-015.
+
+#### Acceptance Criteria
+
+1. WHEN `GET /api/v1/home/datasets` is requested by any Role, THE API SHALL respond with HTTP 200 and, for each manifest, `dataset_id`, `title`, `version`, `licence` (`name`, `url`, `verification_state`), `attribution` (the Attribution_Record), `availability` (`available`, `not_downloaded`, `stale_mapping` or `disabled`), `disabled_reason` (or null), `profiles` (`profile_id`, `duration_seconds`, `cadence_seconds`, `sensors` with `sensor_type`, `fidelity`), `overlays` (compatible `overlay_id` values), `hazards_supported` and `hazards_not_supported`, with `limit` (default 50, maximum 200) and `offset`, and SHALL read no dataset payload (only manifests and file metadata of the Dataset_Cache) so that p95 stays under 500 milliseconds.
+2. WHEN `GET /api/v1/home/datasets/{dataset_id}` is requested, THE API SHALL respond with the object of criterion 1 for one dataset, and with HTTP 404 and `error.code` equal to `not_found` for an unknown id.
+3. WHEN `POST /api/v1/home/households/{household_id}/simulations` is requested by the Role `admin` or `owner` with a body that contains `dataset` equal to `{"dataset_id": string, "profile_id": string, "overlay_id": string or null, "speed_preset": "1x" or "10x" or "60x" or "600x"}` together with `seed`, `failure_mode` and `auto_advance`, THE API SHALL create a Dataset_Scenario Simulation with `simulated` equal to `true`, SHALL register the Zones, Sensors and Devices of the Replay_Profile and the overlay with `simulated` true, and SHALL respond with HTTP 201 and a body that includes `data_origin_summary`.
+4. IF the body contains both `scenario_id` and `dataset`, or neither, THEN THE API SHALL respond with HTTP 422 and `error.code` equal to `scenario_source_ambiguous`, IF `dataset_id` is not in the Dataset_Registry, THEN `dataset_unknown`, IF the dataset is `disabled`, THEN HTTP 422 and `dataset_disabled` with the reason code, IF `profile_id` is not a profile of the dataset, THEN `dataset_profile_unknown`, IF `overlay_id` is not compatible, THEN `overlay_unknown` or `overlay_incompatible`, and IF the Normalised_Stream is absent, THEN HTTP 409 and `dataset_not_available`, with `error.details` that name the field and never a path.
+5. THE API SHALL accept no `tenant_id`, `app_id`, file path, URL or checksum in any dataset request, SHALL take the tenant and app from the Request_Context, and SHALL resolve every file from the registry (Requirement 33 criterion 11).
+6. THE API SHALL provide no endpoint that downloads, imports, deletes or uploads a dataset, because fetching is a command-line action of an operator (Requirement 33).
+7. THE settings below SHALL be added to the platform `Settings` model, validated at startup under Requirement 21 criterion 1 and listed in `.env.example`.
+
+| Variable                                   | Default                | Range or values             |
+| ------------------------------------------ | ---------------------- | --------------------------- |
+| `ZOGO_HOME_DATASET_CACHE_DIR`              | `.cache/zogo/datasets` | a relative or absolute path |
+| `ZOGO_HOME_DATASET_FETCH_ALLOWED`          | `false`                | `true` or `false`           |
+| `ZOGO_HOME_DATASET_FETCH_TIMEOUT_SECONDS`  | 60                     | 5 to 600                    |
+| `ZOGO_HOME_DATASET_MAX_DOWNLOAD_MB`        | 512                    | 1 to 4096                   |
+| `ZOGO_HOME_DATASET_NETWORK_TESTS`          | `false`                | `true` or `false`           |
+| `ZOGO_HOME_IMPORT_MAX_MEMORY_MB`           | 256                    | 64 to 2048                  |
+| `ZOGO_HOME_REPLAY_CADENCE_SECONDS`         | 10                     | 5 to 300                    |
+| `ZOGO_HOME_REPLAY_MAX_READINGS`            | 100000                 | 1000 to 1000000             |
+| `ZOGO_HOME_MAX_AGE_ELECTRIC_POWER_SECONDS` | 300                    | 10 to 3600                  |
+
+8. THE Home_Module SHALL include `ZOGO_HOME_DATASET_FETCH_ALLOWED` equal to `false` and `ZOGO_HOME_DATASET_NETWORK_TESTS` equal to `false` in `.env.example`, and the `.env` file of a developer SHALL NOT be read or edited by any check of this spec.
+
+### Requirement 41: Home web dataset picker, attribution panel and labels
+
+**User Story:** As a household user, I want to choose a public dataset for a simulated household, see where its data came from and how it was changed, and see every replayed or synthetic reading labelled, so that I always know what is real background data and what is synthetic.
+
+Acceptance: Z-011, Z-008.
+
+#### Acceptance Criteria
+
+1. THE Home_Web SHALL add to the `/simulation` route a source selector with the options `Synthetic test scenario` and `Public dataset replay`, and WHERE `Public dataset replay` is selected, a dataset list from `GET /api/v1/home/datasets` (with `availability` as text), a profile selector, an overlay selector (default `None`), the speed presets and the existing seed, failure mode and auto-advance controls, each with an associated `label`, and SHALL hide the controls for the Role `viewer` and `member` (Requirement 19 criterion 11).
+2. WHILE the running Simulation of a Household is a Dataset_Scenario, THE Home_Web SHALL display the Public_Dataset_Notice as the second element of `main`, after the Simulation_Banner, on every hazard route, and SHALL display the visible text `PUBLIC DATASET` and, WHERE an overlay contributes, `SYNTHETIC OVERLAY`, in addition to `SIMULATED`, on every row of the reading, sensor, signal, incident, evidence and report lists and in the heading of the incident and report pages, never by colour alone.
+3. THE Home_Web SHALL display for a `disabled` dataset the text `Not available` with the reason as text, for `not_downloaded` the text `Not downloaded` with the sentence `An operator can fetch it with the home_dataset command; see the dataset notes`, and SHALL disable the start control for both, and the synthetic test scenarios SHALL stay selectable.
+4. THE Home_Web SHALL provide a dataset attribution panel (a `section` with a heading, reachable from the simulation page, the incident page and the report page) that lists, for each dataset in use, the Attribution_Record with the licence link and the changes statement, and SHALL render every manifest string as escaped text without `dangerouslySetInnerHTML` and with external links that carry `rel="noopener noreferrer"`.
+5. THE Home_Web SHALL show on the replay controls the elapsed virtual time and `replay_exhausted` as text (`Replay finished`), and SHALL drive speed only by sending `advance` requests of the preset's `seconds` once per second while a `Play` toggle is on, stopping on any Error_Envelope and on `replay_exhausted`.
+6. THE Home_Web SHALL render the `fidelity` of each replayed sensor as text (`Direct`, `Converted`, `Proxy`) in the sensor table, and for `Proxy` the `proxy_note`.
+7. THE Home_Web SHALL provide explicit loading, empty (`No datasets are registered`), error and success states for the dataset list and the start action, SHALL be keyboard operable and usable at 360 pixels, and SHALL show the Disclaimer_Text in the footer unchanged.
+8. THE Home_Web SHALL contain none of the Banned_Phrases_List patterns, including the patterns added by Requirement 36 criterion 10, outside the excluded constants, enforced by the bundle test of Requirement 19 criterion 18, and SHALL contain no manifest string at build time (manifest text comes only from the API).
+9. THE ZOGO_Platform SHALL provide Vitest tests for each state and Role rule above, an axe check with zero serious or critical violations on the dataset states, and a Playwright test with Local_Test_Auth and a generated fixture stream that picks a dataset, starts a replay with an overlay, plays at `60x` until the incident opens, sees `PUBLIC DATASET`, `SYNTHETIC OVERLAY`, `SIMULATED` and the attribution panel, and runs containment to `Containment verified by simulated sensor readings`.
+
+### Requirement 42: Observability, performance, testing and evidence for dataset replay
+
+**User Story:** As a maintainer, I want dataset replay observable without content, bounded in cost, tested without network access by default, and verified against the real data only on request, so that the claims in the docs are backed by executed evidence.
+
+Acceptance: Z-014, Z-015, Z-011.
+
+#### Acceptance Criteria
+
+1. THE Home_Module SHALL start the spans `zogo.home.dataset.import` and `zogo.home.dataset.replay` through `packages/observability` with the attributes `zogo.correlation_id` and, where applicable, `zogo.tenant_id`, `zogo.app_id`, `zogo.mission_id`, and the bounded attributes `zogo.home.dataset_id` and `zogo.home.profile_id`, and no attribute that holds a path, a source value or a label.
+2. THE Home_Module SHALL record `zogo_home_dataset_rows_total` (labels `outcome` equal to `emitted`, `gap`, `out_of_range`, `dst_gap` or `degraded`), `zogo_home_dataset_replay_total` (label `outcome` equal to `started`, `exhausted` or `failed`) and extend `zogo_home_readings_total` with the label `data_origin`, with no label that holds a `dataset_id`, a path or free text, and the purge command SHALL delete provenance rows with their Readings.
+3. THE replay of one `advance` of 600 virtual seconds SHALL finish within 2 seconds on the reference runner for a profile of 3 Sensors at 10-second cadence, and the batch ingest p95 of Requirement 6 criterion 20 SHALL hold with replay Readings and be recorded in `docs/evidence/home-replay-latency.json`.
+4. THE Home_Module SHALL cap one Simulation at `ZOGO_HOME_REPLAY_MAX_READINGS` and SHALL stop emitting with `replay_exhausted` WHEN the cap is reached.
+5. THE ZOGO_Platform SHALL provide the seven new correctness properties of the design (Properties 43 to 49) as optional property tests that each carry the tag `Feature: home-safety, Property N: title` and at least 100 examples.
+6. THE ZOGO_Platform SHALL run no test that needs a real dataset or a network connection other than `localhost` by default, SHALL mark tests that fetch real data with `@pytest.mark.network`, SHALL skip them unless `ZOGO_HOME_DATASET_NETWORK_TESTS` is `true` and the owner has confirmed the licence in the manifest, and SHALL never run them in the default CI workflow.
+7. WHEN the opt-in verification runs on the real cached datasets, THE ZOGO_Platform SHALL write `docs/evidence/home-dataset-import.json` with, per dataset and profile, the manifest version, the SHA-256 of the raw files and of the Normalised_Stream, the import counts of Requirement 34 criterion 8, the import duration, the peak memory, and, for `smoke-iot-lab`, the Incident counts of the hazard rules against the dataset `Fire Alarm` label as true positives, false positives, false negatives and true negatives, reported without a claim that ZOGO detects fires.
+8. THE ZOGO_Platform SHALL update `README.md`, `docs/DEPLOYMENT.md`, `docs/THREAT-MODEL.md`, `docs/API-ERRORS.md`, `docs/compatibility.md` and `apps/home-web/README.md` for the dataset feature, SHALL state in each that replayed data is from another place and that ZOGO Home is a demonstration and no claim of physical protection, and SHALL update `config/sample-data/home/dataset.json` handling so that dataset households load only WHEN their stream is present and are otherwise skipped with a precise reason.
+
 ## Traceability to the acceptance matrix
 
 | Acceptance ID                             | Requirements                         |
@@ -1098,3 +1384,22 @@ Requirements 22 to 31 (utility document ingestion) map as follows. Z-011 is touc
 | 22, 23, 29 (upload, storage, purge)                                   | platform-foundation R6, R13 (Storage_Adapter), R15; the `zogo.purge` provider                                                                                               |
 | 24, 25 (consent, extraction mission and agent)                        | model-gateway profiles and a `vision` feature (not yet present); agent-runtime image inputs (not yet present); mission-engine R2, R3, R18, R19; agent-runtime R2, R9 to R12 |
 | 26, 27, 28, 30, 31 (review, readings, view, observability, UI)        | platform-foundation R5, R6, R7, R17; mission-engine R19; `packages/ui`                                                                                                      |
+
+Requirements 32 to 42 (public dataset replay) map as follows. Z-011 is the main concern: replayed data stays labelled simulated and can never verify a containment.
+
+| Acceptance ID                             | Requirements 32 to 42  |
+| ----------------------------------------- | ---------------------- |
+| Z-002 Authentication and tenant isolation | 36, 40                 |
+| Z-004 Mission durability                  | 35                     |
+| Z-008 Evidence provenance                 | 32, 34, 36, 39, 41     |
+| Z-009 Verification truthfulness           | 36, 37                 |
+| Z-011 Home simulator honesty              | 35, 36, 37, 41, 42     |
+| Z-014 Observability                       | 42                     |
+| Z-015 Security hygiene and privacy        | 32, 33, 38, 39, 40, 42 |
+
+| Home requirement                                      | Relied-on requirement                                                                  |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| 32, 33, 39 (registry, fetch, compliance checks)       | platform-foundation R15 (scans), `scripts/validate_workspace.py` Home checks H1 to H13 |
+| 34, 35 (importer, replay)                             | Home Requirements 3, 4, 6, 7 (catalog, simulator, ingestion, freshness)                |
+| 36, 37 (provenance, overlays, verification integrity) | Home Requirements 5, 9, 14; mission-engine R19 (verification)                          |
+| 40, 41 (API, web)                                     | platform-foundation R5, R6, R7; `packages/ui`                                          |

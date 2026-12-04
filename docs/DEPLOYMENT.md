@@ -76,11 +76,129 @@ The `services/api/app_modules.py` Composition_Root is not edited by Cloud. Use
 `ZOGO_DATABASE_URL_CLOUD`, `ZOGO_STORAGE_ACCESS_KEY_CLOUD` and
 `ZOGO_STORAGE_SECRET_KEY_CLOUD` for app-scoped resources.
 
-Cloud import credentials are read-only repository credentials. Issue creation uses a separate
+Cloud does not execute scanners. Issue creation uses a separate
 `ZOGO_CLOUD_ISSUE_CREDENTIAL_REF`; classic GitHub tokens cannot be narrowed to issues only, so
-the deployment must accept that broader scope limitation and record operator attestation.
-Cloud does not execute scanners. GitHub remains fixture/stub-only until a dated live verification
-is recorded in `docs/compatibility.md`.
+the deployment must accept that broader scope limitation and record operator attestation
+(`ZOGO_CLOUD_ISSUE_CREDENTIAL_ATTESTED=true`).
+
+### Git providers
+
+Four providers exist in code: `github`, `gitlab`, `local_fixture` and `local_checkout`. The
+`github` and `gitlab` adapters send real HTTPS requests, so they are live-capable. Both are not
+verified live: no dated live check is recorded in `docs/compatibility.md`, and no evidence file
+exists under `docs/evidence/`. Treat every behavior described below as what the code does, not as
+something observed against the live service.
+
+All provider reads go through one client. It sends only `GET` and `HEAD`, follows no redirects,
+ignores proxy environment variables, verifies TLS against the system trust store, and caps
+response size, page count and total time per operation (`ZOGO_CLOUD_GIT_*` variables in
+`.env.example`).
+
+#### Credential types per provider
+
+| Provider         | Credential the code accepts                                                                                                                                                      | How the secret is sent                                                                                         |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `github`         | A token read from the environment variable named by the Credential_Ref. A classic personal access token reports scopes; a fine-grained token or app installation token does not. | `Authorization: Bearer <token>`, plus `X-GitHub-Api-Version: 2022-11-28` (one constant, `GITHUB_API_VERSION`). |
+| `gitlab`         | A personal, project or group access token read from the environment variable named by the Credential_Ref.                                                                        | `PRIVATE-TOKEN: <token>`; paths start with `/api/v4`; no version header.                                       |
+| `local_fixture`  | None.                                                                                                                                                                            | Not applicable.                                                                                                |
+| `local_checkout` | None. Reads a directory on the API host.                                                                                                                                         | Not applicable.                                                                                                |
+
+The credential value is read from the environment for each request, registered with the Redactor
+while the request runs, and never stored, logged or returned. A Credential_Ref that is missing,
+empty, or contains a line break or NUL character is answered as `credential_ref_unknown`.
+
+#### Shared operator credential namespace
+
+`ZOGO_CLOUD_CREDENTIAL_REFS` lists the operator's credential names for the whole deployment, not
+per tenant. Entries are comma-separated:
+
+- `NAME` or `NAME=github` binds the name to GitHub.
+- `NAME=gitlab/{label}` binds the name to one GitLab instance label (`gitlab-com` or a label from
+  `ZOGO_CLOUD_GITLAB_BASE_URLS`).
+
+`NAME` must match `[A-Z][A-Z0-9_]{2,63}` and appear once. A binding names exactly one provider
+(and instance). A request that names the right credential for the wrong provider or instance is
+answered like an unlisted name. Because the namespace is shared, any tenant admin or owner
+(the roles that may connect a repository) can choose any listed name for the provider it is bound to. Bind each
+credential only to a repository set that every tenant of the deployment may read, and use one
+credential per provider instance. The startup settings check names an invalid variable but never
+echoes its value.
+
+Example, `FiddyGachie/Zogo` (public, default branch `main`). Connecting it is **not verified live**:
+1. Create a fine-grained GitHub token limited to that one repository with `Contents: read` and `Metadata: read`.
+2. Put it in `.env` as `ZOGO_CLOUD_GITHUB_TOKEN_ZOGO=...` (never commit it).
+3. Add `ZOGO_CLOUD_GITHUB_TOKEN_ZOGO=github` to `ZOGO_CLOUD_CREDENTIAL_REFS` and restart the API.
+4. In Cloud, connect `github` / `FiddyGachie/Zogo` with credential variable name `ZOGO_CLOUD_GITHUB_TOKEN_ZOGO` and the read-only attestation ticked. Fine-grained tokens do not report scopes, so the attestation is required.
+
+#### Scope-detection limits
+
+- GitHub: the scope list comes from the `X-OAuth-Scopes` response header. An empty list or a list
+  of only `read:` scopes is accepted as `read_only_verified`. Any other scope is rejected as
+  `credential_write_scope_detected`. If the header is absent (fine-grained and installation tokens
+  do not send it), the check cannot see the scopes. The connection is accepted only with an
+  operator attestation, is recorded as `scope_undetectable_attested`, and carries a limitation.
+  Whether a live response carries the header is probe P1 and is not verified live.
+- GitLab: before the first read the adapter calls `GET /api/v4/personal_access_tokens/self`. Only
+  `read_api`, `read_repository` and `read_user` are accepted. An unknown scope name is treated as
+  write-capable. An inactive, revoked or expired token is rejected as
+  `provider_credential_rejected`. If the endpoint answers 401, 403 or 404, or returns an empty
+  scope list, nothing is verified, and the attestation is required (`credential_scope_unverified`).
+  Whether each instance exposes this endpoint is probe P9 and is not verified live.
+- After an adapter sees a write scope, it sends nothing further with that credential in the same
+  assessment. The check is repeated at the start of every GitLab assessment.
+- Attestation is the operator's statement. ZOGO cannot prove that an attested token is read-only.
+
+#### Minimum permissions
+
+Grant the least the adapter reads. These are the permissions the code needs, not a verified list
+for any provider account.
+
+| Provider                                           | Reads                                                                      | Minimum                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `github`                                           | Repository metadata, commits, Git trees, blobs, issues and rate limit      | A fine-grained token limited to the selected repositories with read-only Contents and Metadata, and read-only Issues if marker search is used; or a classic token with no scopes (public repositories only). Any classic scope that does not start with `read:`, including `repo` and `public_repo`, is rejected, so a classic token cannot read a private repository here. |
+| `gitlab`                                           | Project, commits, repository tree and blobs, issues, token self-inspection | `read_api` or `read_repository` (add `read_user` only if required). Never `api` or `write_repository`.                                                                                                                                                                                                                                                                      |
+| issue creation (`ZOGO_CLOUD_ISSUE_CREDENTIAL_REF`) | Creates an issue on approval                                               | A separate credential that can create issues. Do not reuse a read credential.                                                                                                                                                                                                                                                                                               |
+
+#### GitLab instance allowlist (`ZOGO_CLOUD_GITLAB_BASE_URLS`)
+
+`gitlab.com` is always available under the label `gitlab-com` and cannot be listed. Self-managed
+instances are reachable only from this allowlist: comma-separated `label=https://host[/prefix]`,
+at most 10 entries.
+
+- A label matches `[a-z][a-z0-9-]{0,31}`, is unique, and is never `gitlab-com`.
+- The URL has no query, fragment or user information, uses a DNS name (no IP address), and uses
+  `https`. Path-prefix segments may hold letters, digits, `.`, `_` and `-`.
+- In `local` and `test`, `http` is allowed only for `localhost` and `127.0.0.1`. In `staging` and
+  `production` neither is allowed.
+- A stored connection holds only the label. A request cannot supply a URL, and a label that is
+  not in the allowlist is `provider_not_enabled`.
+
+#### Address guard and private self-managed GitLab
+
+Before every connection the client resolves the host once, checks every returned address, and
+connects to a checked address. In `staging` and `production` the guard refuses loopback, private
+(RFC 1918), unique-local, shared-address, documentation and benchmark ranges, link-local,
+multicast and reserved ranges, and IPv4 addresses embedded in IPv6 forms. A refusal is
+`provider_base_url_not_allowed` (HTTP 503), and no host or address appears in the response.
+`local` and `test` refuse only the always-blocked ranges (unspecified, link-local, multicast,
+reserved).
+
+Consequence: a self-managed GitLab that resolves to a private address is not reachable in
+`staging` or `production`. Publish it on an address outside those ranges, or do not connect it.
+At startup in those environments the API resolves every allowlist host and `ZOGO_CLOUD_GIT_API_BASE_URL`,
+refuses to start if one resolves to a blocked range, and logs a warning (variable name only) if a
+host does not resolve. The guard narrows server-side request forgery but does not remove it (see
+`docs/THREAT-MODEL.md`).
+
+#### `local_checkout` is for development only
+
+`local_checkout` reads a working copy on the API host. It is enabled only when `ZOGO_ENV` is
+`local` or `test`; otherwise it is `provider_not_enabled`. `ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT` is
+rejected at startup unless `ZOGO_ENV` is `local` or `test`, so leave it and
+`ZOGO_CLOUD_LOCAL_CHECKOUT_MAX_DEPTH` unset in `staging` and `production`. It never lists or opens `.env` files or the
+excluded directories (`.git`, `node_modules`, `.venv` and similar), runs two fixed `git` commands (`rev-parse HEAD` and
+`status --porcelain`) with a scrubbed environment, and returns no absolute paths. See
+`docs/THREAT-MODEL.md` for the host-wide read.
 
 ## Deployment order
 

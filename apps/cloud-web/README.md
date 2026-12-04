@@ -5,8 +5,10 @@ ZOGO Cloud is the browser front end for reviewing software security posture from
 ## Scope (read this first)
 
 - **Imported scan files only.** Findings come from SARIF, `pip-audit` and `npm audit` files imported for a connected repository. ZOGO Cloud does not run scanners.
-- **Read-only Git provider.** Repositories are connected with a read-only credential reference. GitHub is stub/fixture-only and has not been verified against the live service.
+
+- **Read-only Git provider.** Repositories are connected with a read-only credential reference. Four providers exist: `github`, `gitlab`, `local_fixture` and `local_checkout`. The `github` and `gitlab` adapters can call the live services but are not verified against the live service. `local_fixture` and `local_checkout` are available only when the API runs in `local` or `test`.
 - **No runtime telemetry** and no live provider verification.
+- **Example repository (not verified live).** `FiddyGachie/Zogo` is the example for the connect form; "Use the example repository" fills provider `github` and that name only, never a credential. To connect it: create a fine-grained GitHub token limited to that repository with `Contents: read` and `Metadata: read`; put it in `.env` as `ZOGO_CLOUD_GITHUB_TOKEN_ZOGO=...`; add `ZOGO_CLOUD_GITHUB_TOKEN_ZOGO=github` to `ZOGO_CLOUD_CREDENTIAL_REFS`; restart the API; then connect with the credential variable name `ZOGO_CLOUD_GITHUB_TOKEN_ZOGO` and the read-only attestation ticked (fine-grained tokens do not report scopes). The button is hidden when `github` is not an enabled provider and in the sample workspace.
 - **Forecasts are probabilistic risk scenarios** with assumptions, a time horizon and a confidence label. They are not predictions that a breach will or will not happen.
 - Risk scores are reproducible sums of stated factors. They rank remediation work and say nothing about future events.
 - Remediation requests are write actions. They wait for a human approval, and the UI states that nothing is applied automatically. Independent verification of an applied change is not available in this UI yet.
@@ -17,19 +19,19 @@ This app is a client. Authorization, tenant isolation and approval rules are enf
 
 Section navigation comes from `CLOUD_NAVIGATION` in `src/components/Frame.tsx` and is rendered by the shared shell. Routes are in `src/routes.tsx`. Every page has one `h1` and a "Data scope" strip (imported scan files only, read-only Git provider, no runtime telemetry or live provider verification). A "Methodology" disclosure holds the evidence basis and the scoring weights.
 
-| Route | Nav label (icon) | What it shows |
-| --- | --- | --- |
-| `/` | Overview (`dashboard`) | Scope strip and a three-step workflow card (derived from the data counts). Metric cards for repositories, findings and risk. Lookup forms for missions and remediations. |
-| `/repositories` | Repositories (`folder_shared`) | Cards for each connected repository: provider, default branch, visibility, criticality. |
-| `/repositories/:id` | (child of Repositories) | One repository and its imported scan files (tool, version, format, result count, generated time). |
-| `/findings` | Findings (`bug_report`) | Findings sorted by severity with a severity filter ("Showing N of M"). |
-| `/findings/:id` | (child of Findings) | One finding: type, rule, location, status, risk, known limitations, evidence as plain text, and buttons to request an issue or (for vulnerable dependencies) a patch proposal for approval. |
-| `/risk` | Risk report (`shield`) | Ranked risk items with factor breakdown, scoring version and evidence freshness; the report's scope statement, an "incomplete report" warning and limitations; a forecast card that loads scenarios for an assessment ID. |
-| `/missions` | Missions (`terminal`) | Open a mission by ID. A mission list is not available (see gaps). |
-| `/missions/:id` | (child of Missions) | Mission facts, tasks, approvals waiting, timeline, evidence, and a report of checks passed, failed or skipped with uncertainties. |
-| `/remediations` | Remediation (`task_alt`) | Open a remediation by ID. A list is not available. |
-| `/remediations/:id` | (child of Remediation) | Approval and status, linked finding and mission, and for pending items an approval form (rationale required). |
-| any other path | none | "Page not found" empty state with a link back to the overview. |
+| Route               | Nav label (icon)               | What it shows                                                                                                                                                                                                             |
+| ------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Overview (`dashboard`)         | Scope strip and a three-step workflow card (derived from the data counts). Metric cards for repositories, findings and risk. Lookup forms for missions and remediations.                                                  |
+| `/repositories`     | Repositories (`folder_shared`) | Cards for each connected repository: provider, default branch, visibility, criticality. **Connect repository form:** provider (from `GET /cloud/capabilities`), GitLab instance label, repository full name, credential reference name and, when scope cannot be detected, an attestation. Shows the credential check result and any limitation. Admin or owner only.                                                                                                                                   |
+| `/repositories/:id` | (child of Repositories)        | One repository and its imported scan files (tool, version, format, result count, generated time). **Import scan file form** (SARIF, `pip-audit` or `npm audit` file) and **Start assessment form**, each sent with an idempotency key. Member, admin or owner.                                                                                                                         |
+| `/findings`         | Findings (`bug_report`)        | Findings sorted by severity with a severity filter ("Showing N of M").                                                                                                                                                    |
+| `/findings/:id`     | (child of Findings)            | One finding: type, rule, location, status, risk, known limitations, evidence as plain text, and buttons to request an issue or (for vulnerable dependencies) a patch proposal for approval.                               |
+| `/risk`             | Risk report (`shield`)         | Ranked risk items with factor breakdown, scoring version and evidence freshness; the report's scope statement, an "incomplete report" warning and limitations; a forecast card that loads scenarios for an assessment ID. |
+| `/missions`         | Missions (`terminal`)          | Open a mission by ID. A mission list is not available (see gaps).                                                                                                                                                         |
+| `/missions/:id`     | (child of Missions)            | Mission facts, tasks, approvals waiting, timeline, evidence, and a report of checks passed, failed or skipped with uncertainties.                                                                                         |
+| `/remediations`     | Remediation (`task_alt`)       | Open a remediation by ID. A list is not available.                                                                                                                                                                        |
+| `/remediations/:id` | (child of Remediation)         | Approval and status, linked finding and mission, and for pending items an approval form (rationale required).                                                                                                             |
+| any other path      | none                           | "Page not found" empty state with a link back to the overview.                                                                                                                                                            |
 
 The bottom bar on small screens marks Overview, Findings and Risk report as primary items. The rest are under "More".
 
@@ -54,11 +56,11 @@ The app uses the shared `@zogo/ui` shell (`packages/ui`). The full description i
 - **12-column bento grid** (`BentoGrid` and `BentoCell`). Spans respond to the grid's own width (container queries): single column below 36 rem, `md` span from 36 rem to under 62 rem, `lg` span from 62 rem.
 - **Breakpoints:**
 
-  | Viewport | Navigation |
-  | --- | --- |
-  | 1280 px and wider | 248 px labelled rail, collapsible to the 72 px icon rail |
-  | 768 to 1279 px | 72 px icon rail (labels stay available to screen readers) |
-  | below 768 px | Bottom navigation bar with up to three primary items plus "More" |
+  | Viewport          | Navigation                                                       |
+  | ----------------- | ---------------------------------------------------------------- |
+  | 1280 px and wider | 248 px labelled rail, collapsible to the 72 px icon rail         |
+  | 768 to 1279 px    | 72 px icon rail (labels stay available to screen readers)        |
+  | below 768 px      | Bottom navigation bar with up to three primary items plus "More" |
 
 - **Icons:** Material Symbols Outlined from the self-hosted `material-symbols` package, version 0.49.0 (see [docs/compatibility.md](../../docs/compatibility.md)). No third-party font origin.
 - Accessibility behaviour (skip link, `aria-current`, focus ring, 44 px touch targets on tablet and mobile, labelled lookups) is described in the rationale document, section 7.
@@ -99,12 +101,12 @@ pnpm dev:cloud
 
 Open `http://localhost:5173`. In local-test mode the sign-in page lists the seeded users `alice`, `bob`, `carol` and `dave` (issuer `zogo-local`). They exist only for local and test environments (`ZOGO_ENV=local` or `test`). `pnpm dev` sets `VITE_ZOGO_LOCAL_TEST_SUBJECT` to `cloud-test`, which is not a seeded user; pick one of the listed seeded identities on the sign-in page.
 
-| User | tenant_alpha | tenant_beta |
-| --- | --- | --- |
-| alice | owner | none |
-| bob | member | none |
-| carol | none | owner |
-| dave | member | member (must choose a workspace) |
+| User  | tenant_alpha | tenant_beta                      |
+| ----- | ------------ | -------------------------------- |
+| alice | owner        | none                             |
+| bob   | member       | none                             |
+| carol | none         | owner                            |
+| dave  | member       | member (must choose a workspace) |
 
 ### Sample dataset
 
@@ -117,7 +119,7 @@ For Cloud it loads, through the HTTP API with the seeded users, synthetic reposi
 Known SKIPs relevant to Cloud:
 
 - The loader creates no missions and requests no remediation, so the mission and remediation screens have nothing to list.
-- Only `local_fixture` repositories are created. A GitHub connection needs a token and is not loaded.
+- Only `local_fixture` repositories are created. A `github` or `gitlab` connection needs a token and is not loaded.
 - Cloud's route store is in memory. Restarting the API clears the sample data.
 - Severities in the files are sample labels, not exploit status or telemetry.
 
@@ -125,16 +127,16 @@ Known SKIPs relevant to Cloud:
 
 Public build-time values only. Everything with the `VITE_` prefix is embedded in the bundle, so never put a secret in it. Copy `.env.example` to `.env.local`. Values below are read by `parseZogoEnv` (`packages/ui/src/frontendConfig.ts`) unless noted.
 
-| Variable | Meaning |
-| --- | --- |
-| `VITE_ZOGO_APP_ID` | App ID sent as `X-Zogo-App`. Required. `cloud` for this app. |
-| `VITE_ZOGO_API_BASE_URL` | API base URL. Required. `/api/v1` locally (same origin through the Vite proxy). |
-| `VITE_ZOGO_AUTH_MODE` | Required. `local-test` (alias `local_test`; local and test API only) or `oidc`. |
-| `VITE_ZOGO_LOCAL_TEST_SUBJECT` | Optional. Marks one seeded identity as "Suggested" on the sign-in page. It does not sign in. |
-| `VITE_ZOGO_OIDC_AUTHORIZE_URL` | Required when the mode is `oidc`. Public authorization endpoint, https only, no client secret. |
-| `VITE_ZOGO_APP_URL_CLOUD`, `VITE_ZOGO_APP_URL_HOME`, `VITE_ZOGO_APP_URL_STATUS_DESK` | App switcher targets (public URLs). An empty value hides that entry. Defaults are the three local ports. |
-| `VITE_ZOGO_SAMPLE_WORKSPACE` | Build flag read in `vite.config.ts`, not by `parseZogoEnv`. `1` allows the sample workspace in a build, `0` disables it everywhere. Unset: on for dev and tests, off for builds. |
-| `VITE_ZOGO_ALLOW_LOCAL_TEST_BUILD` | Set to `1` to let `vite build` run with `local-test` auth. Local or CI builds only. |
+| Variable                                                                             | Meaning                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_ZOGO_APP_ID`                                                                   | App ID sent as `X-Zogo-App`. Required. `cloud` for this app.                                                                                                                     |
+| `VITE_ZOGO_API_BASE_URL`                                                             | API base URL. Required. `/api/v1` locally (same origin through the Vite proxy).                                                                                                  |
+| `VITE_ZOGO_AUTH_MODE`                                                                | Required. `local-test` (alias `local_test`; local and test API only) or `oidc`.                                                                                                  |
+| `VITE_ZOGO_LOCAL_TEST_SUBJECT`                                                       | Optional. Marks one seeded identity as "Suggested" on the sign-in page. It does not sign in.                                                                                     |
+| `VITE_ZOGO_OIDC_AUTHORIZE_URL`                                                       | Required when the mode is `oidc`. Public authorization endpoint, https only, no client secret.                                                                                   |
+| `VITE_ZOGO_APP_URL_CLOUD`, `VITE_ZOGO_APP_URL_HOME`, `VITE_ZOGO_APP_URL_STATUS_DESK` | App switcher targets (public URLs). An empty value hides that entry. Defaults are the three local ports.                                                                         |
+| `VITE_ZOGO_SAMPLE_WORKSPACE`                                                         | Build flag read in `vite.config.ts`, not by `parseZogoEnv`. `1` allows the sample workspace in a build, `0` disables it everywhere. Unset: on for dev and tests, off for builds. |
+| `VITE_ZOGO_ALLOW_LOCAL_TEST_BUILD`                                                   | Set to `1` to let `vite build` run with `local-test` auth. Local or CI builds only.                                                                                              |
 
 **Local-test build guard.** `guardAuthMode()` (in `vite.config.ts`) makes `vite build` fail when `VITE_ZOGO_AUTH_MODE` is `local-test` unless `VITE_ZOGO_ALLOW_LOCAL_TEST_BUILD=1`. Dev, `vite preview` and Vitest are not affected. `.env.example` lists the three `VITE_ZOGO_APP_URL_*` keys twice; the duplicate block is harmless.
 
@@ -144,13 +146,13 @@ Public build-time values only. Everything with the `VITE_` prefix is embedded in
 
 Scripts in `package.json`:
 
-| Script | Command |
-| --- | --- |
-| `dev` | `vite` |
-| `build` | `tsc -p tsconfig.json && vite build` (output in `dist/`) |
-| `preview` | `vite preview` (port 5173, strict CSP) |
-| `typecheck` | `tsc -p tsconfig.json` |
-| `test` | `vitest run` |
+| Script      | Command                                                  |
+| ----------- | -------------------------------------------------------- |
+| `dev`       | `vite`                                                   |
+| `build`     | `tsc -p tsconfig.json && vite build` (output in `dist/`) |
+| `preview`   | `vite preview` (port 5173, strict CSP)                   |
+| `typecheck` | `tsc -p tsconfig.json`                                   |
+| `test`      | `vitest run`                                             |
 
 From the repository root:
 
@@ -208,7 +210,7 @@ src/
 
 ## Known limitations and gaps
 
-- **No UI to connect a repository, import a scan file or start an assessment.** The empty states link to "Import scan file" and "Connect repository", but this app has no form for them. Those steps are done through the API. The sample loader does them for local data.
+- **Forms are new.** The connect, import and start-assessment forms exist on the Repositories pages. They have Vitest tests only; no Playwright run of them is recorded here. Connecting a `github` or `gitlab` repository is not verified live.
 - **Missions and remediations cannot be listed.** The API has no list endpoint for them, so they open by ID (or through a link from a related record). The overview shows only a lookup form unless sample mode is on.
 - **Approval is recorded, but applying a change is a separate step** that this UI neither triggers nor verifies. The page says so.
 - **Tablet drawer not built.** Tablet widths use the icon rail. `Sheet side="start"` exists in `@zogo/ui` but no screen uses it.

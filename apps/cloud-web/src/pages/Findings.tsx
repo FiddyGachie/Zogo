@@ -1,8 +1,10 @@
 import { ActionLink, BentoCell, BentoGrid, Button, GlassCard, InlineNotice, SampleBadge, Select, useNavigate, useToast, RegionEmpty, RemoteView } from "@zogo/ui";
 import { useState, type ReactElement } from "react";
-import { useFinding, useFindings, useRemediationRequest, type RemediationKind } from "../cloud/data";
+import { useFinding, useFindings, useIssueRemediationAvailable, useRemediationRequest, type RemediationKind } from "../cloud/data";
+import { ISSUE_GITHUB_ONLY } from "../forms";
 import { humanize, sortFindings } from "../cloud/present";
 import { Page } from "../components/Frame";
+import { ImportScanLink } from "../components/ImportScanLink";
 import { EvidenceList, Facts, FindingCard, SeverityBadge, StateBadge } from "../components/Parts";
 
 const SEVERITIES = ["critical", "high", "medium", "low", "none", "unknown"] as const;
@@ -24,9 +26,7 @@ export function FindingsPage(): ReactElement {
               title="No findings yet"
               description="Import a scan file for a repository, then run an assessment. Nothing has been assessed in this workspace."
               action={
-                <ActionLink to="/repositories" variant="secondary" icon="upload_file" arrow={false}>
-                  Import scan file
-                </ActionLink>
+                <ImportScanLink />
               }
             />
           ) : null
@@ -72,6 +72,7 @@ function RemediationActions({ findingId, findingType }: { readonly findingId: st
   const navigate = useNavigate();
   const toast = useToast();
   const { busy, failure, blocked, request } = useRemediationRequest(findingId);
+  const issueAvailable = useIssueRemediationAvailable();
   async function run(kind: RemediationKind): Promise<void> {
     const row = await request(kind);
     if (row === null) return;
@@ -85,9 +86,13 @@ function RemediationActions({ findingId, findingType }: { readonly findingId: st
     <>
       {failure !== null ? <InlineNotice tone="danger">{failure}</InlineNotice> : null}
       <div className="zogo-actions">
-        <Button loading={busy === "issue"} loadingLabel="Requesting" disabled={busy !== null} onClick={() => void run("issue")}>
-          Request issue for approval
-        </Button>
+        {issueAvailable ? (
+          <Button loading={busy === "issue"} loadingLabel="Requesting" disabled={busy !== null} onClick={() => void run("issue")}>
+            Request issue for approval
+          </Button>
+        ) : (
+          <p>{ISSUE_GITHUB_ONLY}</p>
+        )}
         {findingType === "vulnerable_dependency" ? (
           <Button variant="secondary" loading={busy === "patch"} loadingLabel="Requesting" disabled={busy !== null} onClick={() => void run("patch")}>
             Request patch proposal for approval

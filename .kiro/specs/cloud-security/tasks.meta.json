@@ -7,6 +7,379 @@
         "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
         "timestamp": 1796196108275
       }
+    ],
+    "27.1 Extend `CloudSettings` for provider bindings and the new variables": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796307233164
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796308092046
+      }
+    ],
+    "27.2 Add `gitlab` and `local_checkout` to `Provider_Id` and implement `providers/full_names.py`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796308104891
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796309287838
+      }
+    ],
+    "28.1 Implement `providers/base_urls.py` and `providers/address_guard.py`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796308113711
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796309294795
+      }
+    ],
+    "30.1 Implement `providers/local_checkout.py`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796308118255
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796310295295
+      }
+    ],
+    "27. Provider settings, repository names and capabilities": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796309289148
+      }
+    ],
+    "28.2 Implement `providers/http_client.py`, `rate_limit.py` and `retry.py`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796309300985
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796310288376
+      }
+    ],
+    "28.3 Write transport and SSRF tests (not optional)": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796310303867
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313806031
+      }
+    ],
+    "29.1 Rebuild `GitHubAdapter` on `Provider_Http_Client`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796310308876
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313812970
+      }
+    ],
+    "30.2 Implement `providers/local_checkout_git.py`, Snapshot fields and the web notice": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796310316529
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313817376
+      }
+    ],
+    "31.1 Add pure form logic and the capabilities hook in `apps/cloud-web/src/forms/`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796310321904
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313823057
+      }
+    ],
+    "28. Provider transport, address guard and rate limiting": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313807588
+      }
+    ],
+    "29.2 Implement `GitLabAdapter` and the GitLab credential check": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313842361
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796315603546
+      }
+    ],
+    "30.3 Write `local_checkout` tests (not optional)": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313848576
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796315610147
+      }
+    ],
+    "31.2 Implement the connect-repository form on `/repositories`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796313853048
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796315620813
+      }
+    ],
+    "30. `local_checkout` provider (development only)": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796315614020
+      }
+    ],
+    "29.3 Implement `providers/factory.py`, error codes and API error documentation": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796315630994
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796317546080
+      }
+    ],
+    "31.3 Implement the scan-import form and the start-assessment action on `/repositories/:repositoryId`": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796315635728
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796317551686
+      }
+    ],
+    "29.4 Write shared provider contract tests and GitLab stub tests": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796317557996
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796321704723
+      }
+    ],
+    "31.4 Write Vitest, Playwright and axe tests": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796317563719
+      },
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796321712809
+      }
+    ],
+    "29. GitHub live adapter, GitLab adapter and provider factory": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796321706320
+      }
+    ],
+    "31. Cloud web: connect, scan-import and start-assessment forms": [
+      {
+        "executionId": "b79ec188-6e96-4dad-9c98-e6d8d815de7f",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796321714474
+      }
+    ],
+    "32.1 Implement `scripts/cloud_self_assess.py` and `scripts/cloud_self_assess_lib/`": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796323600407
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796325384199
+      }
+    ],
+    "33.1 Implement the opt-in Live_Tests harness": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796323601152
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796325385262
+      }
+    ],
+    "33.2 Implement the Live_Claim gate in `scripts/validate_workspace.py` and test it": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796323601803
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796325386021
+      }
+    ],
+    "32.2 Write default-run tests for the script (no network, no running API)": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796325386857
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796326256355
+      }
+    ],
+    "32.4 Add static checks C12 to C15 and `docs/CLOUD-SELF-ASSESSMENT.md`": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796325387870
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796326257755
+      }
+    ],
+    "33.3 Update documents (wording stays `not verified live`)": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796325389168
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796326259030
+      }
+    ],
+    "33. Live-test harness, claim gate and documentation": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796326259850
+      }
+    ],
+    "34. Checkpoint - Providers, forms and self-assessment": [
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796326328719
+      },
+      {
+        "executionId": "89c91e21-14f3-448a-a8df-a8da51c10346",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796328504107
+      }
+    ],
+    "37.1 Add the ZIP and analysis settings": [
+      {
+        "executionId": "0d8d7e8c-4d77-457b-974c-e9e8c090aca7",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796365534690
+      },
+      {
+        "executionId": "0d8d7e8c-4d77-457b-974c-e9e8c090aca7",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796366431562
+      }
+    ],
+    "38.1 Implement `zip/names.py`, `zip/limits.py` and `zip/inspect.py`": [
+      {
+        "executionId": "0d8d7e8c-4d77-457b-974c-e9e8c090aca7",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796366433200
+      },
+      {
+        "executionId": "2182356b-dbb9-4862-b3ff-62057af96613",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796367420200
+      },
+      {
+        "executionId": "2182356b-dbb9-4862-b3ff-62057af96613",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796368488295
+      }
+    ],
+    "40.1 Implement `analysis/registry.py` and `analysis/inventory.py`": [
+      {
+        "executionId": "0d8d7e8c-4d77-457b-974c-e9e8c090aca7",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796366448896
+      },
+      {
+        "executionId": "2182356b-dbb9-4862-b3ff-62057af96613",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796367415287
+      }
+    ],
+    "38.2 Implement `zip/workdir.py`, `zip/unpack.py` and `zip/retention.py`": [
+      {
+        "executionId": "a20095b1-074d-48c3-9ba6-50d832d0ff18",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796384774491
+      }
+    ],
+    "37.2 Create Alembic revision `cloud_security_0003`": [
+      {
+        "executionId": "a20095b1-074d-48c3-9ba6-50d832d0ff18",
+        "chatSessionId": "sess_ac5c7ce8-11ca-49e2-b5c6-1a426675fc07",
+        "timestamp": 1796384776565
+      }
     ]
   }
 }

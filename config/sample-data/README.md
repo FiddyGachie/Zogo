@@ -67,7 +67,7 @@ and the report views have data. Severities in these files are sample labels. The
 telemetry, and Cloud reports its usual limitations (`runtime_telemetry_not_collected`, `exploit_status_unknown`).
 
 The existing `tests/fixtures/cloud/seeded-repo-v1/` fixtures are not reused here on purpose: they name real
-packages and an advisory-style id (`PYSEC-2024-1`), which this dataset must not contain.
+packages and a real-format PyPI advisory id, which this dataset must not contain.
 
 ## Home (`home/`)
 
@@ -98,17 +98,16 @@ replacement for certified alarms or emergency services.
 
 `dataset.json` holds the three components the Status Desk demo reports (`API`, `Worker`, `Database`, all
 `operational`), matching `domains/status-desk/zogo_status_desk/demo_data.py`. Status Desk has no create endpoints.
-The loader only probes `GET /status-desk/components` and compares the result with this file.
+The loader only probes `GET /status-desk/components` as `alice` (tenant_alpha) and compares the result with this file. It also checks that `carol` (tenant_beta, no installation) is refused with 404 `not_found`.
 
 ## Known gaps (recorded as SKIP, never faked)
 
 | Area                | SKIP reason                                                                                                                                                                                                                                              |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status Desk         | The seed installs only `cloud` and `home` for the two tenants, and `/status-desk/components` is not mounted under `/api/v1` (HTTP 404). Nothing can be loaded or compared.                                                                               |
 | Missions (all apps) | The loader does not create missions. `services/api/zogo_api/mission_wiring.py` documents an empty default mission catalog until a domain supplies types, and `dev.py check` skips mission steps for the same reason. Not probed per type by this loader. |
 | Home containment    | `POST /home/incidents/{id}/containment` answers `containment_disabled`; the loader does not request it.                                                                                                                                                  |
 | Cloud remediation   | Issue and patch remediation need approvals and an issue credential; the loader never requests remediation or approves anything.                                                                                                                          |
-| Real Git provider   | Only `local_fixture` repositories are created. A GitHub connection needs a token and is out of scope for sample data.                                                                                                                                    |
+| Real Git provider   | Only `local_fixture` repositories are created. A `github` or `gitlab` connection needs a token and is out of scope for sample data.                                                                                                                      |
 | Persistence         | The Cloud and Home route stores are in-memory. Restarting the API clears sample data; run the loader again.                                                                                                                                              |
 | Repeat on one API   | Sample Home households keep the virtual clock of their first run. After a long pause, restart the API and reload to see fresh readings.                                                                                                                  |
 
@@ -129,3 +128,5 @@ readings or incidents. `pnpm dev:sample-data -- --reset` therefore only stops th
 
 Never run the database reset against data you want to keep. The loader never deletes anything outside the sample
 names above.
+
+Live example (not part of sample data): `FiddyGachie/Zogo` is the example repository for connecting a real GitHub repository. It is not loaded here because it needs a real token. Steps are in `docs/CLOUD-SELF-ASSESSMENT.md` (Path 1); connecting it is not verified live.

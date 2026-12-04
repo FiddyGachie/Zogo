@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Mapping
+import threading
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from fnmatch import fnmatchcase
 from typing import Any
 
@@ -44,6 +46,27 @@ class Redactor:
 
     def __init__(self, env: Mapping[str, str] | None = None) -> None:
         self._env = env
+        self._registered: dict[str, int] = {}
+        self._registered_lock = threading.Lock()
+
+    @contextmanager
+    def scoped_secret(self, value: str) -> Iterator[None]:
+        """Treat ``value`` as a secret for the duration of the block (reference counted).
+
+        Used for credentials read from arbitrarily named environment variables, which the
+        name globs cannot match. Values shorter than 8 characters are ignored like the others.
+        """
+        with self._registered_lock:
+            self._registered[value] = self._registered.get(value, 0) + 1
+        try:
+            yield
+        finally:
+            with self._registered_lock:
+                count = self._registered.get(value, 0) - 1
+                if count > 0:
+                    self._registered[value] = count
+                else:
+                    self._registered.pop(value, None)
 
     def _secret_values(self) -> list[str]:
         env = os.environ if self._env is None else self._env
@@ -53,6 +76,8 @@ class Redactor:
             if len(value) >= MIN_SECRET_LENGTH
             and any(fnmatchcase(name, glob) for glob in _SECRET_ENV_GLOBS)
         }
+        with self._registered_lock:
+            values.update(v for v in self._registered if len(v) >= MIN_SECRET_LENGTH)
         return sorted(values, key=len, reverse=True)
 
     def redact_text(self, text: str) -> str:

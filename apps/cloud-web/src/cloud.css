@@ -197,3 +197,55 @@
   display: block;
   font-weight: 400;
 }
+
+/* Connect-repository form. Colours come from the shared tokens; borders and text carry meaning, not colour alone. */
+.cloud-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--zogo-space-3);
+}
+.cloud-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--zogo-space-2);
+}
+.cloud-form-alert,
+.cloud-form-success {
+  border: 2px solid currentColor;
+  border-radius: var(--zogo-radius-md, 0.5rem);
+  padding: var(--zogo-space-3);
+  overflow-wrap: anywhere;
+}
+.cloud-form-alert:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.cloud-form-alert p,
+.cloud-form-success p {
+  margin: 0 0 var(--zogo-space-2);
+}
+.cloud-mono {
+  font-family: var(--zogo-font-mono, ui-monospace, monospace);
+}
+.cloud-plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cloud-checkbox {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}
+@media (max-width: 64rem) {
+  .cloud-form .zogo-control,
+  .cloud-form .zogo-button {
+    min-block-size: 44px;
+  }
+  .cloud-checkbox {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}

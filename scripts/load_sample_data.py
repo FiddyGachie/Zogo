@@ -737,20 +737,30 @@ class Loader:
                 self.fail(
                     "status-desk", "components", "components", "API components differ from dataset"
                 )
-            return
-        reason = (
-            f"Status Desk is not reachable (HTTP {resp.status} {resp.error_code()}): "
-            "the app is not installed for either seeded tenant (the seed installs only cloud and "
-            "home) and its GET /status-desk/components route is not mounted under /api/v1. "
-            "It has no create endpoints; its components are fixed in domains/status-desk demo_data."
-        )
-        self.skip("status-desk", "components", "components", reason)
-        self.skip(
-            "status-desk",
-            "view",
-            "empty-state view",
-            "no Status Desk installation exists in either tenant",
-        )
+        else:
+            self.outcome_of_error(
+                "status-desk",
+                "components",
+                "components",
+                resp,
+            )
+        # The seed installs Status Desk for tenant_alpha only; the other tenant must be refused.
+        view = data["empty_view"]
+        refused = self.call(view["subject"], view["tenant"], "status_desk", "GET", probe["path"])
+        if refused.status == 404 and refused.error_code() == "not_found":
+            self.ok(
+                "status-desk",
+                "view",
+                "not-installed view",
+                f"{view['tenant']} is refused (404 not_found)",
+            )
+        else:
+            self.fail(
+                "status-desk",
+                "view",
+                "not-installed view",
+                f"expected 404 not_found, got HTTP {refused.status} {refused.error_code()}",
+            )
 
     # -- negative checks
 

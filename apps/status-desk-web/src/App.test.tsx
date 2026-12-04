@@ -8,7 +8,7 @@ import { STATUS_DESK_NAVIGATION } from "./navigation";
 
 const TENANT = "00000000-0000-4000-8000-00000000a001";
 const config: ZogoConfig = {
-  appId: "status-desk",
+  appId: "status_desk",
   baseUrl: "/api/v1",
   authMode: "local-test",
   oidcAuthorizeUrl: null,
@@ -31,7 +31,7 @@ function renderApp(path: string, handler: Handler) {
     calls.push({ url, init });
     if (url.endsWith("/me")) {
       return Promise.resolve(
-        json(200, { issuer: "zogo-local", subject: "alice", tenant_id: TENANT, tenant_name: "tenant_alpha", role: "owner", apps: ["status-desk"] }),
+        json(200, { issuer: "zogo-local", subject: "alice", tenant_id: TENANT, tenant_name: "tenant_alpha", role: "owner", apps: ["status_desk"] }),
       );
     }
     return Promise.resolve(handler(url, init));
@@ -94,7 +94,7 @@ describe("Status Desk", () => {
     const create = calls.find((entry) => entry.url.endsWith("/missions") && entry.init?.method === "POST");
     const headers = create?.init?.headers as Record<string, string>;
     expect(headers["Idempotency-Key"]).toBeTruthy();
-    expect(headers["X-Zogo-App"]).toBe("status-desk");
+    expect(headers["X-Zogo-App"]).toBe("status_desk");
     const body = JSON.parse(String(create?.init?.body)) as Record<string, unknown>;
     expect(body).not.toHaveProperty("tenant_id");
     expect(body).not.toHaveProperty("app_id");
@@ -106,7 +106,7 @@ describe("Status Desk", () => {
       json(200, {
         mission_id: id,
         mission_type: "status_desk_publish_notice",
-        app_id: "status-desk",
+        app_id: "status_desk",
         objective: "Publish",
         state: "awaiting_approval",
         state_reason: "",

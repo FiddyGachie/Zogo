@@ -93,7 +93,7 @@ export const QUICK_STEPS: readonly QuickStep[] = [
   {
     id: "tools",
     title: "Check your tools",
-    detail: "Git, Python 3.12+, uv, Node 24, pnpm 10 and a local PostgreSQL 15+. No Docker.",
+    detail: "Git, Python 3.12+, uv, Node 24, pnpm 10 and a local PostgreSQL 15+.",
     command: "git --version\nuv --version\nnode --version\npnpm --version",
   },
   {

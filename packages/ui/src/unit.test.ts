@@ -128,7 +128,7 @@ describe("tenant id validation and env parsing", () => {
     expect(parsed.defaultSubject).toBe("dave");
     expect(parsed.appLinks.map((l) => [l.id, l.url])).toEqual([
       ["cloud", "http://localhost:5173/"],
-      ["status-desk", "http://localhost:5175/"],
+      ["status_desk", "http://localhost:5175/"],
     ]);
   });
 

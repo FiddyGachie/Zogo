@@ -328,3 +328,110 @@ def test_missing_required_file_fails(ws: Path, capsys: pytest.CaptureFixture[str
 def test_real_workspace_passes(capsys: pytest.CaptureFixture[str]) -> None:
     code, out = run(vw.ROOT, capsys)
     assert code == 0, out
+
+
+def _write_cloud(root: Path, rel: str, text: str) -> None:
+    path = root / "domains/cloud/zogo_cloud" / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_cloud_routes_docstring_may_name_api_verb(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(
+        root,
+        "routes.py",
+        'class Body:\n    """Body of ``POST /cloud/repositories``."""\n\n'
+        "@router.post('/x')\ndef f():\n    '''PATCH docs.'''\n",
+    )
+    assert vw.check_cloud_boundaries(root) == []
+
+
+def test_cloud_routes_code_still_rejects_provider_methods(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(root, "routes.py", 'def f(c):\n    """POST doc."""\n    c.post("u")\n')
+    assert any("non-read-only HTTP method" in e for e in vw.check_cloud_boundaries(root))
+    _write_cloud(root, "routes.py", 'METHOD = "DELETE"\n')
+    assert any("non-read-only HTTP method" in e for e in vw.check_cloud_boundaries(root))
+
+
+def test_docstring_exemption_does_not_apply_to_provider_modules(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(root, "providers/other.py", '"""POST doc."""\n')
+    assert any("non-read-only HTTP method" in e for e in vw.check_cloud_boundaries(root))
+
+
+def test_github_adapter_may_read_pull_request_key(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(
+        root,
+        "providers/github.py",
+        "class B:\n    pull_request: object | None = None\n\n"
+        "def f(b):\n    return b.pull_request is None\n",
+    )
+    assert vw.check_cloud_boundaries(root) == []
+
+
+def test_pull_request_word_still_forbidden_outside_github_adapter(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(root, "providers/other.py", "x = item.pull_request\n")
+    assert any(
+        "forbidden Cloud operation 'pull_request'" in e for e in vw.check_cloud_boundaries(root)
+    )
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'URL = "/repos/o/r/pulls"\n',
+        "def create_pull_request():\n    pass\n",
+        "def merge_pull_request():\n    pass\n",
+        'PATH = ("repos", "pulls", "1")\n',
+    ],
+)
+def test_github_adapter_still_rejects_pull_request_operations(tmp_path: Path, source: str) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(root, "providers/github.py", source)
+    assert any("forbidden Cloud operation" in e for e in vw.check_cloud_boundaries(root))
+
+
+def test_github_adapter_still_rejects_post_method(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(root, "providers/github.py", "client.post(url)\n")
+    assert any("non-read-only HTTP method" in e for e in vw.check_cloud_boundaries(root))
+
+
+@pytest.mark.parametrize(
+    ("rel", "source"),
+    [
+        ("services/x.py", "from zogo_cloud.providers import local_fixture\n"),
+        ("services/x.py", "from zogo_cloud.providers.local_checkout import LocalCheckoutAdapter\n"),
+        ("services/x.py", "import zogo_cloud.providers.local_checkout_git\n"),
+        ("x.py", "from .providers import local_checkout\n"),
+        ("x.py", "from .providers.local_fixture import LocalFixtureAdapter\n"),
+        ("providers/other.py", "from . import local_fixture\n"),
+        ("providers/other.py", "from .local_checkout import Disabled\n"),
+        ("providers/sub/other.py", "from .. import local_checkout\n"),
+        ("providers/__init__.py", "from .local_fixture import LocalFixtureAdapter\n"),
+    ],
+)
+def test_only_the_factory_may_import_local_providers(tmp_path: Path, rel: str, source: str) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(root, rel, source)
+    errors = vw.check_cloud_boundaries(root)
+    assert any("only providers/factory.py may import" in e for e in errors), errors
+
+
+def test_factory_and_the_local_modules_may_import_local_providers(tmp_path: Path) -> None:
+    root = _cloud_ws(tmp_path)
+    _write_cloud(
+        root,
+        "providers/factory.py",
+        "from zogo_cloud.providers.local_fixture import LocalFixtureAdapter\n"
+        "from zogo_cloud.providers.local_checkout import Disabled\n"
+        "from zogo_cloud.providers.local_checkout_git import GitCommitResolver\n",
+    )
+    _write_cloud(root, "providers/local_checkout_git.py", "from .local_checkout import Disabled\n")
+    _write_cloud(root, "providers/local_checkout.py", "from .local_checkout_git import X\n")
+    _write_cloud(root, "providers/github.py", "from .base import Y\nimport os\n")
+    assert [e for e in vw.check_cloud_boundaries(root) if "may import" in e] == []

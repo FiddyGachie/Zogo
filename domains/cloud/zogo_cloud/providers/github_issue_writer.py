@@ -6,6 +6,8 @@ import os
 
 import httpx
 
+from zogo_cloud.providers.http_client import GITHUB_API_VERSION
+
 
 class GitHubIssueWriter:
     def __init__(self, base_url: str = "https://api.github.com", timeout_seconds: int = 20) -> None:
@@ -31,7 +33,7 @@ class GitHubIssueWriter:
                 headers={
                     "Authorization": f"Bearer {secret}",
                     "Accept": "application/vnd.github+json",
-                    "X-GitHub-Api-Version": "2022-11-28",
+                    "X-GitHub-Api-Version": GITHUB_API_VERSION,
                     "Idempotency-Key": idempotency_key,
                 },
                 json={"title": title, "body": body},

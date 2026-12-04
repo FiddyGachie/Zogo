@@ -10,9 +10,9 @@ The specs `.kiro/specs/platform-foundation`, `.kiro/specs/mission-engine` and `.
 
 ### Honesty constraints
 
-- ZOGO Cloud imports scan files (SARIF, `pip-audit` JSON, `npm audit` JSON). No task adds a scanner integration, and no document or UI text may claim one (Requirement 7.16).
+- ZOGO Cloud imports scan files (SARIF, `pip-audit` JSON, `npm audit` JSON) for every provider (Requirement 7). Amended by tasks 37 to 47: for uploaded ZIPs only, ZOGO Cloud also runs a server-side dependency advisory audit in a sandboxed process (Requirements 32 to 38). Git-provider sources stay import-only (decision D19). No document or UI text may claim more than dependency advisories for pinned packages in the supported ecosystems, and the overclaim ban of Requirement 37 replaces the old scanner-phrase ban.
 - The `github` and `gitlab` providers are tested against the Stub_Provider_Server and recorded or synthetic fixtures. No live check has been run. No task, document or UI text may say a provider is "verified against the live service" until the opt-in Live_Tests have written an evidence file with `result` equal to `passed` for that provider and the claim gate accepts it (Requirements 23.11, 29.8, 29.9, 29.11). Fixtures that are not recorded from real tool output must be labelled synthetic in `docs/compatibility.md`.
-- The self-assessment script imports results produced by tools the developer runs (`pip-audit`, `pnpm audit`, `ruff`). ZOGO Cloud runs no scanner, and the script never creates an advisory identifier of its own (Requirement 31).
+- The self-assessment script imports results produced by tools the developer runs (`pip-audit`, `pnpm audit`, `ruff`). The script stays outside the Cloud app and the server-side analysis never uses it, and the script never creates an advisory identifier of its own (Requirement 31). Where this file earlier said that ZOGO Cloud runs no scanner, tasks 37 to 47 supersede it for `zip_upload` sources.
 - `local_checkout` is a development-only provider. It exists only WHERE `ZOGO_ENV` is `local` or `test`, and a simulated or local read is never described as a real-provider result (Requirement 30).
 - Forecasts are ordinal risk scenarios and never a prediction (Requirements 13.4, 13.8).
 - No task is marked complete without executed test evidence (Requirement 23.12).
@@ -571,8 +571,8 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
 - [ ] 26. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 27. Provider settings, repository names and capabilities
-  - [ ] 27.1 Extend `CloudSettings` for provider bindings and the new variables
+- [x] 27. Provider settings, repository names and capabilities
+  - [x] 27.1 Extend `CloudSettings` for provider bindings and the new variables
     - Replace the comma split of `ZOGO_CLOUD_CREDENTIAL_REFS` with the binding grammar `NAME`, `NAME=github`, `NAME=gitlab/{label}` (an entry without suffix binds to `github`); add `ZOGO_CLOUD_GITLAB_BASE_URLS`, the `ZOGO_CLOUD_GIT_*` timeout, deadline, response-size, page and marker-window variables, `ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT` and `ZOGO_CLOUD_LOCAL_CHECKOUT_MAX_DEPTH` with the ranges of the design table
     - Parse and validate the GitLab_Instance_Allowlist (grammar of R27.1, reserved label `gitlab-com`, https only, IP literals rejected, `localhost` and `http` only in `local` and `test`); fail startup with the variable name and no value
     - Startup checks: `ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT` non-empty outside `local` and `test`, or not an existing directory, exits non-zero before a port is bound; `ZOGO_CLOUD_GIT_API_BASE_URL` must be https in `staging` and `production`
@@ -580,7 +580,7 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - Unit tests: every grammar violation, a missing `.env.example` entry, binding resolution, a credential ref bound to another provider answering like an unlisted ref
     - _Requirements: 2.7, 23.1, 23.2, 23.21, 24.7, 27.1, 27.2, 27.8, 30.4_
 
-  - [ ] 27.2 Add `gitlab` and `local_checkout` to `Provider_Id` and implement `providers/full_names.py`
+  - [x] 27.2 Add `gitlab` and `local_checkout` to `Provider_Id` and implement `providers/full_names.py`
     - Per-provider `full_name` validators (GitHub and `local_fixture`: owner/repo; GitLab: 2 to 21 segments, charset, 100 per segment, 512 total; `local_checkout`: `local/{name}`) and the `ref` validator; replace the earlier pattern that accepted `../..`
     - `provider_instance` rules (`gitlab` only, default `gitlab-com`, must name an allowlist label); reject `base_url`, `url`, `host`, `api_url` and `endpoint` in `POST /cloud/repositories`
     - Canonical-name comparison after the provider response (case-insensitive) and the connection key `(provider_id, provider_instance, lower-cased canonical full_name)`
@@ -592,22 +592,22 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - For generated strings, an accepted name contains no `..` segment, no empty segment and no character outside the provider alphabet; validators are total and never raise
     - _Requirements: 24.2, 24.3, 24.4, 24.6_
 
-- [ ] 28. Provider transport, address guard and rate limiting
-  - [ ] 28.1 Implement `providers/base_urls.py` and `providers/address_guard.py`
+- [x] 28. Provider transport, address guard and rate limiting
+  - [x] 28.1 Implement `providers/base_urls.py` and `providers/address_guard.py`
     - Frozen `Mapping[label, ProviderBaseUrl]` built at startup from `gitlab-com` plus the allowlist; the repository row stores the label only
     - `Blocked_Address_Range` classification for every environment as listed in R27.3, including IPv4-mapped, NAT64 and 6to4 addresses classified by the embedded IPv4 address
     - Resolve all A and AAAA records, refuse when any address is blocked, connect to the validated address without a second resolution, verify TLS with the system trust store
     - Startup resolution check in `staging` and `production` (exit on a blocked address, warn on an unresolvable host); Audit_Event `provider_base_url_blocked` with provider, instance and range name only
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.6, 27.7, 27.8_
 
-  - [ ] 28.2 Implement `providers/http_client.py`, `rate_limit.py` and `retry.py`
+  - [x] 28.2 Implement `providers/http_client.py`, `rate_limit.py` and `retry.py`
     - `Provider_Http_Client`: method allowlist of `GET` and `HEAD`, no redirects, `trust_env=False`, four timeouts plus an operation deadline, streamed body with a byte cap, JSON nesting limit 64, URL built from base URL plus fixed template plus percent-encoded segments (raw path, probe P7), no URL taken from a body or `Link` header
     - Credential read from the named environment variable per request, sent only in a header, registered with the Redactor, never logged; spans `zogo.cloud.git_request` and counter `zogo_cloud_git_requests_total` without credential, path or repository name
     - Rate_Limit_State for `X-RateLimit-*` and `RateLimit-*`, wait when the reset is within 30 s, otherwise `git_provider_rate_limited`; retry only `GET`, at most 2 times, honouring `Retry-After` up to 30 s and the deadline; pagination by `page` and `per_page=100`, `X-Next-Page`, page cap, marker-window flag
     - Outcome mapping of R24.9 in one table-driven function; blob size cap and `base64`-only decoding
     - _Requirements: 24.8, 24.9, 24.10, 24.11, 24.12, 24.13, 24.14, 23.18_
 
-  - [ ] 28.3 Write transport and SSRF tests (not optional)
+  - [x] 28.3 Write transport and SSRF tests (not optional)
     - Address-range table for each range (first, last, interior, just outside) in each environment, embedded-IPv4 cases, a host with one public and one private address, the rebinding resolver double, a request body naming `base_url`, a label outside the allowlist, every allowlist grammar violation
     - Transport: a non-GET method raises before network activity, redirect not followed, oversized body aborted, nesting limit, retry schedule with a fake clock, rate-limit wait versus fail, canary token absent from logs, spans, metrics, events, Evidence_Items, API bodies and exception strings across every outcome of R24.9
     - Counting-transport negative test: Tenant B naming a `repository_id`, `scan_import_id` or `finding_id` of Tenant A, a Dispatch_Record of another tenant, and a `credential_ref` of another binding each produce zero provider requests
@@ -617,47 +617,47 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - For generated IPv4, IPv6 and embedded forms, classification equals the classification of the embedded IPv4 address and an always-blocked range is blocked in every environment
     - _Requirements: 27.3_
 
-- [ ] 29. GitHub live adapter, GitLab adapter and provider factory
-  - [ ] 29.1 Rebuild `GitHubAdapter` on `Provider_Http_Client`
+- [x] 29. GitHub live adapter, GitLab adapter and provider factory
+  - [x] 29.1 Rebuild `GitHubAdapter` on `Provider_Http_Client`
     - Replace the per-call client and string-built URLs of `providers/github.py`; endpoints, typed models, `truncated` handling, pull-request exclusion, Commit_SHA of 40 lowercase hex, `X-GitHub-Api-Version` from one constant (value from probe P6, not assumed)
     - `classify_github_scopes` replaces `classify_credential`; the rejection code is `credential_write_scope_detected` for the API and the Task; evaluate `X-OAuth-Scopes` on every response and stop sending the credential after a write scope
     - Keep `github_issue_writer.py` the only module with a non-GET method; it uses the client rules (timeouts, no redirects, address guard, version constant) and the credential of `ZOGO_CLOUD_ISSUE_CREDENTIAL_REF` only; Requirement 17 is unchanged
     - Do not claim GitHub Enterprise Server
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.7, 25.8, 2.5, 2.6, 2.7, 2.8, 3.14_
 
-  - [ ] 29.2 Implement `GitLabAdapter` and the GitLab credential check
+  - [x] 29.2 Implement `GitLabAdapter` and the GitLab credential check
     - Read methods and endpoints of R26.1 over the client with `PRIVATE-TOKEN`; visibility mapping, tree entry types and modes, `size` null, non-40-hex Commit_SHA treated as `assessment_commit_unresolved`
     - Token self-inspection (`GET /personal_access_tokens/self`) before any repository request: accept only `read_api`, `read_repository`, `read_user`; reject any other or unknown scope with `credential_write_scope_detected`; attestation fallback with the Limitation `credential_scope_unverified` when inspection is unavailable (probe P9); repeat the inspection at the start of every assessment and record a changed result as an Audit_Event
     - Evidence_Item `source` `git:gitlab:{provider_instance}:{full_name}@{commit_sha}` and `provenance.provider_instance`; no GitLab issue writer; `patch` remediation allowed, `issue` refused
     - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6, 26.7, 26.8, 26.9, 26.10, 26.11, 2.7, 2.8, 2.9_
 
-  - [ ] 29.3 Implement `providers/factory.py`, error codes and API error documentation
+  - [x] 29.3 Implement `providers/factory.py`, error codes and API error documentation
     - The only importer of `local_fixture` and `local_checkout`; builds `ProviderEndpoint(provider_id, provider_instance, base_url, credential_ref)` from the stored connection inside the Request_Context tenant and app; `provider_not_enabled` for a disabled provider
     - Add only the codes the requirements need (`provider_base_url_not_allowed`, `credential_write_scope_detected` and the existing three); list them in `docs/API-ERRORS.md`
     - _Requirements: 24.9, 24.16, 27.6, 3.15, 30.12, 20.13_
 
-  - [ ] 29.4 Write shared provider contract tests and GitLab stub tests
+  - [x] 29.4 Write shared provider contract tests and GitLab stub tests
     - `tests/contract/cloud_providers/test_adapter_contract.py` parametrised over `GitHubAdapter`, `GitLabAdapter`, `LocalFixtureAdapter` and `LocalCheckoutAdapter`: only GET and HEAD, typed models, 40-hex Commit_SHA, truncated or oversized listing is `repository_too_large`, blob identifier recomputation, pull request is not an issue, marker window flag, unknown file and inaccessible file give one error shape, no token in any captured output
     - The 19 GitLab cases of R26.12 against the Stub_Provider_Server; GitHub cases for classic write scope, fine-grained attested, rate limit and truncated tree
     - Recorded or synthetic responses under `tests/fixtures/cloud/providers/{github,gitlab}/`; every file labelled `synthetic` or `recorded` (date, tool) in `docs/compatibility.md`, and all `synthetic` until a live run exists
     - Negative tests: write-scope token sends no further request, a secret in a request body is rejected, a disallowed base URL and a credential bound to another host send nothing
     - _Requirements: 24.15, 26.12, 25.5, 2.10, 2.11, 29.9_
 
-- [ ] 30. `local_checkout` provider (development only)
-  - [ ] 30.1 Implement `providers/local_checkout.py`
+- [x] 30. `local_checkout` provider (development only)
+  - [x] 30.1 Implement `providers/local_checkout.py`
     - Enablement only WHERE `ZOGO_ENV` is `local` or `test`; the constructor raises before touching the file system otherwise; root resolved once, never from a request
     - Hard exclusions (`.env`, `.env.*`, `.git`, `node_modules`, `.venv`, `venv`, `build`, `dist` and the cache directories of R30.5) applied before listing or opening; `file_skipped` counts per category with no path; Limitation `local_files_excluded`
     - Confinement: root-relative validated segments, `lstat` first, links and reparse points not followed, real-path ancestor check, `st_dev` and `st_ino` comparison after open, Windows reserved names, nested `.git` as submodule, depth cap
     - Limits, blob identifiers computed from bytes, `read_blob` only for an identifier listed in the same operation; canonical name `local/{sanitised basename}`; no absolute path in any output; no write below the root
     - _Requirements: 30.1, 30.2, 30.3, 30.4, 30.5, 30.6, 30.7, 30.10, 30.11, 30.12_
 
-  - [ ] 30.2 Implement `providers/local_checkout_git.py`, Snapshot fields and the web notice
+  - [x] 30.2 Implement `providers/local_checkout_git.py`, Snapshot fields and the web notice
     - Exactly `git rev-parse HEAD` and `git status --porcelain=v1 -z --untracked-files=normal`, argument list, minimal environment, timeout, 1 MiB cap, output reduced to a boolean and a count; `HEAD` re-read after ingestion
     - `working_tree_dirty` on the Snapshot, Limitation `working_tree_dirty`, provenance `working_tree` true, Evidence_Item `source` `git:local_checkout:{full_name}@{commit_sha}`; scope statement names provider, short commit and dirty value
     - Add `scripts/cloud_subprocess_allowlist.txt` (this module only) and change C3 to honour it (conflict K2)
     - _Requirements: 30.8, 30.9, 30.13, 1.4_
 
-  - [ ] 30.3 Write `local_checkout` tests (not optional)
+  - [x] 30.3 Write `local_checkout` tests (not optional)
     - Temporary Git repository for every case of R30.15: traversal entry and `ref` of `../x`, link to a file and to a directory outside the root, link inside the root, junction (skipped with a reason on other platforms), file swapped for a link between list and read, `.env`, `.env.local`, `.env.example`, `config/.env` never opened (counting `open` wrapper), `.git`, `node_modules`, submodule, oversize file, too many files, binary file, depth cap, content change between list and read, moving `HEAD`, clean and dirty tree, root that is not a repository, missing Git executable, `ZOGO_ENV` of `staging`, `production`, `development` and empty (all `provider_not_enabled`), a request with `credential_ref`, a second tenant naming the first tenant's `repository_id`
     - Canary directory name appears only inside the canonical `full_name`; tree, modification times and Git index of a fixture root are unchanged after connect, ingest and verify
     - _Requirements: 30.3, 30.5, 30.6, 30.7, 30.8, 30.10, 30.11, 30.12, 30.15, 21.1_
@@ -666,30 +666,30 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - **Property 39: Local checkout path guard never leaves the root**
     - **Validates: Requirements 30.6, 30.16**
 
-- [ ] 31. Cloud web: connect, scan-import and start-assessment forms
-  - [ ] 31.1 Add pure form logic and the capabilities hook in `apps/cloud-web/src/forms/`
+- [x] 31. Cloud web: connect, scan-import and start-assessment forms
+  - [x] 31.1 Add pure form logic and the capabilities hook in `apps/cloud-web/src/forms/`
     - Validators for `full_name` per provider (convenience only, the server decides), `credential_ref` pattern `^[A-Z][A-Z0-9_]{2,63}$`, token-prefix rejection (`ghp_`, `gho_`, `ghs_`, `ghu_`, `github_pat_`, `glpat-`), file size check against `capabilities.max_scan_bytes`, Idempotency-Key lifecycle, field-error mapping from `error.details`
     - Typed request builders that send only the permitted fields, so no body or URL can carry `tenant_id`, `app_id`, `base_url` or a token
     - _Requirements: 28.2, 28.3, 28.7, 28.10, 24.1_
 
-  - [ ] 31.2 Implement the connect-repository form on `/repositories`
+  - [x] 31.2 Implement the connect-repository form on `/repositories`
     - Built only from `@zogo/ui` primitives; provider select from `capabilities`, GitLab instance select, `full_name` with per-provider hint, `credential_ref` labelled as a server variable name (text input, `autocomplete="off"`), attestation checkbox with the help text that ZOGO cannot verify the claim; `local_checkout` hides credential and attestation and shows the permanent LOCAL notice
     - Loading, empty, error (`role="alert"`, correlation id, focus on summary, offending scope names for `credential_write_scope_detected`) and success (`role="status"` with `repository_id`, canonical name, credential-check result text) states; hidden for `viewer` and `member`; disabled in the sample workspace; `Providers unavailable` when capabilities fail
     - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5, 28.11, 28.12, 28.13, 28.14, 30.13_
 
-  - [ ] 31.3 Implement the scan-import form and the start-assessment action on `/repositories/:repositoryId`
+  - [x] 31.3 Implement the scan-import form and the start-assessment action on `/repositories/:repositoryId`
     - Import: format select (`sarif`, `pip_audit`, `npm_audit`), `.json` and `.sarif` file input, optional `generated_at` for the two formats without timestamp, bytes sent as the body with the right `Content-Type`, no parsing or preview, `aria-busy` while pending, `scan_import_invalid` detail list without submitted values
     - Assessment: optional `ref`, checkbox group of imported scans inside `fieldset` and `legend`, horizon select, stable Idempotency-Key per attempt, link to `/assessments/{assessment_id}` on success; the `issue` remediation control replaced by the fixed text for non-GitHub repositories
     - No UI text claims a provider is verified against the live service, mentions the self-assessment script, or says ZOGO runs scanners
     - _Requirements: 28.6, 28.7, 28.8, 28.9, 28.10, 28.11, 28.12, 28.13, 28.14, 22.20, 31.13_
 
-  - [ ] 31.4 Write Vitest, Playwright and axe tests
+  - [x] 31.4 Write Vitest, Playwright and axe tests
     - Vitest: every form state, Role hiding, field-error mapping, token-prefix rejection clears the field and sends nothing, Idempotency-Key stable across a retry and new after success or an input change, no forbidden field in any body or URL
     - Playwright: connect the `local_fixture` repository, import a scan and start an assessment through the forms; a keyboard-only run; axe in idle, pending, error and success states; a `local_checkout` variant only WHERE the test API sets `ZOGO_ENV=test` and a temporary root
     - _Requirements: 22.21, 28.14, 28.15, 28.16_
 
 - [ ] 32. Self-assessment script (`pnpm cloud:self-assess`)
-  - [ ] 32.1 Implement `scripts/cloud_self_assess.py` and `scripts/cloud_self_assess_lib/`
+  - [x] 32.1 Implement `scripts/cloud_self_assess.py` and `scripts/cloud_self_assess_lib/`
     - Environment gate (exit 2 unless `ZOGO_ENV` is `local` or `test`), loopback-only `--api-url`, `Bearer test:{subject}` auth, PASS, FAIL and SKIP lines with names only, exit codes 0, 1 and 2, no import of `zogo_cloud`; add the root `package.json` script `cloud:self-assess` (`uv run python scripts/cloud_self_assess.py`)
     - Scan producers: `uv export --frozen --no-hashes --no-emit-project` then `pip-audit` JSON imported unchanged; `pnpm audit --json` imported unchanged only for `auditReportVersion` 2, converted by `convert_pnpm_audit` only for the `advisories` shape, otherwise `format_unrecognised`; `ruff check --select S --output-format sarif --no-cache --exit-zero .` with the repository configuration, `tool_unsupported` when SARIF is unavailable (probe P8)
     - Tool outcomes `tool_missing`, `offline_unavailable`, `tool_failed`, `skipped` with reasons holding no path or tool message; flags `--skip-pip-audit`, `--skip-pnpm-audit`, `--skip-ruff`, `--offline`
@@ -698,7 +698,7 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - Wording everywhere: "imports results produced by tools you run"
     - _Requirements: 31.1, 31.2, 31.4, 31.5, 31.6, 31.7, 31.8, 31.9, 31.10, 31.11, 31.12, 31.13_
 
-  - [ ] 32.2 Write default-run tests for the script (no network, no running API)
+  - [x] 32.2 Write default-run tests for the script (no network, no running API)
     - Environment gate and loopback rule, conversion against a pnpm `advisories` fixture and an `auditReportVersion` 2 fixture (each labelled recorded or synthetic in `docs/compatibility.md`), `format_unrecognised`, `tool_missing`, `offline_unavailable`, `tool_failed` with fake runners, the cross-check with an identifier absent from the scan files, snapshot scrubbing (drive path, `/Users/` path, token-like value, canary credential), exit codes
     - Add `docs/evidence/schema/cloud-self-assessment.schema.json` and validate the snapshot against it
     - _Requirements: 31.1, 31.2, 31.5, 31.6, 31.8, 31.10, 31.12, 31.16_
@@ -707,7 +707,7 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - **Property 40: pnpm audit conversion copies only input values**
     - **Validates: Requirements 31.5, 31.6, 31.17**
 
-  - [ ] 32.4 Add static checks C12 to C15 and `docs/CLOUD-SELF-ASSESSMENT.md`
+  - [x] 32.4 Add static checks C12 to C15 and `docs/CLOUD-SELF-ASSESSMENT.md`
     - C12 (script not imported or named by the app, CI or deploy), C13 (`ZOGO_CLOUD_LOCAL_CHECKOUT_ROOT` absent from `deploy.yml` and deployment tables; only `providers/factory.py` imports `local_checkout` and `local_fixture`), C14 (`local_checkout_git.py` argv and no `shell=True`), C15 (scanner phrases banned in the script, its library and the new doc); extend C3 for the subprocess allowlist
     - Document Path 1 (live, manual: `FiddyGachie/Zogo`, fine-grained token limited to that repository with `Contents: read` and `Metadata: read`, operator-named variable listed in `ZOGO_CLOUD_CREDENTIAL_REFS`, attestation, remote default branch can differ from the working copy, `not verified live` until task 35 passes) and Path 2 (offline: prerequisites, step statuses, files written)
     - _Requirements: 31.3, 31.13, 31.14, 30.14, 30.8_
@@ -717,26 +717,26 @@ All 13 decisions of the Resolved Decisions section of `design.md` are accepted, 
     - Run the script on the maintainer machine, record network need and which scans were `SKIP`, and record the dated, scrubbed snapshot only when no step FAILed
     - _Requirements: 31.15, 31.11, 31.12, 19.8_
 
-- [ ] 33. Live-test harness, claim gate and documentation
-  - [ ] 33.1 Implement the opt-in Live_Tests harness
+- [x] 33. Live-test harness, claim gate and documentation
+  - [x] 33.1 Implement the opt-in Live_Tests harness
     - `tests/integration/cloud_live/` with marker `live_provider` excluded by default in `pyproject.toml` (`-m "not live_provider and not self_assessment"`); session fixture reads the `ZOGO_CLOUD_LIVE_TEST_*` variables, skips naming missing variables only, counts requests, rejects any method but GET and HEAD and the 61st request
     - Checks of R29.4 per provider, `--write-live-evidence` writes the Live_Evidence_File atomically after scanning for the credential value; a detected write scope never produces `passed`
     - Add `docs/evidence/schema/provider-live.schema.json`; never create an evidence file from a stub, fixture or skipped run
     - _Requirements: 29.1, 29.2, 29.3, 29.4, 29.5, 29.6, 29.7_
 
-  - [ ] 33.2 Implement the Live_Claim gate in `scripts/validate_workspace.py` and test it
+  - [x] 33.2 Implement the Live_Claim gate in `scripts/validate_workspace.py` and test it
     - Regex of R29.8 over `README.md`, `docs/`, `apps/cloud-web/README.md` and the Cloud_Web source; fail on a missing, invalid, non-`passed`, stale (`adapter_sha256` changed) or instance-mismatched evidence file
     - Tests with a passing, failing, stale and secret-bearing evidence fixture, no network
     - _Requirements: 29.8, 29.10_
 
-  - [ ] 33.3 Update documents (wording stays `not verified live`)
+  - [x] 33.3 Update documents (wording stays `not verified live`)
     - `docs/DEPLOYMENT.md`: credential types per provider, scope-detection limits, minimum permissions, shared operator credential namespace, `ZOGO_CLOUD_GITLAB_BASE_URLS`, private self-managed GitLab not reachable in `staging` and `production`, `local_checkout` development-only and unset in deployments
     - `docs/THREAT-MODEL.md`: SSRF residual risk, `local_checkout` host-wide read, credential bindings
     - `docs/compatibility.md`: GitHub version header value and probe P6 result, GitLab `/api/v4`, probes P7 to P9, fixture provenance, and per provider and instance `not verified live`; replace the line "GitHub REST API version header: not implemented or verified" with the actual state
     - `README.md`, `apps/cloud-web/README.md` (replace "GitHub is stub/fixture-only" with the four-provider statement and add the three forms to the routes table), `config/sample-data/README.md` (the SKIP row for a real Git provider names GitHub and GitLab) and `docs/verification/cloud-security-reconciliation.md` (new rows for tasks 27 to 35, existing rows unchanged until evidence exists); state the accepted status of D11 and D13 as amended
     - _Requirements: 2.18, 23.11, 25.6, 27.10, 29.9, 30.14, 31.14_
 
-- [ ] 34. Checkpoint - Providers, forms and self-assessment
+- [x] 34. Checkpoint - Providers, forms and self-assessment
   - Ensure all tests pass, ask the user if questions arise.
   - Run `uv run pytest tests/unit tests/contract`, `pnpm --filter cloud-web test`, the Playwright forms test and `uv run python scripts/validate_workspace.py`; record the executed output
 
@@ -878,7 +878,212 @@ No upstream conflict is open (see the section Upstream alignment in `design.md`)
     { "id": 50, "tasks": ["35.1"] },
     { "id": 51, "tasks": ["35.2", "35.4"] },
     { "id": 52, "tasks": ["35.3"] },
-    { "id": 53, "tasks": ["36"] }
+    { "id": 53, "tasks": ["36"] },
+    { "id": 54, "tasks": ["37.1"] },
+    { "id": 55, "tasks": ["37.2", "38.1", "40.1"] },
+    { "id": 56, "tasks": ["37.3", "38.2", "40.2", "40.3"] },
+    { "id": 57, "tasks": ["38.3", "38.4", "39.1", "40.4", "40.5", "41.1"] },
+    { "id": 58, "tasks": ["39.2", "41.2"] },
+    { "id": 59, "tasks": ["39.3", "42.1"] },
+    { "id": 60, "tasks": ["41.3", "42.2"] },
+    { "id": 61, "tasks": ["39.4", "41.4", "41.5", "43.1"] },
+    { "id": 62, "tasks": ["43.2", "42.3"] },
+    { "id": 63, "tasks": ["43.3", "41.6"] },
+    { "id": 64, "tasks": ["43.4", "42.4"] },
+    { "id": 65, "tasks": ["44"] },
+    { "id": 66, "tasks": ["45.1"] },
+    { "id": 67, "tasks": ["45.2"] },
+    { "id": 68, "tasks": ["45.3"] },
+    { "id": 69, "tasks": ["45.4"] },
+    { "id": 70, "tasks": ["46"] },
+    { "id": 71, "tasks": ["47"] }
   ]
 }
 ```
+
+---
+
+## Amendment tasks: code ZIP upload and server-side dependency analysis
+
+These tasks implement Requirements 32 to 38 and the ZIP amendment of `design.md`. Existing tasks 1 to 36 keep their numbers and checkboxes. Where an earlier task says that ZOGO Cloud runs no scanner (1.2 check C7, 8.x, 25.x, 32.4 check C15, 33.3 documents), tasks 42.2 and 42.4 supersede that text. No task in this amendment installs a package, creates the analyser environment, downloads a repository or reads or edits `.env`. Installation and network use are done by the owner (tasks 41.6 and 45.x). Tasks that touch the same migration, the shared adapter protocol or `scripts/validate_workspace.py` are in different waves.
+
+- [ ] 37. ZIP settings, migration and models
+  - [x] 37.1 Add the ZIP and analysis settings
+    - Add every variable of the table in Requirement 37 criterion 6 to `CloudSettings` with ranges, startup failure naming the variable only, and the cross checks (`ZOGO_CLOUD_ZIP_MAX_BYTES` not above `ZOGO_STORAGE_MAX_OBJECT_BYTES`, work directory rules, analyser home required when analysis is enabled, kernel sandbox requirement fixed to `true` outside `local` and `test`)
+    - List each variable in `.env.example` with an empty or default value and no secret; do not read or edit `.env`
+    - Unit tests: every range violation, every cross check, a missing `.env.example` entry
+    - _Requirements: 33.2, 33.8, 35.4, 35.6, 37.6, 23.1, 23.2, 23.20_
+
+  - [-] 37.2 Create Alembic revision `cloud_security_0003`
+    - Check the current Alembic head first and add the revision at the single head (conflict K13); do not edit an applied revision
+    - Tables `cloud_zip_upload` and `cloud_analysis_run`; columns `cloud_scan_import.origin`, `cloud_snapshot.snapshot_digest` with the exactly-one-of CHECK and the digest pattern CHECK; extend the CHECKs for `provider_id` (`zip_upload`), `format` (`osv_batch`), Limitation codes, observation types and the `server_analysis` source type; forced RLS, grants without `DELETE` or `TRUNCATE`, composite tenant keys, unique key (`snapshot_id`, `analysis_run_id`, `tool_name`)
+    - Tests: upgrade, downgrade and upgrade with a zero-line schema dump difference, RLS isolation for each new table, CHECK rejections
+    - _Requirements: 37.7, 23.8, 21.1, 21.3, 21.4_
+
+  - [ ] 37.3 Add models, `SnapshotRef`, Limitation texts and repository functions
+    - Pydantic models with `extra="forbid"` for Zip_Upload, Analysis_Run and the status body; `SnapshotRef` as the return type of `resolve_ref` with the existing adapters wrapped; Snapshot identity mapping of the design table; evidence `source` and Provenance additions
+    - Add the new Limitation codes with fixed texts to `limitations.py` and the table-driven present and absent fixtures; add the `server_analysis_not_run` condition for non-ZIP providers
+    - Repository functions for the new tables, idempotent by unique key, tenant scoped
+    - Tests: wrapped commit refs unchanged for existing adapters, Snapshot CHECK, Limitation present and absent cases
+    - _Requirements: 32.8, 10.1, 34.14, 9.5_
+
+- [ ] 38. Archive inspection and safe unpacking
+  - [x] 38.1 Implement `zip/names.py`, `zip/limits.py` and `zip/inspect.py`
+    - Name normalisation and the rejection table, exclusion rules shared with `local_checkout`, central-directory pass with all limits, encryption and method checks, symlink and special-file rejection, own overlap check, duplicate check, root stripping
+    - _Requirements: 33.2, 33.3, 33.4, 33.5, 33.6, 33.9_
+
+  - [-] 38.2 Implement `zip/workdir.py`, `zip/unpack.py` and `zip/retention.py`
+    - Work directory validation, per-run 0700 directory, the write algorithm (`O_EXCL`, `O_NOFOLLOW`, real-path ancestor check, chunked streaming with actual-byte counting), read-only result, cleanup in `finally`, non-following delete, startup and periodic sweeps, object expiry sweep with Audit_Events
+    - _Requirements: 33.7, 33.8, 33.10, 33.11, 33.12, 32.10_
+
+  - [ ] 38.3 Write the malicious-archive tests (not optional)
+    - `tests/helpers/zip_builder.py` generating every archive of Requirement 33 criterion 14 in the test (hand-written headers where `zipfile` refuses), assertions of reason code, no file outside the work directory (parent snapshot before and after), work directory deleted, counting wrapper showing zero reads of excluded entries, memory peak check under the sandbox variant
+    - Run on the Windows and Linux CI runners
+    - _Requirements: 33.14, 33.9, 33.12_
+
+  - [ ]\* 38.4 Write property tests P41 and P43
+    - **Property 41: normalised entry names never escape the root**
+    - **Property 43: unpack leaves only confined regular files within limits**
+    - **Validates: Requirements 33.4, 33.15**
+
+- [ ] 39. ZIP provider, upload API and mission type
+  - [ ] 39.1 Implement `ZipUploadAdapter`, factory wiring and capabilities
+    - Read methods over the Unpack_Directory with the confinement rules of Requirement 30 criterion 6, blob identifiers, `operation_not_supported` for issue methods, constructed only by the provider factory; `capabilities.zip` and `capabilities.analysis` without paths or addresses; contract-test parametrisation
+    - _Requirements: 32.1, 32.2, 32.13, 30.6, 30.7_
+
+  - [ ] 39.2 Implement `ZipService` and the routes
+    - Connect rules for `zip_upload`, streaming upload with the byte cap, hash and magic check, Idempotency-Key, quota, discarded client file name, storage key from the tenant, status, list and cancel endpoints, `remediation_provider_unsupported` for ZIP sources, error codes in `docs/API-ERRORS.md`
+    - Routes call the service only (C6) and the API never opens the archive (static test)
+    - _Requirements: 32.1, 32.3, 32.4, 32.5, 32.6, 32.7, 32.9, 32.14, 36.1, 36.2, 36.4_
+
+  - [ ] 39.3 Implement `cloud_zip_assessment`, `cloud_zip_unpack` and the Terminal_Hook
+    - Deterministic planner, Tool registration flags (`read`, `db_writing` `app_cloud`), cleanup hook for every terminal state, `ingest` reads from the Unpack_Directory, Mission-to-status mapping (`status.py`), `cld.commit_pinned` extension
+    - Update the Tool_Registry enumeration checks C8 and C11
+    - _Requirements: 34.2, 33.1, 33.11, 33.12, 36.2, 16.9_
+
+  - [ ] 39.4 Write isolation, durability and retention tests (not optional)
+    - Tenant B naming tenant A's identifiers (same 404, zero storage reads), Dispatch tenant mismatch, idempotent replay, identical bytes uploaded twice, restart after `unpack` and after `audit`, retention expiry and `source_expired`, quota, discarded file-name canary, status mapping table
+    - _Requirements: 32.9, 32.10, 32.11, 32.15, 33.11, 36.2_
+
+- [ ] 40. Analysis sandbox and advisory egress (no Docker)
+  - [x] 40.1 Implement `analysis/registry.py` and `analysis/inventory.py`
+    - Registry entries without pins (pins are written by task 41.6 only), argv templates, host allowlist constants (empty until probe Z1), inventory builder from the shared `parse_manifests`, validators, `non_registry_source` skip, package cap, inventory file writer limited to `name==version` lines
+    - _Requirements: 34.3, 34.5, 34.6_
+
+  - [ ] 40.2 Implement `analysis/launcher.py`, `bootstrap.py`, `jobobject.py` and `sandbox_probe.py`
+    - Argument-list start, minimal environment allowlist, scratch directory, caps, process-group kill, version check, output cap and model parse, profile selection by executed probes, Landlock and `setrlimit` bootstrap through `ctypes`, Windows Job Object, `analysis_sandbox_unavailable` mapping, `analysis_sandbox_partial` Limitation
+    - Add `analysis/launcher.py` to `scripts/cloud_subprocess_allowlist.txt`; no other new module imports `subprocess`
+    - _Requirements: 35.1, 35.2, 35.3, 35.4, 35.5, 35.6, 35.7, 35.11_
+
+  - [ ] 40.3 Implement `analysis/egress_proxy.py`
+    - Loopback CONNECT proxy with per-run credential, exact host allowlist, port 443 only, address guard reuse, connect to the validated IP, byte, request and idle caps, no path or package name in logs
+    - _Requirements: 35.8, 35.10_
+
+  - [ ] 40.4 Write sandbox and egress tests and `scripts/analysis_sandbox_probe.py` (not optional)
+    - Fake analyser scripts for environment dump (canary absent), outside-file read, disallowed connections (IP literal, private address, `localhost`, `169.254.169.254`, allowed name with extra label, allowed name on another port, resolver double returning a private address), memory, loop, fork, output flood, error exit and invalid JSON; profile-specific tests with printed skip reasons; probe script output test
+    - _Requirements: 35.12, 35.13, 35.2, 35.8_
+
+  - [ ]\* 40.5 Write property test P42 for inventory lines
+    - **Property 42: every inventory line matches the allowed pattern**
+    - **Validates: Requirements 34.6, 34.16**
+
+- [ ] 41. Analysers, results, evidence and probes
+  - [ ] 41.1 Implement `analysis/osv_client.py` and the `osv_batch` model
+    - `POST /v1/querybatch` and `GET /v1/vulns/{id}` only, validated ids, one-segment encoding, no redirects, no URL from a response, response caps, address guard, batching from the probe result, raw records kept; add `analysis/osv_client.py` to the C5 exception
+    - _Requirements: 34.3, 35.1, 35.9_
+
+  - [ ] 41.2 Implement `analysis/pip_audit_runner.py` and `analysis/results.py`
+    - Fixed argv, output model for the pinned JSON shape, skipped-dependency handling, conversion to Scan_Import rows with `origin=server_analysis`, unchanged raw output stored through the Storage_Adapter, importer rejection of `osv_batch` and of any user-supplied origin
+    - _Requirements: 34.3, 34.8, 34.9, 7.17_
+
+  - [ ] 41.3 Implement `cloud_zip_audit`, Analysis_Run persistence and evidence mapping
+    - The Task flow of the design, ecosystem statuses, Limitations (`advisory_data_unavailable`, `packages_not_audited`, `analysis_unavailable`, `analysis_scope_dependencies_only`, `analysis_sandbox_partial`), `observed` Evidence_Items with tool name, version, host and time, `server_analysis` Max_Age, fenced writes, process-group kill on Lease reclaim, retry safety
+    - _Requirements: 34.2, 34.8, 34.10, 34.11, 34.12, 34.14, 34.15_
+
+  - [ ] 41.4 Implement `cld.analysis_provenance` and the three scope statements
+    - Verifier of Requirement 34 criterion 13 including the text search of every `vulnerability_id` in the stored output; replace the scope strings in `report/projection.py` and `routes.py` with the three fixed texts; zero-result sentence; Z-009 style corruption tests (an invented id, a wrong tool version, a host outside the allowlist)
+    - _Requirements: 34.13, 34.11, 20.4, 16.12_
+
+  - [ ] 41.5 Write analysis tests with recorded or synthetic outputs (not optional)
+    - Cases of Requirement 34 criterion 16 against a fake analyser executable and a Stub_Provider_Server playing the advisory host; fixtures labelled recorded or synthetic in `docs/compatibility.md`; option-injection lockfile lines never reach an inventory file or a request (counting transport); unavailable or partial advisory data never becomes "no vulnerabilities"
+    - _Requirements: 34.16, 34.11, 34.6_
+
+  - [ ] 41.6 Run the compatibility probes and pin the analysers (BLOCKED on owner approval)
+    - **Blocked until the owner** approves installation and network use, runs `scripts/setup_analysers.py` (written and tested in this task, not run by it) to create `ZOGO_CLOUD_ANALYSER_HOME`, and names the target host
+    - Run probes Z1 to Z12, record each result in `docs/compatibility.md`, then write the pins and observed hosts into `analysis/registry.py`; until then `cloud_zip_audit` fails with `analyser_unavailable` and the documents say `not verified`
+    - _Requirements: 34.3, 37.8, 35.13_
+
+- [ ] 42. Claims policy, static checks and documents
+  - [ ] 42.1 Extend the Banned_Claims_List and its tests
+    - Add the overclaim patterns of Requirement 37 criterion 3 to `banned_claims.json`; at least 15 violating and 15 acceptable phrases (including the Analysis_Scope_Statement, the zero-result sentence and every new Limitation text); negation exceptions kept
+    - _Requirements: 37.3, 13.10, 13.11_
+
+  - [ ] 42.2 Update the static checks in `scripts/validate_workspace.py`
+    - C7: remove the scanner-phrase ban, add the overclaim patterns, the required sentences (`Git repositories are import-only`, the Analysis_Scope_Statement) and the ban on sentences that attribute analysis to Git sources; C15 amended; C3 and C14 accept `analysis/launcher.py`; new C16 (launcher argv lists only, no `shell=True`); C5 exception for `analysis/osv_client.py`; C8 and C11 updated for the two new Tools; tests with one failing and one passing fixture per rule
+    - _Requirements: 37.3, 37.5, 1.4, 35.1, 7.16_
+
+  - [ ] 42.3 Write `docs/CLOUD-ANALYSIS.md`, and update `docs/DEPLOYMENT.md`, `docs/THREAT-MODEL.md` and `docs/API-ERRORS.md`
+    - What is uploaded, read, excluded, retained and sent to which advisory service; the profile table with what each enforces and does not; the Git-sources decision; operator setup of the analyser environment (owner-run); Landlock not assumed on any host; threat rows of the ZIP amendment
+    - _Requirements: 37.9, 35.6, 35.13, 32.10_
+
+  - [ ] 42.4 Rewrite the scope text everywhere the old statement stands
+    - `README.md`, `apps/cloud-web/README.md` (Scope list and Data scope strip), `docs/compatibility.md` (scan-inputs bullet, plus `not verified` lines for analysers and `not exercised against real repositories`), `docs/CLOUD-SELF-ASSESSMENT.md` (wording and the relationship: the script stays outside the app and the server-side analysis never uses it), `docs/verification/cloud-security-reconciliation.md` (new rows)
+    - Do this only in the same change that ships the code it describes, so documents never claim an analysis that does not exist yet
+    - _Requirements: 37.2, 37.1, 31.13_
+
+- [ ] 43. Cloud web: ZIP upload and analysis status
+  - [ ] 43.1 Add form logic and the capabilities hook for ZIP and analysis
+    - Size check, label validator, Idempotency-Key lifecycle, polling schedule with an injectable clock, status and reason-code mapping with fixed texts, request builders that send only the allowed fields (no file name)
+    - _Requirements: 36.5, 36.6, 36.7, 36.8_
+
+  - [ ] 43.2 Implement the `Upload code ZIP` connect option and the upload form
+    - Built from `@zogo/ui` primitives, limits, exclusions, Analysis_Scope_Statement and disclosure text, all states of the design table, Role hiding, sample workspace disabled
+    - _Requirements: 36.5, 36.6, 36.10, 36.11_
+
+  - [ ] 43.3 Implement the analysis status view and the analyses list
+    - Stage list, counters, profile in words, ecosystem results, `role="alert"` for failures with reason code and correlation id, polite live region, limitations before scores, zero-findings sentence, empty, loading, not-found and retry states
+    - _Requirements: 36.1, 36.3, 36.7, 36.8, 36.9, 36.10_
+
+  - [ ] 43.4 Write Vitest, Playwright and axe tests
+    - Each state and code, polling schedule, Role hiding, size refusal, no forbidden field; Playwright upload of a generated ZIP against the API with the fake analyser (queued to done, a rejected archive with its reason code, keyboard-only run), axe in every state
+    - _Requirements: 36.11, 36.12_
+
+- [ ] 44. Checkpoint - ZIP source, analysis and UI
+  - Ensure all tests pass, ask the user if questions arise.
+  - Run `uv run pytest tests/unit tests/contract`, `uv run pytest tests/integration`, `pnpm --filter cloud-web test`, the Playwright ZIP flow and `uv run python scripts/validate_workspace.py`; record the executed output and which sandbox profiles were exercised on which runner
+
+- [ ] 45. Opt-in live ZIP analysis on real public repositories
+  - [ ] 45.1 Build the Live_Zip_Test harness, schema and claim gate (not blocked; no network run)
+    - `tests/integration/cloud_live_zip/` with marker `live_zip_analysis` excluded from the default run and CI, `pinned_repos.json` schema validation (empty `confirmed_by` is never run), download helper with host and URL checks and a size cap, counting transport, evidence writer with scrub, `docs/evidence/schema/cloud-zip-analysis-live.schema.json`, Live_Zip_Claim gate in `scripts/validate_workspace.py`
+    - Default-run tests of the gate with a passing, failing, stale (`adapter_sha256` changed) and secret-bearing evidence fixture, no network
+    - _Requirements: 38.1, 38.2, 38.3, 38.4, 38.7, 38.8, 38.9_
+
+  - [ ] 45.2 Owner confirms repositories and network use (BLOCKED on the owner)
+    - **Blocked until the owner** answers O1 and O2 of the design: confirms or replaces the candidate repositories L1 to L6, supplies `commit_sha`, licence confirmation and `expected_advisory_ids` for each, approves downloads from `github.com` or `codeload.github.com` and contact with the advisory hosts, and sets `ZOGO_CLOUD_LIVE_ZIP_CONFIRMED=true` in the environment of the machine that runs the test
+    - Fill `pinned_repos.json` only from those answers; never supply an advisory identifier from this task
+    - _Requirements: 38.3, 38.10_
+
+  - [ ] 45.3 Run the live tests and record evidence (BLOCKED on 41.6 and 45.2)
+    - Run `uv run pytest -m live_zip_analysis --write-live-evidence`; keep each `docs/evidence/cloud-zip-analysis-live-{slug}.json` only when `result` is `passed`; record failures and real-world rejections (for example `zip_entry_symlink` on a real archive) as observations, and tell the owner when decision O3 should be revisited; add entries to `docs/evidence/task-evidence.json` through the verification task
+    - _Requirements: 38.5, 38.6, 38.7, 38.10_
+
+  - [ ] 45.4 Change documents to verified statements after evidence exists (BLOCKED on 45.3)
+    - Change `not exercised against real repositories` only for a repository whose evidence file is `passed` and whose `adapter_sha256` is current; run the Live_Zip_Claim gate; keep Requirement 29 provider evidence and ZIP evidence separate
+    - _Requirements: 38.8, 38.9, 38.10_
+
+- [ ] 46. Live Git provider tasks stay as they are
+  - Tasks 35.1 to 35.4 keep their blocked status and their text. A Live_Zip_Test run does not satisfy them, and a provider run does not satisfy task 45.
+  - _Requirements: 29.11, 38.9_
+
+- [ ] 47. Final checkpoint for the ZIP amendment - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise. Tasks 41.6, 45.2, 45.3 and 45.4 may remain blocked, and the final report must say which claims remain `not verified` (analyser pins, sandbox profiles per host, real-repository evidence).
+
+### Amendment notes
+
+| ID         | Decision (full text in `design.md`)                                                                                                                       | Status                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| D19        | Git sources stay import-only                                                                                                                              | Owner decision                              |
+| D20        | The "no scanner" rule is reversed; overclaims are banned instead                                                                                          | Owner decision                              |
+| D21 to D28 | ZIP as a provider, inventory-only analyser input, sandbox profiles, symlink rejection, retention, no ZIP remediation, opt-in analysis, OSV POST exception | Proposed by the architect, await acceptance |
+
+Open questions O1 to O8 and conflicts K9 to K18 are in the last sections of `design.md`. The tasks that depend on an answer are 41.6 (O2, O4), 45.2 (O1, O2), 38.x and 45.3 (O3), 37.1 (O5, O7) and 43.3 (O8).

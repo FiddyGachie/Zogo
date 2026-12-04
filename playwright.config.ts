@@ -63,7 +63,7 @@ export default defineConfig({
       url: "http://127.0.0.1:5175",
       reuseExistingServer: !isCI,
       env: {
-        VITE_ZOGO_APP_ID: "status-desk",
+        VITE_ZOGO_APP_ID: "status_desk",
         VITE_ZOGO_API_BASE_URL: "/api/v1",
         VITE_ZOGO_AUTH_MODE: "local-test",
         VITE_ZOGO_LOCAL_TEST_SUBJECT: "status-desk-test",

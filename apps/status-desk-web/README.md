@@ -87,7 +87,7 @@ Public build-time values only. Everything with the `VITE_` prefix is embedded in
 
 | Variable | Meaning |
 | --- | --- |
-| `VITE_ZOGO_APP_ID` | App ID sent as `X-Zogo-App`. Required. `status-desk` for this app. |
+| `VITE_ZOGO_APP_ID` | App ID sent as `X-Zogo-App`. Required. `status_desk` for this app (matches the server app id). |
 | `VITE_ZOGO_API_BASE_URL` | API base URL. Required. `/api/v1` locally. |
 | `VITE_ZOGO_AUTH_MODE` | Required. `local-test` (alias `local_test`; local and test API only) or `oidc`. |
 | `VITE_ZOGO_LOCAL_TEST_SUBJECT` | Optional. Marks one seeded identity as "Suggested". Does not sign in. |

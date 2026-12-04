@@ -175,6 +175,7 @@ class ProvenanceRecord(CloudModel):
     scan_import_id: UUID | None = None
     supporting_evidence_ids: list[UUID] = Field(default_factory=list)
     assumption_text: str | None = None
+    working_tree: bool = False
 
 
 def _require_evidence(value: object, code: str) -> object:
@@ -204,6 +205,7 @@ class Snapshot(CloudModel):
     scan_import_ids: list[UUID] = Field(default_factory=list)
     catalog_version: str
     scoring_version: str
+    working_tree_dirty: bool | None = None
 
 
 class Finding(CloudModel):

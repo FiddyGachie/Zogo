@@ -10,7 +10,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { ApiError, apiRequest, type FetchLike } from "../api";
+import { ApiError, apiRequest, type FetchLike, type RawBody } from "../api";
 import { LocalTestAuthProvider, OidcRedirectAuthProvider, type AuthProvider } from "../auth";
 import type { ZogoConfig } from "../frontendConfig";
 import { parseHandoff, stripHandoff } from "./handoff";
@@ -244,12 +244,32 @@ export interface ApiClient {
    */
   request<T>(
     path: string,
-    options?: {
-      readonly method?: string;
-      readonly body?: unknown;
-      readonly parse?: (payload: unknown) => T;
-    },
+    options?: ApiClientRequestOptions<T>,
   ): Promise<T>;
+}
+
+export interface ApiClientRequestOptions<T> {
+  readonly method?: string;
+  /** JSON-serialised. Excludes `rawBody`. */
+  readonly body?: unknown;
+  /** Sent unchanged with its own `Content-Type`. Excludes `body`. */
+  readonly rawBody?: RawBody;
+  /**
+   * Extra request headers such as `Idempotency-Key`. `Authorization`, `Content-Type` and any
+   * `X-Zogo-*` header are reserved: passing one throws a `TypeError` before anything is sent.
+   */
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly parse?: (payload: unknown) => T;
+}
+
+const RESERVED_HEADER = /^(authorization|content-type|x-zogo-.*)$/i;
+
+/** Header names a caller may not set through `request`; compared case-insensitively. */
+export function assertAllowedExtraHeaders(headers: Readonly<Record<string, string>> | undefined): void {
+  if (headers === undefined) return;
+  for (const name of Object.keys(headers)) {
+    if (RESERVED_HEADER.test(name.trim())) throw new TypeError(`The header ${name} is set by the client and cannot be overridden.`);
+  }
 }
 
 /** Use this (not bare `fetch`) so sign-out and tenant handling are consistent in every app. */
@@ -260,16 +280,18 @@ export function useApiClient(): ApiClient {
     () => ({
       async request<T>(
         path: string,
-        options: { readonly method?: string; readonly body?: unknown; readonly parse?: (payload: unknown) => T } = {},
+        options: ApiClientRequestOptions<T> = {},
       ): Promise<T> {
+        assertAllowedExtraHeaders(options.headers);
         try {
           return await apiRequest<T>({
             config: fetchImpl === undefined ? { baseUrl: config.baseUrl, auth } : { baseUrl: config.baseUrl, auth, fetchImpl },
             tenantId,
             path,
-            headers: { "X-Zogo-App": config.appId },
+            headers: { ...options.headers, "X-Zogo-App": config.appId },
             ...(options.method === undefined ? {} : { method: options.method }),
             ...(options.body === undefined ? {} : { body: options.body }),
+            ...(options.rawBody === undefined ? {} : { rawBody: options.rawBody }),
             ...(options.parse === undefined ? {} : { parse: options.parse }),
           });
         } catch (error) {
