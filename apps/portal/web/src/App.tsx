@@ -232,7 +232,7 @@ function Footer({ config }: { readonly config: PortalConfig }): ReactElement {
             </li>
           </ul>
         </nav>
-        <p>Licence: no licence file is published in the repository yet.</p>
+        <p>Licence: MIT. See the LICENSE file in the repository.</p>
       </div>
     </footer>
   );
